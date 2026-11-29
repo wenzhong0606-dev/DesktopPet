@@ -38,7 +38,7 @@ public partial class MainWindow : Window
     private TimeSpan? _lastActivitySampleElapsed;
     private readonly HttpClient _careHttpClient;
     private readonly IIpLocationProvider _ipLocationService;
-    private readonly IWeatherProvider _weatherService;
+    private readonly IWeatherProvider? _weatherService;
     private readonly NetworkPrivacyInspector _networkPrivacyInspector = new();
     private readonly WeatherReminderPolicy _weatherReminderPolicy = new();
     private TimeSpan? _lastWeatherRefreshElapsed;
@@ -77,9 +77,10 @@ public partial class MainWindow : Window
         _companionIdentityStore = new CompanionIdentityStore(companionDatabasePath);
         _chatHistoryStore = new ChatHistoryStore(companionDatabasePath);
         _careMemoryStore = new CompanionMemoryStore(companionDatabasePath);
-        _careHttpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(35) };
+        _careHttpClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate }) { Timeout = TimeSpan.FromSeconds(35) };
         _ipLocationService = new UnavailableIpLocationProvider();
-        _weatherService = new OpenMeteoWeatherService(_careHttpClient);
+        try { _weatherService = QWeatherForecastClient.FromEnvironment(_careHttpClient); }
+        catch (ArgumentException) { _weatherService = null; AppLogger.Log("Invalid domestic weather configuration."); }
         _snowAnimation = new SnowAnimationService(SnowCanvas);
         _behaviorAnimation = new PetBehaviorAnimationService(PetRotate, PetScale, PetTranslate);
         _behaviorTimer = new DispatcherTimer(DispatcherPriority.Background)
@@ -438,6 +439,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_weatherService is null)
+        {
+            _lastWeatherRefreshElapsed = _activityClock.Elapsed;
+            StatusText.Text = "国内天气服务未配置；本地关怀仍可使用。";
+            return;
+        }
+
         _weatherRefreshInProgress = true;
         var refreshCancellation = new CancellationTokenSource();
         _weatherRefreshCancellation = refreshCancellation;
@@ -453,7 +461,7 @@ public partial class MainWindow : Window
                     string.IsNullOrWhiteSpace(_settings.PreferredLocation) &&
                     !_settings.AutomaticIpLocationEnabled)
                 {
-                    StatusText.Text = "天气提醒已开启；请设置关注城市或允许 IP 自动定位。";
+                    StatusText.Text = "天气提醒已开启；请手动设置关注城市。";
                 }
 
                 _lastWeatherRefreshElapsed = _activityClock.Elapsed;
@@ -478,22 +486,22 @@ public partial class MainWindow : Window
             var avatar = _avatarCatalogService.GetAvatar(_settings.ActiveAvatarId);
             RecordCareDelivery(now);
             ShowCareReminder(
-                CareReminderMessageBuilder.BuildWeatherReminder(avatar, location, alert, ReadActiveGrowth(), context.Concise),
+                CareReminderMessageBuilder.BuildWeatherReminder(avatar, location, alert, ReadActiveGrowth(), context.Concise, "天气及城市数据：和风天气 https://www.qweather.com/"),
                 "桌面伙伴 · 天气提醒");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // Disabling weather care or changing its location cancels the in-flight request.
         }
-        catch (OperationCanceledException exception)
+        catch (OperationCanceledException)
         {
             _lastWeatherRefreshElapsed = _activityClock.Elapsed;
-            AppLogger.Log("Weather and location refresh timed out.", exception);
+            AppLogger.Log("Weather and location refresh timed out.");
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             _lastWeatherRefreshElapsed = _activityClock.Elapsed;
-            AppLogger.Log("Weather and location refresh failed; no weather reminder was issued.", exception);
+            AppLogger.Log("Weather and location refresh failed; no weather reminder was issued.");
         }
         finally
         {
@@ -555,11 +563,12 @@ public partial class MainWindow : Window
 
     private async Task<CareLocation?> ResolveCareLocationAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
+        if (_weatherService is null) return null;
         var now = DateTimeOffset.UtcNow;
         var manualQuery = _settings.PreferredLocation?.Trim() ?? string.Empty;
         if (manualQuery.Length > 0)
         {
-            var cachedManual = GetCachedLocation("manual");
+            var cachedManual = GetCachedLocation("qweather-manual");
             if (!forceRefresh &&
                 cachedManual is not null &&
                 string.Equals(_settings.CachedLocationQuery, manualQuery, StringComparison.OrdinalIgnoreCase) &&
@@ -578,6 +587,7 @@ public partial class MainWindow : Window
                 return null;
             }
 
+            resolvedManual = resolvedManual with { Source = "qweather-manual" };
             SaveCachedLocation(resolvedManual, manualQuery);
             return resolvedManual;
         }
