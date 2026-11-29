@@ -63,4 +63,16 @@ public sealed class QWeatherForecastTests
         var location = new CareLocation("北京", "北京", "中国", 39.9, 116.4, "Asia/Shanghai", "manual", DateTimeOffset.UtcNow);
         await Assert.ThrowsExceptionAsync<System.Text.Json.JsonException>(() => provider.GetForecastAsync(location));
     }
+
+    [TestMethod]
+    public async Task CancelledCityLookupNeverInvokesTransport()
+    {
+        using var cancellation = new System.Threading.CancellationTokenSource();
+        cancellation.Cancel();
+        using var client = new HttpClient(new StubHttpMessageHandler(_ =>
+            throw new InvalidOperationException("Transport must not be invoked")));
+        var provider = new QWeatherForecastClient(client, "demo.qweatherapi.com", "key");
+        await Assert.ThrowsExceptionAsync<OperationCanceledException>(
+            async () => { await provider.ResolveCityAsync("北京", cancellation.Token); });
+    }
 }
