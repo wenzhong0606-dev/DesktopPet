@@ -80,3 +80,15 @@ M4-B5 Windows CI 183/183 通过，0 警告、0 错误。新增自然偏好语法
 - B8-5 adds lexical relevance for these categories and a database integration regression for expiry and stale follow-ups. Final CI pending.
 - Retain current bounded lexical retrieval and optional semantic expansion for now; FTS5/embeddings require measured comparative evidence, especially Chinese segmentation and retrieval quality. No new dependency introduced.
 - Remaining: explicit plan cancellation, short-term cleanup, independent care controls, full lifecycle integration coverage, README/roadmap reconciliation and Windows/Qwen acceptance in M4-D. Do not treat this increment as full local acceptance.
+
+
+## M4-D2 — Integrated companion lifecycle regression
+
+The service-layer regression suite now includes:
+- CompanionLifecycleIntegrationTests: stable identity, role isolation, persisted growth and memory, independent consent and context construction.
+- MemoryContextLifecycleTests: fresh context after edits, archive/restore, expiry, retrieval consent, deletion and clear.
+- GrowthContextLifecycleTests: pause/resume, rollback, reset, replay prevention and preservation of history, memory and base persona.
+- CompanionArchiveRecoveryTests: archive and restore with the same avatar ID, preserving identity and associated state.
+- LegacyCompanionUpgradeTests: representative legacy four-column memory schema, repeated initialization, preserved history and identity, default-off consent and no historical backfill.
+
+The first three integration commits passed Windows CI. Archive recovery and legacy upgrade require CI confirmation before closing M4-D2. These are service-level tests, not WPF UI or live Qwen acceptance. Memory deletion does not delete original chat history or retract previously transmitted requests. Archive recovery requires the same avatar ID; arbitrary identity transfer is not implemented. Legacy coverage is representative, not exhaustive across every historical release. M4-D3 follows after green CI; deferred local acceptance remains outstanding.
