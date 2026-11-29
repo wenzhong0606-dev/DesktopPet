@@ -11,6 +11,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using BichonDesktopPet.Core.AI;
+using BichonDesktopPet.Core.Voice;
+using BichonDesktopPet.App.Services;
 using BichonDesktopPet.Core.Models;
 using BichonDesktopPet.Core.Services;
 using WpfKeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -37,6 +39,13 @@ public partial class ChatWindow : Window
     private bool _isRefreshingSessions;
     private bool _isSending;
     private bool _isClosed;
+    private readonly RecordingSessionCoordinator _recording = new(new WindowsAudioCapture());
+    private readonly DispatcherTimer _recordingTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly System.Diagnostics.Stopwatch _recordingClock = new();
+    private bool _recordingBusy;
+    private bool _closingRecording;
+    private bool RecordingLocked => _recordingBusy || _recording.State is RecordingState.Recording or RecordingState.Ready;
+    private string RecordingOwner => _companion.Id + ":" + (_activeSessionId ?? "new");
 
     private readonly Func<CareControlAction, string>? _controlCare;
 
@@ -48,6 +57,7 @@ public partial class ChatWindow : Window
         ChatHistoryStore historyStore, Func<CareControlAction, string>? controlCare = null)
     {
         InitializeComponent();
+        _recordingTimer.Tick += RecordingTimer_Tick;
         _controlCare = controlCare;
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _companion = companion ?? throw new ArgumentNullException(nameof(companion));
@@ -168,7 +178,7 @@ public partial class ChatWindow : Window
 
     private void SessionSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isRefreshingSessions || _isSending || SessionSelector.SelectedItem is not ChatSession session)
+        if (_isRefreshingSessions || _isSending || RecordingLocked || SessionSelector.SelectedItem is not ChatSession session)
         {
             return;
         }
@@ -181,7 +191,7 @@ public partial class ChatWindow : Window
 
     private void NewChatButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!_isSending)
+        if (!_isSending && !RecordingLocked)
         {
             StartNewConversation();
         }
@@ -189,7 +199,7 @@ public partial class ChatWindow : Window
 
     private void DeleteSessionButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_isSending || string.IsNullOrWhiteSpace(_activeSessionId))
+        if (_isSending || RecordingLocked || string.IsNullOrWhiteSpace(_activeSessionId))
         {
             return;
         }
@@ -226,7 +236,7 @@ public partial class ChatWindow : Window
 
     private void ClearHistoryButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_isSending)
+        if (_isSending || RecordingLocked)
         {
             return;
         }
@@ -307,7 +317,7 @@ public partial class ChatWindow : Window
 
     private async Task SendCurrentMessageAsync()
     {
-        if (_isClosed || _isSending)
+        if (_isClosed || _isSending || RecordingLocked)
         {
             return;
         }
@@ -617,10 +627,10 @@ public partial class ChatWindow : Window
 
     private void UpdateHistoryButtons()
     {
-        NewChatButton.IsEnabled = !_isSending;
-        SessionSelector.IsEnabled = !_isSending && SessionSelector.Items.Count > 0;
-        DeleteSessionButton.IsEnabled = !_isSending && _activeSessionId is not null;
-        ClearHistoryButton.IsEnabled = !_isSending && SessionSelector.Items.Count > 0;
+        NewChatButton.IsEnabled = !_isSending && !RecordingLocked;
+        SessionSelector.IsEnabled = !_isSending && !RecordingLocked && SessionSelector.Items.Count > 0;
+        DeleteSessionButton.IsEnabled = !_isSending && !RecordingLocked && _activeSessionId is not null;
+        ClearHistoryButton.IsEnabled = !_isSending && !RecordingLocked && SessionSelector.Items.Count > 0;
         LoadOlderButton.IsEnabled = !_isSending && _hasOlderMessages;
         LoadOlderButton.Visibility = _hasOlderMessages ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -629,7 +639,8 @@ public partial class ChatWindow : Window
     {
         _isSending = sending;
         MemoryButton.IsEnabled = !sending && _memoryStore is not null;
-        SendButton.IsEnabled = !sending;
+        SendButton.IsEnabled = !sending && !RecordingLocked;
+        RecordButton.IsEnabled = !sending && !_recordingBusy;
         MessageInput.IsEnabled = !sending;
         SendButton.Content = sending ? "发送中…" : "发送";
         UpdateHistoryButtons();
@@ -672,9 +683,103 @@ public partial class ChatWindow : Window
         return null;
     }
 
+    private async void RecordButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isClosed || _closingRecording || _isSending || _recordingBusy) return;
+        _recordingBusy = true;
+        RefreshRecordingControls();
+        try
+        {
+            if (_recording.State == RecordingState.Recording)
+            {
+                await _recording.StopAsync();
+                await ConsumeLocalRecordingAsync();
+            }
+            else
+            {
+                await _recording.StartAsync(RecordingOwner);
+                if (_closingRecording) { await _recording.CancelAsync(); return; }
+                _recordingClock.Restart();
+                _recordingTimer.Start();
+            }
+        }
+        catch (Exception)
+        {
+            RecordingStatusText.Text = "录音失败，请检查麦克风权限、占用及格式支持。";
+        }
+        finally { _recordingBusy = false; if (!_isClosed) RefreshRecordingControls(); }
+    }
+
+    private async void CancelRecordingButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isClosed || _closingRecording || _recordingBusy) return;
+        _recordingBusy = true;
+        RefreshRecordingControls();
+        try { await _recording.CancelAsync(); RecordingStatusText.Text = "录音已取消。"; }
+        catch (Exception) { RecordingStatusText.Text = "录音设备清理异常。"; }
+        finally { _recordingBusy = false; if (!_isClosed) RefreshRecordingControls(); }
+    }
+
+    private async void RecordingTimer_Tick(object? sender, EventArgs e)
+    {
+        if (_isClosed || _closingRecording || _recordingBusy) return;
+        if (_recording.State == RecordingState.Recording)
+        {
+            var seconds = Math.Min(AudioClip.MaxSeconds, (int)_recordingClock.Elapsed.TotalSeconds);
+            RecordingStatusText.Text = $"录音中 {seconds}/30 秒（仅本地）";
+            return;
+        }
+        _recordingBusy = true;
+        try
+        {
+            if (_recording.State == RecordingState.Ready) await ConsumeLocalRecordingAsync();
+            else RecordingStatusText.Text = "录音已结束或设备异常。";
+        }
+        catch (Exception) { RecordingStatusText.Text = "录音结果不可用。"; }
+        finally { _recordingBusy = false; if (!_isClosed) RefreshRecordingControls(); }
+    }
+
+    private async Task ConsumeLocalRecordingAsync()
+    {
+        using var clip = await _recording.TakeClipAsync(RecordingOwner);
+        if (!_closingRecording && !_isClosed)
+            RecordingStatusText.Text = clip is null ? "录音结果不可用。" :
+                $"本地录音完成：{clip.Duration.TotalSeconds:F1} 秒，音频已释放，未上传。";
+    }
+
+    private void RefreshRecordingControls()
+    {
+        if (_recording.State != RecordingState.Recording && _recording.State != RecordingState.Ready)
+        {
+            _recordingTimer.Stop();
+            _recordingClock.Stop();
+        }
+        RecordButton.Content = _recording.State == RecordingState.Recording ? "停止录音" : "开始录音";
+        RecordButton.IsEnabled = !_closingRecording && !_isSending && !_recordingBusy;
+        CancelRecordingButton.IsEnabled = !_closingRecording && !_recordingBusy && RecordingLocked;
+        SendButton.IsEnabled = !_isSending && !RecordingLocked && !_closingRecording;
+        UpdateHistoryButtons();
+    }
+
+    protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (_closingRecording && _recording.State == RecordingState.Disposed) { base.OnClosing(e); return; }
+        e.Cancel = true;
+        if (_closingRecording) return;
+        _closingRecording = true;
+        _recordingTimer.Stop();
+        _requestCancellation?.Cancel();
+        RefreshRecordingControls();
+        try { await _recording.DisposeAsync(); }
+        catch (Exception) { /* Device cleanup attempted; do not prevent window close. */ }
+        await Dispatcher.InvokeAsync(Close, DispatcherPriority.Background);
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         _isClosed = true;
+        _recordingTimer.Stop();
+        _recordingTimer.Tick -= RecordingTimer_Tick;
         _requestCancellation?.Cancel();
         base.OnClosed(e);
     }
