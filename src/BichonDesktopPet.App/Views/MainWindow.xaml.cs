@@ -580,22 +580,13 @@ public partial class MainWindow : Window
             return null;
         }
 
-        var cachedIp = GetCachedLocation("ip");
-        var recentCachedIp = GetRecentCachedIpLocation(now);
-        if (!forceRefresh &&
-            cachedIp is not null &&
-            _settings.CachedLocationUpdatedAtUtc is { } ipUpdatedAt &&
-            now >= ipUpdatedAt &&
-            now - ipUpdatedAt < TimeSpan.FromHours(12))
-        {
-            return cachedIp;
-        }
-
+        // Revalidate the current exit before each weather refresh. A previously trusted
+        // city is not evidence of the current location after a network change.
         var localRouteWarning = _networkPrivacyInspector.GetPotentialAnonymizationReason();
         if (localRouteWarning is not null)
         {
-            StatusText.Text = $"{localRouteWarning}；为避免定位到代理出口，暂不更新自动位置。";
-            return recentCachedIp;
+            StatusText.Text = $"{localRouteWarning}；暂不使用自动位置进行天气提醒。";
+            return null;
         }
 
         var ipResult = await _ipLocationService.ResolveCurrentAsync(cancellationToken);
@@ -604,7 +595,7 @@ public partial class MainWindow : Window
             string.IsNullOrWhiteSpace(ipResult.Country))
         {
             StatusText.Text = $"{ipResult.RejectionReason ?? "无法确认网络位置"}；未采用出口城市，可在设置中手动指定关注城市。";
-            return recentCachedIp;
+            return null;
         }
 
         // IPLogs provides a coarse city/country. Resolve city coordinates separately;
@@ -614,13 +605,13 @@ public partial class MainWindow : Window
         if (geocodedIpCity is null)
         {
             StatusText.Text = "已确认网络出口可信，但无法将其城市解析为天气坐标；请手动指定关注城市。";
-            return recentCachedIp;
+            return null;
         }
 
         if (!IsIpLocationTimeZoneConsistent(geocodedIpCity))
         {
             StatusText.Text = "自动 IP 城市的时区与 Windows 本机时区差异较大，可能存在 VPN/代理；未采用出口城市。";
-            return recentCachedIp;
+            return null;
         }
 
         var trustedLocation = geocodedIpCity with { Source = "ip" };
@@ -652,18 +643,6 @@ public partial class MainWindow : Window
         {
             return false;
         }
-    }
-
-    private CareLocation? GetRecentCachedIpLocation(DateTimeOffset now)
-    {
-        if (_settings.CachedLocationUpdatedAtUtc is not { } updatedAt ||
-            now < updatedAt ||
-            now - updatedAt > TimeSpan.FromDays(7))
-        {
-            return null;
-        }
-
-        return GetCachedLocation("ip");
     }
 
     private CareLocation? GetCachedLocation(string? requiredSource = null)
