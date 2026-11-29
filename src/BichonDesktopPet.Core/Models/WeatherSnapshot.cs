@@ -17,7 +17,10 @@ public sealed record WeatherSnapshot(
     double? CurrentApparentTemperatureC,
     double? CurrentPrecipitationProbability,
     int? CurrentWeatherCode,
-    IReadOnlyList<WeatherHour> UpcomingHours);
+    IReadOnlyList<WeatherHour> UpcomingHours)
+{
+    public string? Attribution { get; init; }
+}
 
 public sealed record WeatherCareAlert(
     CareReminderType Type,
