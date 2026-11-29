@@ -23,7 +23,9 @@ public sealed class ProactiveCarePolicyTests
         }
         Assert.IsFalse(policy.CanDeliver(CareReminderType.TakeBreak,Context with { Active=null }));
         Assert.IsTrue(policy.CanDeliver(CareReminderType.ColdWeather,Context with { Active=null }));
-        Assert.IsFalse(policy.CanDeliver(CareReminderType.TakeBreak,Context with { ReduceBreaks=true }));
+        Assert.IsTrue(policy.CanDeliver(CareReminderType.TakeBreak,Context with { ReduceBreaks=true }));
+        policy.MarkDelivered(Context.Now);
+        Assert.IsFalse(policy.CanDeliver(CareReminderType.TakeBreak,Context with { ReduceBreaks=true, Now=Context.Now.AddHours(2) }));
     }
 
     [TestMethod]
@@ -40,6 +42,20 @@ public sealed class ProactiveCarePolicyTests
         }
         Assert.IsFalse(policy.CanDeliver(CareReminderType.ColdWeather,Context with { Now=start.AddHours(10) }));
         Assert.IsTrue(policy.CanDeliver(CareReminderType.ColdWeather,Context with { Now=start.AddHours(24) }));
+    }
+
+    [TestMethod]
+    public void IncreasedFrequencyKeepsHardBudget()
+    {
+        var policy=new ProactiveCarePolicy();
+        var context=Context with { IncreaseFrequency=true };
+        for(var i=0;i<4;i++)
+        {
+            var now=context.Now.AddHours(i);
+            Assert.IsTrue(policy.CanDeliver(CareReminderType.ColdWeather,context with { Now=now }));
+            policy.MarkDelivered(now);
+        }
+        Assert.IsFalse(policy.CanDeliver(CareReminderType.RainExpected,context with { Now=context.Now.AddHours(5) }));
     }
 
     [TestMethod]
