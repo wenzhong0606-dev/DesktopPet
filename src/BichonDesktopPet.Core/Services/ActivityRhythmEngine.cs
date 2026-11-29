@@ -24,6 +24,7 @@ public sealed class ActivityRhythmEngine
 
     private DateTimeOffset? _activeSessionStartedAt;
     private DateTimeOffset? _lastReminderAt;
+    private DateTimeOffset? _lastObservedAt;
 
     public TimeSpan CurrentActiveDuration { get; private set; }
     public bool IsCurrentlyActive { get; private set; }
@@ -42,6 +43,10 @@ public sealed class ActivityRhythmEngine
             return null;
         }
 
+        // A backward clock adjustment invalidates the measured active interval.
+        if (_lastObservedAt is { } previous && now < previous)
+            Reset();
+        _lastObservedAt = now;
         IsCurrentlyActive = true;
         if (_activeSessionStartedAt is null || now < _activeSessionStartedAt.Value)
         {
@@ -70,6 +75,7 @@ public sealed class ActivityRhythmEngine
 
     public void Reset()
     {
+        _lastObservedAt = null;
         _activeSessionStartedAt = null;
         _lastReminderAt = null;
         CurrentActiveDuration = TimeSpan.Zero;
