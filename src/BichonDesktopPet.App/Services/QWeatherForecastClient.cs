@@ -10,7 +10,7 @@ using BichonDesktopPet.Core.Models;
 namespace BichonDesktopPet.App.Services;
 
 // Not wired into runtime until city resolution and attribution are migrated.
-public sealed class QWeatherForecastClient
+public sealed class QWeatherForecastClient : IWeatherProvider
 {
     private readonly HttpClient _client;
     private readonly Uri _baseUri;
@@ -28,6 +28,43 @@ public sealed class QWeatherForecastClient
             throw new ArgumentException("A weather credential is required.", nameof(apiKey));
         _baseUri = uri;
         _key = apiKey;
+    }
+
+    public static QWeatherForecastClient? FromEnvironment(HttpClient client)
+    {
+        var host = Environment.GetEnvironmentVariable("QWEATHER_API_HOST");
+        var key = Environment.GetEnvironmentVariable("QWEATHER_API_KEY");
+        return string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(key)
+            ? null : new QWeatherForecastClient(client, host.Trim(), key.Trim());
+    }
+
+    public async Task<CareLocation?> ResolveCityAsync(string query, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return null;
+        using var document = await ReadAsync("geo/v2/city/lookup?location=" +
+            Uri.EscapeDataString(query.Trim()) + "&number=2&lang=zh", cancellationToken);
+        var root = document.RootElement;
+        if (Text(root, "code") == "404") return null;
+        if (Text(root, "code") != "200") throw new JsonException("City lookup failed.");
+        var locations = root.GetProperty("location");
+        // Do not silently choose an ambiguous city.
+        if (locations.GetArrayLength() != 1) return null;
+        var city = locations[0];
+        var name = Text(city, "name");
+        var country = Text(city, "country");
+        var zone = Text(city, "tz");
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(country) ||
+            string.IsNullOrWhiteSpace(zone) ||
+            !double.TryParse(Text(city, "lat"), NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) ||
+            !double.TryParse(Text(city, "lon"), NumberStyles.Float, CultureInfo.InvariantCulture, out var lon) ||
+            !(lat is >= -90 and <= 90) || !(lon is >= -180 and <= 180))
+            return null;
+        try { _ = TimeZoneInfo.FindSystemTimeZoneById(zone); }
+        catch (TimeZoneNotFoundException) { return null; }
+        catch (InvalidTimeZoneException) { return null; }
+        var admin = Text(city, "adm1");
+        return new CareLocation(string.IsNullOrWhiteSpace(admin) ? $"{name}, {country}" :
+            $"{name}, {admin}, {country}", name, country, lat, lon, zone, "manual", DateTimeOffset.UtcNow);
     }
 
     public async Task<WeatherSnapshot> GetForecastAsync(CareLocation location, CancellationToken cancellationToken = default)
