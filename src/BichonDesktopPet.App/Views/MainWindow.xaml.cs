@@ -33,7 +33,9 @@ public partial class MainWindow : Window
     private bool _careMemoryReady;
     private readonly ActivityRhythmEngine _activityRhythmEngine = new();
     private readonly WindowsActivityMonitor _activityMonitor = new();
-    private DateTimeOffset _lastActivitySampleAt = DateTimeOffset.MinValue;
+    private readonly System.Diagnostics.Stopwatch _activityClock = System.Diagnostics.Stopwatch.StartNew();
+    private readonly DateTimeOffset _activityClockOrigin = DateTimeOffset.UtcNow;
+    private TimeSpan? _lastActivitySampleElapsed;
     private readonly HttpClient _careHttpClient;
     private readonly IpLocationService _ipLocationService;
     private readonly OpenMeteoWeatherService _weatherService;
@@ -329,19 +331,25 @@ public partial class MainWindow : Window
         else
         {
             var localNow = DateTimeOffset.Now;
-            if (localNow - _lastActivitySampleAt >= TimeSpan.FromSeconds(30))
+            var elapsed = _activityClock.Elapsed;
+            var activityNow = _activityClockOrigin + elapsed;
+            if (_lastActivitySampleElapsed is null || elapsed - _lastActivitySampleElapsed.Value >= TimeSpan.FromSeconds(30))
             {
-                _lastActivitySampleAt = localNow;
+                _lastActivitySampleElapsed = elapsed;
                 var idleDuration = _activityMonitor.GetIdleDuration();
                 if (idleDuration is { } idle)
                 {
-                    var reminder = _activityRhythmEngine.Observe(localNow, idle, acknowledge: false);
+                    var reminder = _activityRhythmEngine.Observe(activityNow, idle, acknowledge: false);
                     if (reminder?.Type == CareReminderType.TakeBreak && TryDeliverCare(reminder.Type, localNow, out var context))
                     {
-                        _activityRhythmEngine.MarkDelivered(localNow);
+                        _activityRhythmEngine.MarkDelivered(activityNow);
                         var avatar = _avatarCatalogService.GetAvatar(_settings.ActiveAvatarId);
                         ShowCareReminder(CareReminderMessageBuilder.BuildBreakReminder(avatar, ReadActiveGrowth(), context.Concise), "桌面伙伴 · 休息提醒");
                     }
+                }
+                else
+                {
+                    _activityRhythmEngine.Reset();
                 }
             }
         }
