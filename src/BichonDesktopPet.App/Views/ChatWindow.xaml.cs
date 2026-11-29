@@ -36,6 +36,7 @@ public partial class ChatWindow : Window
     private bool _hasOlderMessages;
     private bool _isRefreshingSessions;
     private bool _isSending;
+    private bool _isClosed;
 
     private readonly Func<CareControlAction, string>? _controlCare;
 
@@ -439,6 +440,7 @@ public partial class ChatWindow : Window
                     Temperature = 0.4
                 },
                 cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
 
             var assistantContent = ChatReplySanitizer.Sanitize(result.Content);
             var hasValidReply = !string.IsNullOrWhiteSpace(assistantContent);
@@ -509,7 +511,7 @@ public partial class ChatWindow : Window
                 _requestCancellation = null;
             }
 
-            if (IsLoaded)
+            if (!_isClosed && IsLoaded)
             {
                 SetSending(false);
             }
@@ -669,6 +671,7 @@ public partial class ChatWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _isClosed = true;
         _requestCancellation?.Cancel();
         base.OnClosed(e);
     }
