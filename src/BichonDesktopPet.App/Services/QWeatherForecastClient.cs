@@ -119,9 +119,11 @@ public sealed class QWeatherForecastClient : IWeatherProvider
 
     private async Task<JsonDocument> ReadAsync(string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_baseUri, path));
         request.Headers.Add("X-QW-Api-Key", _key);
         using var response = await _client.SendAsync(request, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
