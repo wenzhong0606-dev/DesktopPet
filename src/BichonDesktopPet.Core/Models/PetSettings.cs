@@ -48,6 +48,7 @@ public sealed class PetSettings
     public DateTimeOffset? LastRainReminderAtUtc { get; set; }
     public DateTimeOffset? LastHeatReminderAtUtc { get; set; }
 
+    public DateTimeOffset? CarePausedUntilUtc { get; set; }
     public DateTimeOffset[] CareDeliveryHistoryUtc { get; set; } = [];
 
     public double WindowWidth { get; set; } = 280;
