@@ -14,7 +14,7 @@ namespace BichonDesktopPet.App.Services;
 /// Open-Meteo city geocoding and forecast adapter. Weather requests are made only
 /// after the user enables weather reminders.
 /// </summary>
-public sealed class OpenMeteoWeatherService
+public sealed class OpenMeteoWeatherService : IWeatherProvider
 {
     private readonly HttpClient _httpClient;
 
