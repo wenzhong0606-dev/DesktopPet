@@ -506,6 +506,22 @@ public sealed class CompanionMemoryStore
         return MemoryContextBudget.Select(ReadMemories(command), now: now);
     }
 
+    // Care uses a fixed allowlist rather than the chat context budget or semantic expansion.
+    public IReadOnlyList<CompanionMemory> ReadCarePreferences(string companionId)
+    {
+        if (!IsAutomaticEnabled(companionId) || !IsRetrievalEnabled(companionId)) return [];
+        using var connection = Open();
+        using var command = Command(connection, companionId, $"""
+            SELECT {Fields} FROM companion_memories WHERE companion_id=$id
+                AND topic IN ('关怀·提醒频率','关怀·休息提醒','关怀·提醒方式','状态·忙碌自述')
+                AND archived=0 AND (expires_at_utc IS NULL OR expires_at_utc>$now)
+                AND EXISTS(SELECT 1 FROM companion_memory_automatic_preferences WHERE companion_id=$id AND enabled=1)
+            ORDER BY topic;
+            """);
+        command.Parameters.AddWithValue("$now", FormatUtc(_clock.GetUtcNow()));
+        return ReadMemories(command);
+    }
+
     public bool SetImportant(string companionId, string topic, bool important) =>
         SetMetadata(companionId, topic, "UPDATE companion_memories SET important=$value WHERE companion_id=$id AND topic=$topic;",
             important ? 1 : 0);
