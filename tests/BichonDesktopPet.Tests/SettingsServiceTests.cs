@@ -168,4 +168,37 @@ public sealed class SettingsServiceTests
         StringAssert.Contains(loggedMessages[0], "Unable to save");
     }
 
+
+    [TestMethod]
+    public void Save_LeavesUnrelatedTemporaryFileUntouched()
+    {
+        var path = Path.Combine(_testDirectory, "settings.json");
+        File.WriteAllText(path + ".tmp", "unrelated");
+        var service = new SettingsService(path);
+        Assert.IsTrue(service.Save(new PetSettings { ActiveAvatarId = "custom" }));
+        Assert.AreEqual("custom", service.Load().ActiveAvatarId);
+        Assert.AreEqual("unrelated", File.ReadAllText(path + ".tmp"));
+        Assert.AreEqual(1, Directory.GetFiles(_testDirectory, "*.tmp").Length);
+    }
+
+    [TestMethod]
+    public void Save_FailedReplacementCleansOwnTemporaryFile()
+    {
+        var path = Path.Combine(_testDirectory, "settings.json");
+        Directory.CreateDirectory(path);
+        Assert.IsFalse(new SettingsService(path).Save(new PetSettings()));
+        Assert.IsTrue(Directory.Exists(path));
+        Assert.AreEqual(0, Directory.GetFiles(_testDirectory, "*.tmp").Length);
+    }
+
+    [TestMethod]
+    public void Load_CorruptSettingsNeverRestoreNetworkConsentFromStaleTemporaryFile()
+    {
+        var path = Path.Combine(_testDirectory, "settings.json");
+        File.WriteAllText(path, "{broken");
+        File.WriteAllText(path + ".tmp", "{\"AutomaticIpLocationEnabled\":true,\"WeatherRemindersEnabled\":true}");
+        var loaded = new SettingsService(path).Load();
+        Assert.IsFalse(loaded.AutomaticIpLocationEnabled);
+        Assert.IsFalse(loaded.WeatherRemindersEnabled);
+    }
 }
