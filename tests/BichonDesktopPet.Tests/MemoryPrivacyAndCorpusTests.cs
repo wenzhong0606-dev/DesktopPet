@@ -74,4 +74,19 @@ public sealed class MemoryPrivacyAndCorpusTests
     public void SemanticOutput_RejectsCredentialAndContactTerms(string term)
         => Assert.AreEqual("",SemanticMemoryQuery.Validate(
             System.Text.Json.JsonSerializer.Serialize(new { category="兴趣",terms=new[]{term} })));
+
+    [DataTestMethod]
+    [DataRow("姓名")]
+    [DataRow("生日")]
+    [DataRow("工资")]
+    [DataRow("债务")]
+    [DataRow("经纬度")]
+    [DataRow("联系方式")]
+    public void OptionalCloudHelpers_RejectAdditionalSensitiveTopics(string term)
+    {
+        Assert.IsFalse(SemanticMemoryQuery.CanRequest("推荐适合我的"+term));
+        Assert.IsFalse(CloudMemoryEvidence.CanRequest("我喜欢咖啡，我的"+term+"需要保密"));
+        Assert.AreEqual("",SemanticMemoryQuery.Validate(
+            System.Text.Json.JsonSerializer.Serialize(new { category="兴趣",terms=new[]{term} })));
+    }
 }
