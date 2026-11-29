@@ -37,14 +37,17 @@ public partial class ChatWindow : Window
     private bool _isRefreshingSessions;
     private bool _isSending;
 
+    private readonly Func<CareControlAction, string>? _controlCare;
+
     public ChatWindow(
         IAiChatProvider provider,
         CompanionIdentity companion,
         AvatarProfile avatar,
         Func<PetBehaviorState> getCurrentState,
-        ChatHistoryStore historyStore)
+        ChatHistoryStore historyStore, Func<CareControlAction, string>? controlCare = null)
     {
         InitializeComponent();
+        _controlCare = controlCare;
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _companion = companion ?? throw new ArgumentNullException(nameof(companion));
         _avatar = avatar ?? throw new ArgumentNullException(nameof(avatar));
@@ -321,7 +324,8 @@ public partial class ChatWindow : Window
         }
 
         var isLocalTimeQuery = LocalTimeQueryHandler.TryHandle(content, out var localTimeAnswer);
-        if (!_provider.IsConfigured && !isLocalTimeQuery)
+        var careAction = _controlCare is null ? null : CareControlCommand.Recognize(content);
+        if (!_provider.IsConfigured && !isLocalTimeQuery && careAction is null)
         {
             ConnectionStatusText.Text = "尚未配置 Qwen API Key；本机时间问题可离线回答，其他 AI 对话需要先配置密钥。";
             return;
@@ -371,7 +375,7 @@ public partial class ChatWindow : Window
         _messages.Add(userMessage);
         AppendContextMessage(new AiChatMessage("user", content));
         // Only newly persisted user messages are eligible; no history backfill.
-        if (!isLocalTimeQuery)
+        if (!isLocalTimeQuery && careAction is null)
         {
             try { _growthStore?.Observe(_companion.Id, userMessage.Id); }
             catch (Exception) { /* Optional growth must never block chat. */ }
@@ -380,8 +384,9 @@ public partial class ChatWindow : Window
         ScrollToLatest();
         SetSending(true);
 
-        if (isLocalTimeQuery)
+        if (isLocalTimeQuery || careAction is not null)
         {
+            if (careAction is { } action) localTimeAnswer = _controlCare!(action);
             try
             {
                 var assistantMessage = _historyStore.SaveMessage(
@@ -391,7 +396,7 @@ public partial class ChatWindow : Window
                     localTimeAnswer);
                 _messages.Add(assistantMessage);
                 AppendContextMessage(new AiChatMessage("assistant", localTimeAnswer));
-                ConnectionStatusText.Text = "本机系统时间 · 本地回答；本次消息未发送到云端。";
+                ConnectionStatusText.Text = "本地回答；本次消息未发送到云端。";
             }
             catch (Exception)
             {
@@ -404,7 +409,7 @@ public partial class ChatWindow : Window
                     CreatedAtUtc = DateTimeOffset.UtcNow
                 });
                 AppendContextMessage(new AiChatMessage("assistant", localTimeAnswer));
-                ConnectionStatusText.Text = "已读取本机时间，但回复写入聊天记录失败。";
+                ConnectionStatusText.Text = "本地回复写入聊天记录失败。";
             }
 
             RefreshSessionSelector(sessionId, selectLatestWhenMissing: false);
