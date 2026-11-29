@@ -108,6 +108,22 @@ public sealed class IpLocationServiceTests
         Assert.IsNotNull(result.RejectionReason);
     }
 
+    [DataTestMethod]
+    [DataRow("is_proxy", "\"true\"")]
+    [DataRow("is_tor", "1")]
+    [DataRow("is_relay", "null")]
+    [DataRow("is_hosting", "{}")]
+    [DataRow("is_satellite", "[]")]
+    public async Task ResolveCurrentAsync_RejectsMalformedOptionalRiskFlag(string flag, string value)
+    {
+        var json = "{\"score\":0.05,\"verdict\":\"clean\",\"is_vpn\":false,\"city\":\"Berlin\",\"country\":\"Germany\",\"" + flag + "\":" + value + "}";
+        using var client = new HttpClient(new StubHttpMessageHandler(_ => StubHttpMessageHandler.Json(json)));
+        var result = await new IpLocationService(client).ResolveCurrentAsync();
+        Assert.IsFalse(result.IsTrusted);
+        Assert.IsNull(result.City);
+        Assert.IsNull(result.Country);
+    }
+
     [TestMethod]
     public async Task ResolveCurrentAsync_PropagatesHttpErrorsForCallerToHandle()
     {
