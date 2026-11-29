@@ -317,7 +317,7 @@ public partial class ChatWindow : Window
 
     private async Task SendCurrentMessageAsync()
     {
-        if (_isClosed || _isSending || RecordingLocked)
+        if (_isClosed || _closingRecording || _isSending || RecordingLocked)
         {
             return;
         }
@@ -761,23 +761,25 @@ public partial class ChatWindow : Window
         UpdateHistoryButtons();
     }
 
-    protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        if (_closingRecording && _recording.State == RecordingState.Disposed) { base.OnClosing(e); return; }
-        e.Cancel = true;
-        if (_closingRecording) return;
         _closingRecording = true;
         _recordingTimer.Stop();
         _requestCancellation?.Cancel();
-        RefreshRecordingControls();
-        try { await _recording.DisposeAsync(); }
+        try
+        {
+            Task.Run(async () => await _recording.DisposeAsync()).GetAwaiter().GetResult();
+        }
         catch (Exception) { /* Device cleanup attempted; do not prevent window close. */ }
-        await Dispatcher.InvokeAsync(Close, DispatcherPriority.Background);
+        base.OnClosing(e);
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _isClosed = true;
+        _closingRecording = true;
+        try { Task.Run(async () => await _recording.DisposeAsync()).GetAwaiter().GetResult(); }
+        catch (Exception) { /* Owner-driven close also attempts cleanup. */ }
         _recordingTimer.Stop();
         _recordingTimer.Tick -= RecordingTimer_Tick;
         _requestCancellation?.Cancel();
