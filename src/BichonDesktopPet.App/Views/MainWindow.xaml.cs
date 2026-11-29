@@ -37,8 +37,8 @@ public partial class MainWindow : Window
     private readonly DateTimeOffset _activityClockOrigin = DateTimeOffset.UtcNow;
     private TimeSpan? _lastActivitySampleElapsed;
     private readonly HttpClient _careHttpClient;
-    private readonly IpLocationService _ipLocationService;
-    private readonly OpenMeteoWeatherService _weatherService;
+    private readonly IIpLocationProvider _ipLocationService;
+    private readonly IWeatherProvider _weatherService;
     private readonly NetworkPrivacyInspector _networkPrivacyInspector = new();
     private readonly WeatherReminderPolicy _weatherReminderPolicy = new();
     private TimeSpan? _lastWeatherRefreshElapsed;
