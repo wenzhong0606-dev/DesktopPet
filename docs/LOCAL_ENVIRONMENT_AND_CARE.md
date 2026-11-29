@@ -92,3 +92,14 @@ IPLogs 远端检查：
 Activity and validated weather candidates share ProactiveCarePolicy and CareContext in MainWindow. Visible chat, known idle, explicit temporary quiet and busy feedback suppress delivery. Breaks require known active state. Weather can use unknown activity when activity consent is disabled. Existing weather source validation and six-hour per-type cooldown remain.
 Default shared process-local cooldown is 90 minutes and rolling 24-hour budget four; reduced-frequency feedback uses three hours and two. Reduced break feedback currently suppresses break notifications. Concise feedback applies to break wording. Feedback requires both automatic memory and retrieval consent for the active companion. No extra Qwen request or inferred sleep schedule.
 Policy unit tests added; Windows CI pending. Remaining hardening: persist shared budget across restart, separate candidate observation from delivery acknowledgement, independent immediate quiet controls, role-switch and UI integration tests, weather concise feedback, positive frequency feedback and local acceptance. This is an initial integrated implementation, not final C5 acceptance.
+
+
+## M4-C hardening and acceptance boundary
+
+- Initial C1–C5 CI and subsequent delivery acknowledgement/persisted budget CI succeeded.
+- Local exact pause/resume commands work without Qwen or memory consent; pause is device-wide, persisted, and expires after two hours. Commands remain in local chat history. Resume does not override other suppression rules.
+- Shared rolling budget survives restart. Reduced frequency uses 180 minutes/two deliveries, default 90 minutes/four, increased frequency 60 minutes/four. Existing candidate-specific cooldowns still apply.
+- Two intermediate frequency commits failed CI; subsequent test and command commits succeeded.
+- Dedicated allowlisted care preference retrieval avoids chat context ranking/budget, requires both memory consents, filters expiry/archive and scopes to companion. Concise feedback applies to both reminder builders with attribution retained.
+- Added database integration regression for role isolation and consent revocation. Final hardening CI pending.
+- Remaining M4-D local checks: real Windows restart, role switching, notification display, settings persistence, offline commands, Qwen and weather integration. Reduced break frequency currently uses shared last delivery rather than separate break history. No claim of full UI acceptance.
