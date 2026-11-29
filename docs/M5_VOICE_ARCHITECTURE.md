@@ -39,3 +39,7 @@ M5-1 本地录音与设备生命周期（无上传）；M5-2 国内 ASR 适配�
 ## M5-1B 实施记录
 
 App 层新增 WindowsAudioCapture，采用 NAudio 2.2.1 WaveInEvent；仅显式 StartAsync 打开设备，枚举采用当前 WinMM 索引（非持久设备 ID），未指定时选索引0，不自动回退。直接请求16kHz/mono/16bit，暂不重采样。容量或30秒定时器请求停止；StopAsync/CancelAsync/DisposeAsync 完成资源释放，停止等待上限5秒（不保证底层驱动 Dispose 的耗时）。停止后的结果暂由实例持有，后续协调器负责自动状态通知及及时消费/清理。四项无硬件生命周期测试。真实设备、权限拒绝、拔插、格式支持、定时停止、回调竞态及依赖许可/漏洞审查仍待验证；无 UI 接入或云传输。CI 待确认。
+
+## M5-1C 实施记录
+
+M5-1B CI 编译失败：WinForms Timer 与 Threading.Timer 歧义，c7664a8c 修复，待 CI。Core 新增 RecordingSessionCoordinator，串行化操作、角色绑定、30秒截止自动交接、一次性取出、取消清零及失败恢复；状态通过轮询读取。五项模拟设备测试。尚未接入 Chat/角色切换/退出事件；设备提前停止的即时通知、会话 ID 绑定、在途取消响应及真实硬件竞态仍待后续验证。协调器取消等待当前串行操作完成，不保证立即中断驱动调用。无云服务。
