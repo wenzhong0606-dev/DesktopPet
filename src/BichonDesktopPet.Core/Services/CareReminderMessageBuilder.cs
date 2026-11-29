@@ -31,7 +31,7 @@ public static class CareReminderMessageBuilder
     }
 
     public static string BuildWeatherReminder(AvatarProfile? avatar, CareLocation location, WeatherCareAlert alert,
-        PersonalityGrowthProfile? growth = null)
+        PersonalityGrowthProfile? growth = null, bool concise = false)
     {
         var persona = avatar?.Persona;
         var address = string.IsNullOrWhiteSpace(persona?.UserAddress) ? "你" : persona.UserAddress.Trim();
@@ -52,7 +52,7 @@ public static class CareReminderMessageBuilder
             _ => $"{address}，{suggestion}"
         };
 
-        if (growth?.PreferConciseCare == true)
+        if (concise || growth?.PreferConciseCare == true)
             message = persona?.SpeechStyle switch
             {
                 "playful" => $"{address}，天气小提醒！{suggestion}",
