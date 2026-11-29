@@ -1,6 +1,6 @@
 # 本机环境感知与主动关怀
 
-状态：M4-A 增量已实现，待 Windows 本机交互验收。
+状态：M4-D3 综合回归实施完成，最终 CI 待确认；Windows 本机交互验收仍待完成。
 
 ## 产品原则
 
@@ -29,7 +29,7 @@
 优先级：
 1. 用户手动设置的城市（最高优先级）。
 2. 用户明确启用后，使用 IPLogs 对当前网络出口进行城市估算和匿名网络检测。
-3. 检测到 VPN/代理/中继/不可信网络时，不采用该出口城市；若有 7 天内的可信城市缓存则继续使用，否则要求用户手动设置。IP 城市经地理编码后还会与 Windows 时区比较，偏差达到 90 分钟时不采用该出口城市。
+3. 检测到 VPN/代理/中继/不可信网络时，不采用该出口城市；不再使用历史 IP 城市缓存生成天气提醒，可由用户手动设置关注城市。IP 城市经地理编码后还会与 Windows 时区比较，偏差达到 90 分钟时不采用该出口城市。
 
 本地安全检查：
 - Windows 系统代理若会影响 IPLogs 请求，则跳过自动 IP 定位。
@@ -77,7 +77,7 @@ IPLogs 远端检查：
 - “你觉得我几点睡觉比较好”等建议问题不会被误判为时间查询。
 - 连续活跃 60 分钟触发休息建议；空闲 5 分钟后重新计时；90 分钟冷却有效。
 - IP 自动定位默认关闭；开启后只有可信出口才被采用。
-- VPN/代理/中继/数据中心/卫星出口不作为用户城市；有 7 天内的可信缓存时沿用上次城市；超过 7 天则不继续使用过期城市。
+- VPN/代理/中继/数据中心/卫星出口不作为用户城市；每次天气刷新重新验证自动位置；风险或解析失败时不使用历史 IP 城市缓存。
 - 手动城市覆盖 IP 定位；城市输入无结果时不产生天气提醒。
 - 天气数据使用目标城市时区解释；过期/缺失数据不触发提醒。
 - 同类天气提醒冷却跨应用重启仍有效。
@@ -103,3 +103,13 @@ Policy unit tests added; Windows CI pending. Remaining hardening: persist shared
 - Dedicated allowlisted care preference retrieval avoids chat context ranking/budget, requires both memory consents, filters expiry/archive and scopes to companion. Concise feedback applies to both reminder builders with attribution retained.
 - Added database integration regression for role isolation and consent revocation. Final hardening CI pending.
 - Remaining M4-D local checks: real Windows restart, role switching, notification display, settings persistence, offline commands, Qwen and weather integration. Reduced break frequency currently uses shared last delivery rather than separate break history. No claim of full UI acceptance.
+
+
+## M4-D3 综合回归
+
+- D3-1：跨日、时区偏移及系统时间回拨测试；活动周期回拨时重置。向前跳变及单调时钟改造仍待评估。
+- D3-2：明确存在但格式异常的网络风险字段拒绝定位；可选字段缺失仍兼容。
+- D3-3：拒绝异常预报时间，避免数组错位；过滤超出 -100 至 70 摄氏度的温度及超出 0 至 100 的降雨概率；缓存有效期及预报窗口边界测试。
+- D3-4：天气 HTTP 429 与异常时间测试；活动、天气、共享额度、免打扰、忙碌及重启恢复集成测试。
+- D3-5：审计 MainWindow 调用链，取消自动 IP 位置的 12 小时直接复用及 7 天失败回退。每次天气刷新重新验证网络出口并解析城市；失败时停止该轮天气提醒。手动城市缓存策略不变。历史城市仍可能保存在设置中，但不作为自动定位失败的天气依据。
+- 前四轮九次 CI 全部通过；D3-5 最终 CI 待确认。新增网络请求频率与服务限流需在本机验收；无法保证识别所有 VPN。真实断网、网络切换、取消请求及 WPF 展示仍需本机验证。
