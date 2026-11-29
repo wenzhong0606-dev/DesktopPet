@@ -28,9 +28,9 @@ public sealed class WeatherReminderPolicy
             .Where(hour => hour.Time <= now.AddHours(3))
             .ToArray();
 
-        var apparent = snapshot.CurrentApparentTemperatureC ?? snapshot.CurrentTemperatureC;
+        var apparent = ValidTemperature(snapshot.CurrentApparentTemperatureC) ?? ValidTemperature(snapshot.CurrentTemperatureC);
         var upcomingFeelsLike = nextSixHours
-            .Select(hour => hour.ApparentTemperatureC ?? hour.TemperatureC)
+            .Select(hour => ValidTemperature(hour.ApparentTemperatureC) ?? ValidTemperature(hour.TemperatureC))
             .Where(value => value.HasValue)
             .Select(value => value!.Value)
             .ToArray();
@@ -42,11 +42,11 @@ public sealed class WeatherReminderPolicy
         }
 
         var upcomingTemperatures = nextSixHours
-            .Select(hour => hour.TemperatureC)
+            .Select(hour => ValidTemperature(hour.TemperatureC))
             .Where(value => value.HasValue)
             .Select(value => value!.Value)
             .ToArray();
-        var currentTemperature = snapshot.CurrentTemperatureC;
+        var currentTemperature = ValidTemperature(snapshot.CurrentTemperatureC);
         var forecastMinimum = upcomingTemperatures.Length == 0 ? (double?)null : upcomingTemperatures.Min();
         var currentFeelsCold = apparent.HasValue && apparent.Value <= 8;
         var significantDrop = currentTemperature.HasValue &&
@@ -61,7 +61,7 @@ public sealed class WeatherReminderPolicy
 
         var rainProbability = nextThreeHours
             .Select(hour => hour.PrecipitationProbability)
-            .Where(value => value.HasValue)
+            .Where(value => value is >= 0 and <= 100)
             .Select(value => value!.Value)
             .DefaultIfEmpty(0)
             .Max();
@@ -72,4 +72,6 @@ public sealed class WeatherReminderPolicy
 
         return null;
     }
+
+    private static double? ValidTemperature(double? value) => value is >= -100 and <= 70 ? value : null;
 }
