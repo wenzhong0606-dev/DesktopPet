@@ -9,7 +9,6 @@ using BichonDesktopPet.Core.Models;
 
 namespace BichonDesktopPet.App.Services;
 
-// Not wired into runtime until city resolution and attribution are migrated.
 public sealed class QWeatherForecastClient : IWeatherProvider
 {
     private readonly HttpClient _client;
@@ -91,10 +90,31 @@ public sealed class QWeatherForecastClient : IWeatherProvider
                 Measure(hour, "feelsLike", "°C"), rain, Measure(precipitation, "amount", "mm")));
         }
 
-        // Current response schema is validated independently before runtime integration.
         var root = current.RootElement;
-        return new WeatherSnapshot(DateTimeOffset.UtcNow, Measure(root, "temperature", "°C"),
-            Measure(root, "feelsLike", "°C"), null, null, hours);
+        var validTime = Text(root, "validTime");
+        var now = DateTimeOffset.UtcNow;
+        if (validTime is null || !validTime.EndsWith("Z", StringComparison.OrdinalIgnoreCase) ||
+            !DateTimeOffset.TryParse(validTime, CultureInfo.InvariantCulture, DateTimeStyles.None, out var observed) ||
+            observed > now || now - observed > TimeSpan.FromHours(2))
+            throw new JsonException("Current weather timestamp is missing or stale.");
+        var attributions = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var response in new[] { root, forecast.RootElement })
+        {
+            var values = Property(Property(response, "metadata"), "attributions");
+            if (values.ValueKind != JsonValueKind.Array || values.GetArrayLength() == 0)
+                throw new JsonException("Missing weather attribution.");
+            foreach (var value in values.EnumerateArray())
+            {
+                if (value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
+                    throw new JsonException("Invalid weather attribution.");
+                attributions.Add(value.GetString()!);
+            }
+        }
+        return new WeatherSnapshot(now, Measure(root, "temperature", "°C"),
+            Measure(root, "feelsLike", "°C"), null, null, hours)
+        {
+            Attribution = "天气及城市数据：和风天气；" + string.Join("；", attributions)
+        };
     }
 
     private async Task<JsonDocument> ReadAsync(string path, CancellationToken cancellationToken)
