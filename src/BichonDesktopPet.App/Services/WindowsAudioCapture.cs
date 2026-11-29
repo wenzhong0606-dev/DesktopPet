@@ -110,7 +110,7 @@ public sealed class WindowsAudioCapture : IAudioCapture
         private readonly WaveInEvent _device;
         private readonly PcmCaptureBuffer _buffer = new();
         private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private Timer? _timer;
+        private System.Threading.Timer? _timer;
         private int _stopRequested;
         private int _disposed;
         public Task Stopped => _stopped.Task;
@@ -130,7 +130,7 @@ public sealed class WindowsAudioCapture : IAudioCapture
         public void Start()
         {
             _device.StartRecording();
-            _timer = new Timer(_ => RequestStop(), null, TimeSpan.FromSeconds(AudioClip.MaxSeconds), Timeout.InfiniteTimeSpan);
+            _timer = new System.Threading.Timer(_ => RequestStop(), null, TimeSpan.FromSeconds(AudioClip.MaxSeconds), Timeout.InfiniteTimeSpan);
         }
 
         private void OnData(object? sender, WaveInEventArgs args)
