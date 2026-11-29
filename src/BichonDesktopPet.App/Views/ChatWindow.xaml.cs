@@ -307,7 +307,7 @@ public partial class ChatWindow : Window
 
     private async Task SendCurrentMessageAsync()
     {
-        if (_isSending)
+        if (_isClosed || _isSending)
         {
             return;
         }
@@ -424,6 +424,7 @@ public partial class ChatWindow : Window
         try
         {
             var extraUsed = await ObserveMemoryAsync(userMessage, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
             var memories = await RetrieveMemoriesAsync(content, extraUsed, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             var messages = ChatContextBuilder.BuildMessages(
@@ -505,11 +506,11 @@ public partial class ChatWindow : Window
         }
         finally
         {
-            cancellation.Dispose();
             if (ReferenceEquals(_requestCancellation, cancellation))
             {
                 _requestCancellation = null;
             }
+            cancellation.Dispose();
 
             if (!_isClosed && IsLoaded)
             {
