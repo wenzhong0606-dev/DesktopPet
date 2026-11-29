@@ -41,7 +41,7 @@ public partial class MainWindow : Window
     private readonly OpenMeteoWeatherService _weatherService;
     private readonly NetworkPrivacyInspector _networkPrivacyInspector = new();
     private readonly WeatherReminderPolicy _weatherReminderPolicy = new();
-    private DateTimeOffset _lastWeatherRefreshAt = DateTimeOffset.MinValue;
+    private TimeSpan? _lastWeatherRefreshElapsed;
     private bool _weatherRefreshInProgress;
     private bool _weatherRefreshPending;
     private CancellationTokenSource? _weatherRefreshCancellation;
@@ -354,10 +354,9 @@ public partial class MainWindow : Window
             }
         }
 
-        var utcNow = DateTimeOffset.UtcNow;
         if (_settings.WeatherRemindersEnabled &&
             !_weatherRefreshInProgress &&
-            utcNow - _lastWeatherRefreshAt >= TimeSpan.FromHours(1))
+            (_lastWeatherRefreshElapsed is null || _activityClock.Elapsed - _lastWeatherRefreshElapsed.Value >= TimeSpan.FromHours(1)))
         {
             _ = RefreshWeatherAsync(forceLocationRefresh: false);
         }
@@ -457,7 +456,7 @@ public partial class MainWindow : Window
                     StatusText.Text = "天气提醒已开启；请设置关注城市或允许 IP 自动定位。";
                 }
 
-                _lastWeatherRefreshAt = DateTimeOffset.UtcNow;
+                _lastWeatherRefreshElapsed = _activityClock.Elapsed;
                 return;
             }
 
@@ -469,7 +468,7 @@ public partial class MainWindow : Window
             }
 
             var now = DateTimeOffset.UtcNow;
-            _lastWeatherRefreshAt = now;
+            _lastWeatherRefreshElapsed = _activityClock.Elapsed;
             var alert = _weatherReminderPolicy.Evaluate(snapshot, now);
             if (alert is null || !TryDeliverCare(alert.Type, now, out var context, mark: false) || !TryMarkWeatherReminder(alert.Type, now))
             {
@@ -488,12 +487,12 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException exception)
         {
-            _lastWeatherRefreshAt = DateTimeOffset.UtcNow;
+            _lastWeatherRefreshElapsed = _activityClock.Elapsed;
             AppLogger.Log("Weather and location refresh timed out.", exception);
         }
         catch (Exception exception)
         {
-            _lastWeatherRefreshAt = DateTimeOffset.UtcNow;
+            _lastWeatherRefreshElapsed = _activityClock.Elapsed;
             AppLogger.Log("Weather and location refresh failed; no weather reminder was issued.", exception);
         }
         finally
@@ -1100,7 +1099,7 @@ public partial class MainWindow : Window
         var saved = SaveSettings();
         if (weatherSettingsChanged)
         {
-            _lastWeatherRefreshAt = DateTimeOffset.MinValue;
+            _lastWeatherRefreshElapsed = null;
             _weatherRefreshCancellation?.Cancel();
 
             if (_settings.WeatherRemindersEnabled)
