@@ -142,8 +142,9 @@ public sealed class OpenMeteoWeatherService
         }
 
         return values.EnumerateArray()
-            .Where(value => value.ValueKind == JsonValueKind.String)
-            .Select(value => ParseForecastTime(value.GetString()!, utcOffset))
+            .Select(value => value.ValueKind == JsonValueKind.String
+                ? ParseForecastTime(value.GetString()!, utcOffset)
+                : throw new JsonException("Invalid hourly forecast timestamp."))
             .ToList();
     }
 
