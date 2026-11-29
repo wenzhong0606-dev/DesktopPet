@@ -485,23 +485,23 @@ public partial class ChatWindow : Window
         }
         catch (OperationCanceledException)
         {
-            ConnectionStatusText.Text = "请求已取消或超时；已发送的消息仍保存在本机。";
+            if (!_isClosed) ConnectionStatusText.Text = "请求已取消或超时；已发送的消息仍保存在本机。";
         }
         catch (AiProviderNotConfiguredException)
         {
-            ConnectionStatusText.Text = "尚未配置 Qwen API Key；已发送的消息仍保存在本机。";
+            if (!_isClosed) ConnectionStatusText.Text = "尚未配置 Qwen API Key；已发送的消息仍保存在本机。";
         }
         catch (AiProviderException exception)
         {
-            ConnectionStatusText.Text = $"AI 服务暂时不可用：{exception.Message}；已发送的消息仍保存在本机。";
+            if (!_isClosed) ConnectionStatusText.Text = $"AI 服务暂时不可用：{exception.Message}；已发送的消息仍保存在本机。";
         }
         catch (HttpRequestException)
         {
-            ConnectionStatusText.Text = "网络连接失败；已发送的消息仍保存在本机，请检查网络后重试。";
+            if (!_isClosed) ConnectionStatusText.Text = "网络连接失败；已发送的消息仍保存在本机，请检查网络后重试。";
         }
         catch (Exception)
         {
-            ConnectionStatusText.Text = "对话遇到意外错误；已发送的消息仍保存在本机。";
+            if (!_isClosed) ConnectionStatusText.Text = "对话遇到意外错误；已发送的消息仍保存在本机。";
         }
         finally
         {
