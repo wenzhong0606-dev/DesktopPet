@@ -516,6 +516,7 @@ public sealed class CompanionMemoryStore
                 AND topic IN ('关怀·提醒频率','关怀·休息提醒','关怀·提醒方式','状态·忙碌自述')
                 AND archived=0 AND (expires_at_utc IS NULL OR expires_at_utc>$now)
                 AND EXISTS(SELECT 1 FROM companion_memory_automatic_preferences WHERE companion_id=$id AND enabled=1)
+            AND EXISTS(SELECT 1 FROM companion_memory_preferences WHERE companion_id=$id AND retrieval_enabled=1)
             ORDER BY topic;
             """);
         command.Parameters.AddWithValue("$now", FormatUtc(_clock.GetUtcNow()));
