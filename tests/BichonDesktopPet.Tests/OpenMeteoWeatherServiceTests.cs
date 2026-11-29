@@ -126,4 +126,28 @@ public sealed class OpenMeteoWeatherServiceTests
 
         Assert.IsNull(result);
     }
+
+    [TestMethod]
+    public async Task GetForecastAsync_RejectsMalformedTimestampWithoutShiftingValues()
+    {
+        using var client = new HttpClient(new StubHttpMessageHandler(_ => StubHttpMessageHandler.Json(
+            """
+            {"utc_offset_seconds":0,"current":{"temperature_2m":22},
+             "hourly":{"time":["2026-11-29T08:00",null,"2026-11-29T10:00"],
+             "temperature_2m":[22,-10,22],"precipitation_probability":[0,100,0]}}
+            """)));
+        var location = new CareLocation("Test","Test","Test",0,0,"UTC","manual",DateTimeOffset.UtcNow);
+        await Assert.ThrowsExceptionAsync<System.Text.Json.JsonException>(
+            () => new OpenMeteoWeatherService(client).GetForecastAsync(location));
+    }
+
+    [TestMethod]
+    public async Task GetForecastAsync_PropagatesRateLimitForCallerToHandle()
+    {
+        using var client = new HttpClient(new StubHttpMessageHandler(_ => StubHttpMessageHandler.Json(
+            """{"error":true}""",System.Net.HttpStatusCode.TooManyRequests)));
+        var location = new CareLocation("Test","Test","Test",0,0,"UTC","manual",DateTimeOffset.UtcNow);
+        await Assert.ThrowsExceptionAsync<HttpRequestException>(
+            () => new OpenMeteoWeatherService(client).GetForecastAsync(location));
+    }
 }
