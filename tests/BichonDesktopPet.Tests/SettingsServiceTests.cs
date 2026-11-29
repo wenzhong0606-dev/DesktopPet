@@ -88,6 +88,28 @@ public sealed class SettingsServiceTests
     }
 
     [TestMethod]
+    public void CareStateSurvivesSettingsReloadAndResume()
+    {
+        var path=Path.Combine(_testDirectory,"care.json");
+        var now=new DateTimeOffset(2026,11,29,12,0,0,TimeSpan.Zero);
+        var settings=new PetSettings
+        {
+            CarePausedUntilUtc=CareControlCommand.Apply(CareControlAction.Pause,now),
+            CareDeliveryHistoryUtc=[now.AddHours(-3),now.AddHours(-1)]
+        };
+        Assert.IsTrue(new SettingsService(path).Save(settings));
+        var loaded=new SettingsService(path).Load();
+        Assert.AreEqual(settings.CarePausedUntilUtc,loaded.CarePausedUntilUtc);
+        CollectionAssert.AreEqual(settings.CareDeliveryHistoryUtc,loaded.CareDeliveryHistoryUtc);
+        var policy=new ProactiveCarePolicy();
+        policy.Restore(loaded.CareDeliveryHistoryUtc,now);
+        Assert.IsFalse(policy.CanDeliver(CareReminderType.TakeBreak,new CareContext(now,false,true,false,false,false,false,false)));
+        loaded.CarePausedUntilUtc=CareControlCommand.Apply(CareControlAction.Resume,now);
+        Assert.IsTrue(new SettingsService(path).Save(loaded));
+        Assert.IsNull(new SettingsService(path).Load().CarePausedUntilUtc);
+    }
+
+    [TestMethod]
     public void Load_WhenFileDoesNotExist_ReturnsDefaults()
     {
         var settingsPath = Path.Combine(_testDirectory, "not-created.json");
@@ -113,6 +135,8 @@ public sealed class SettingsServiceTests
 
         Assert.IsFalse(settings.AlwaysOnTop);
         Assert.AreEqual("bichon", settings.ActiveAvatarId);
+        Assert.IsNull(settings.CarePausedUntilUtc);
+        Assert.AreEqual(0, settings.CareDeliveryHistoryUtc.Length);
     }
 
     [TestMethod]
