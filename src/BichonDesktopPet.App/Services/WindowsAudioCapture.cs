@@ -39,7 +39,7 @@ public sealed class WindowsAudioCapture : IAudioCapture
             if (number < 0 || number >= WaveIn.DeviceCount)
                 throw new InvalidOperationException("Audio input device unavailable.");
             cancellationToken.ThrowIfCancellationRequested();
-            var recording = new Recording(number);
+            var recording = await Task.Run(() => new Recording(number), cancellationToken).ConfigureAwait(false);
             try
             {
                 recording.Start();
