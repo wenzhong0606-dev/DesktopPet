@@ -359,7 +359,7 @@ public partial class MainWindow : Window
     {
         var idle = _settings.ActivityAwarenessEnabled ? _activityMonitor.GetIdleDuration() : null;
         bool? active = idle is { } duration ? duration < ActivityRhythmEngine.ActiveIdleThreshold : null;
-        bool quiet = false, busy = false, reduce = false, reduceBreaks = false, concise = false;
+        bool quiet = _settings.CarePausedUntilUtc is { } until && until > now, busy = false, reduce = false, reduceBreaks = false, concise = false;
         try
         {
             if (_careMemoryReady && _activeCompanion is { } companion &&
@@ -367,7 +367,7 @@ public partial class MainWindow : Window
             {
                 foreach (var memory in _careMemoryStore.Retrieve(companion.Id, "提醒 打扰 忙"))
                 {
-                    quiet |= memory.Topic == "关怀·临时免打扰" && memory.Content == "用户要求暂时不要主动打扰";
+                    // Immediate quiet commands are device controls, not memory-derived.
                     busy |= memory.Topic == "状态·忙碌自述" && (memory.Content.Contains("很忙") || memory.Content.Contains("有点忙"));
                     reduce |= memory.Topic == "关怀·提醒频率" && memory.Content == "用户希望减少主动提醒";
                     reduceBreaks |= memory.Topic == "关怀·休息提醒" && memory.Content == "用户希望减少休息提醒";
@@ -384,6 +384,16 @@ public partial class MainWindow : Window
         if (_allowExit || !_carePolicy.CanDeliver(type, context)) return false;
         if (mark) RecordCareDelivery(now);
         return true;
+    }
+
+    private string ApplyCareControl(CareControlAction action)
+    {
+        _settings.CarePausedUntilUtc = CareControlCommand.Apply(action, DateTimeOffset.UtcNow);
+        var saved = SaveSettings();
+        var reply = action == CareControlAction.Pause
+            ? "已暂停主动提醒两小时，你也可以随时说“恢复主动提醒”。"
+            : "已恢复普通主动提醒，仍会遵守提醒频率及其他关怀设置。";
+        return saved ? reply : reply + "（本次设置未能保存，重启后可能失效。）";
     }
 
     private void RecordCareDelivery(DateTimeOffset now)
@@ -966,7 +976,7 @@ public partial class MainWindow : Window
         ChatWindow chat;
         try
         {
-            chat = new ChatWindow(provider, companion, avatar, () => _behaviorEngine.CurrentState, _chatHistoryStore)
+            chat = new ChatWindow(provider, companion, avatar, () => _behaviorEngine.CurrentState, _chatHistoryStore, ApplyCareControl)
             {
                 Owner = this
             };
@@ -1159,6 +1169,7 @@ public partial class MainWindow : Window
         CachedLocationUpdatedAtUtc = source.CachedLocationUpdatedAtUtc,
         LastColdWeatherReminderAtUtc = source.LastColdWeatherReminderAtUtc,
         LastRainReminderAtUtc = source.LastRainReminderAtUtc,
+        CarePausedUntilUtc = source.CarePausedUntilUtc,
         CareDeliveryHistoryUtc = source.CareDeliveryHistoryUtc,
         LastHeatReminderAtUtc = source.LastHeatReminderAtUtc
     };
