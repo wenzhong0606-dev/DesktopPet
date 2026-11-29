@@ -69,10 +69,15 @@ public sealed class SettingsService
             }
 
             Directory.CreateDirectory(directory);
-            temporaryPath = _settingsPath + ".tmp";
+            temporaryPath = _settingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
 
             var json = JsonSerializer.Serialize(settings, JsonOptions);
-            File.WriteAllText(temporaryPath, json);
+            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
             File.Move(temporaryPath, _settingsPath, overwrite: true);
             return true;
         }
