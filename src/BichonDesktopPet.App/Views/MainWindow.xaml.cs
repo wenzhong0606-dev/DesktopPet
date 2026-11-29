@@ -486,7 +486,7 @@ public partial class MainWindow : Window
             var avatar = _avatarCatalogService.GetAvatar(_settings.ActiveAvatarId);
             RecordCareDelivery(now);
             ShowCareReminder(
-                CareReminderMessageBuilder.BuildWeatherReminder(avatar, location, alert, ReadActiveGrowth(), context.Concise, "天气及城市数据：和风天气 https://www.qweather.com/"),
+                CareReminderMessageBuilder.BuildWeatherReminder(avatar, location, alert, ReadActiveGrowth(), context.Concise, snapshot.Attribution),
                 "桌面伙伴 · 天气提醒");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
