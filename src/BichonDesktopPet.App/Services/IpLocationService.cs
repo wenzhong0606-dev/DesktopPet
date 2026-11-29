@@ -42,6 +42,15 @@ public sealed class IpLocationService
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
         var root = document.RootElement;
 
+        // Optional flags may be omitted, but an explicitly malformed flag is not evidence of a clean exit.
+        foreach (var flag in new[] { "is_vpn", "is_proxy", "is_tor", "is_relay", "is_hosting", "is_satellite" })
+        {
+            if (root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty(flag, out var value) &&
+                value.ValueKind != JsonValueKind.True && value.ValueKind != JsonValueKind.False)
+                return new IpLocationResult(null, null, "网络出口风险字段格式异常；未采用出口位置。");
+        }
+
         var score = ReadDouble(root, "score");
         var verdict = ReadString(root, "verdict");
         var isVpn = ReadBoolean(root, "is_vpn");
@@ -67,7 +76,7 @@ public sealed class IpLocationService
             return new IpLocationResult(null, null, "IP 位置服务没有返回可用的城市/国家信息。");
         }
 
-        return new IpLocationResult(city, country, null);
+        return new IpLocationResult(city.Trim(), country.Trim(), null);
     }
 
     private static string? ReadString(JsonElement element, string property) =>
