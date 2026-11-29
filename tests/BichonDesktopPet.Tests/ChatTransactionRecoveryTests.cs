@@ -58,8 +58,14 @@ public sealed class ChatTransactionRecoveryTests
             var history=new ChatHistoryStore(path);
             history.Initialize();
             var session=history.CreateSession(id);
-            System.Threading.Tasks.Parallel.For(0, 12, i =>
-                new ChatHistoryStore(path).SaveMessage(id,session.Id,"user","消息"+i));
+            var writers = Enumerable.Range(0,12).Select(_ =>
+            {
+                var writer = new ChatHistoryStore(path);
+                writer.Initialize();
+                return writer;
+            }).ToArray();
+            System.Threading.Tasks.Parallel.For(0, writers.Length, i =>
+                writers[i].SaveMessage(id,session.Id,"user","消息"+i));
             var messages=history.GetMessagePage(id,session.Id).Messages;
             Assert.AreEqual(12,messages.Count);
             Assert.AreEqual(12,messages.Select(m=>m.Content).Distinct().Count());
