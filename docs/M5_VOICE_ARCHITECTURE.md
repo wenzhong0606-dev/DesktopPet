@@ -1,0 +1,33 @@
+# M5 语音交互架构（设计稿）
+
+M4-D5-4，2026-11-29。仅设计，不引入采集代码或 SDK。D5-3 CI 已通过。
+
+## 网络选型硬约束（用户明确要求）
+
+默认外部服务必须采用国内服务商及中国大陆服务节点，目标为无需 VPN 的大陆网络。不得默认使用境外网站或隐式回退到境外节点。实际可达性、账号资质、价格、模型、地域和数据处理条款须在选型时核实，不能由服务商名称推断。离线桌宠、文字输入、记忆管理及本机时间不依赖外部网络。失败降级，不自动扩大授权。
+
+现有 Qwen 默认端点 dashscope.aliyuncs.com 为国内服务候选，保留现有文字 Provider。现有 iplogs.com 和 Open-Meteo 是境外依赖，不符合新默认选型要求；登记迁移阻断项，候选冻结前处理默认调用路径。候选国内地理/天气服务包括高德、和风天气，IP 风险服务待验证；普通 IP 地理定位不等同于 VPN 风险检测。不能验证出口可信时停用自动定位，保留手动城市。不得把 VPN 出口当真实位置。国内 API 密钥缺失时天气可关闭，不影响本地关怀。
+
+## M5 范围
+
+按键开始/结束录音，明确录音指示，可取消；识别结果进入现有 Chat 输入框供用户确认发送；复用文字请求、角色上下文、记忆和成长管线，回复可选朗读。默认麦克风和自动朗读关闭，不做常开监听、唤醒词、声纹、克隆、实时全双工。语音不改变核心人格。录音默认仅内存，取消/完成释放，不写日志或历史音频；识别文本仅在发送后按原聊天策略持久化。ASR/TTS 分别明确云传输授权，TTS 仅发送需要朗读的回复文本。
+
+## 模块与拟议契约
+
+Core 保持无 WPF、无厂商 SDK：
+- IAudioCapture: StartAsync(deviceId, ct), StopAsync(ct) -> AudioClip, CancelAsync(); App 层 Windows 实现。
+- ISpeechRecognitionProvider: IsConfigured, RecognizeAsync(AudioClip, ct) -> SpeechRecognitionResult。
+- ISpeechSynthesisProvider: IsConfigured, SynthesizeAsync(SpeechSynthesisRequest, ct) -> SpeechAudio。
+- IVoicePlayback: PlayAsync(SpeechAudio, ct), StopAsync()。
+- VoiceSessionCoordinator: Idle / Recording / Recognizing / ReadyToSend / WaitingForReply / Synthesizing / Playing / Cancelling；单会话、角色及会话 ID 绑定、代际标记防止迟到结果；取消传播，释放资源。
+- 现有 IAiChatProvider.CompleteAsync 不变。语音不得另建记忆管线。
+
+候选 PCM 16kHz 单声道 16bit、单次最多30秒（约960KB原始 PCM），具体设备格式转换和上限在原型验证后确定。ASR/TTS 采用独立超时及取消，不自动重试音频上传；播放与背景音乐协调，停止或切换角色取消在途操作。文字输入始终可用。
+
+## Provider 候选
+
+首选评估阿里云百炼/智能语音交互国内节点 ASR/TTS，以复用现有服务生态为目标，不假设现有 API Key 必然通用。备选评估腾讯云、讯飞开放平台国内节点；本地 Windows TTS 或离线识别可作为可选适配器，需验证中文质量、设备兼容和许可。当前未核实最新模型、接口、费用或大陆实际连通性，不锁定型号，不添加 SDK。
+
+## 实施计划
+
+M5-1 本地录音与设备生命周期（无上传）；M5-2 国内 ASR 适配及文本确认；M5-3 复用聊天及角色隔离；M5-4 国内 TTS、播放与打断；M5-5 回归、隐私及大陆无 VPN 实测。每轮 CI；真实设备、网络和费用验收单独记录。M4 P1 门槛及新增网络迁移项未关闭前，仅允许设计与不涉及实际业务的验证准备。
