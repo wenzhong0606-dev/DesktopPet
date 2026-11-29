@@ -36,4 +36,31 @@ public sealed class QWeatherForecastTests
         StringAssert.Contains(snapshot.Attribution!, "current-source");
         StringAssert.Contains(snapshot.Attribution!, "hourly-source");
     }
+
+    [TestMethod]
+    [DataRow(302)]
+    [DataRow(401)]
+    [DataRow(429)]
+    [DataRow(503)]
+    public async Task Forecast_RejectsHttpFailure(int status)
+    {
+        using var client = new HttpClient(new StubHttpMessageHandler(_ =>
+            StubHttpMessageHandler.Json("{}", (System.Net.HttpStatusCode)status)));
+        var provider = new QWeatherForecastClient(client, "demo.qweatherapi.com", "key");
+        var location = new CareLocation("北京", "北京", "中国", 39.9, 116.4, "Asia/Shanghai", "manual", DateTimeOffset.UtcNow);
+        await Assert.ThrowsExceptionAsync<HttpRequestException>(() => provider.GetForecastAsync(location));
+    }
+
+    [TestMethod]
+    public async Task Forecast_RejectsMissingAttribution()
+    {
+        var observed = DateTimeOffset.UtcNow.AddMinutes(-5).ToString("yyyy-MM-ddTHH:mm'Z'");
+        using var client = new HttpClient(new StubHttpMessageHandler(request =>
+            StubHttpMessageHandler.Json(request.RequestUri!.AbsolutePath.Contains("/current/")
+                ? "{\"validTime\":\"" + observed + "\"}"
+                : "{\"hours\":[]}")));
+        var provider = new QWeatherForecastClient(client, "demo.qweatherapi.com", "key");
+        var location = new CareLocation("北京", "北京", "中国", 39.9, 116.4, "Asia/Shanghai", "manual", DateTimeOffset.UtcNow);
+        await Assert.ThrowsExceptionAsync<System.Text.Json.JsonException>(() => provider.GetForecastAsync(location));
+    }
 }
