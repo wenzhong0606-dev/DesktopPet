@@ -443,6 +443,8 @@ public partial class ChatWindow : Window
                 cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
 
+            if (_isClosed || !string.Equals(sessionId, _activeSessionId, StringComparison.Ordinal)) return;
+
             var assistantContent = ChatReplySanitizer.Sanitize(result.Content);
             var hasValidReply = !string.IsNullOrWhiteSpace(assistantContent);
             if (!hasValidReply)
@@ -492,9 +494,9 @@ public partial class ChatWindow : Window
         {
             if (!_isClosed) ConnectionStatusText.Text = "尚未配置 Qwen API Key；已发送的消息仍保存在本机。";
         }
-        catch (AiProviderException exception)
+        catch (AiProviderException)
         {
-            if (!_isClosed) ConnectionStatusText.Text = $"AI 服务暂时不可用：{exception.Message}；已发送的消息仍保存在本机。";
+            if (!_isClosed) ConnectionStatusText.Text = "AI 服务暂时不可用；已发送的消息仍保存在本机。";
         }
         catch (HttpRequestException)
         {
