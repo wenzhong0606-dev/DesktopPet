@@ -31,7 +31,7 @@ public static class CareReminderMessageBuilder
     }
 
     public static string BuildWeatherReminder(AvatarProfile? avatar, CareLocation location, WeatherCareAlert alert,
-        PersonalityGrowthProfile? growth = null, bool concise = false)
+        PersonalityGrowthProfile? growth = null, bool concise = false, string? attribution = null)
     {
         var persona = avatar?.Persona;
         var address = string.IsNullOrWhiteSpace(persona?.UserAddress) ? "你" : persona.UserAddress.Trim();
@@ -59,6 +59,8 @@ public static class CareReminderMessageBuilder
                 "gentle" => $"{address}，提醒一下：{suggestion}",
                 _ => $"{address}，{suggestion}"
             };
+
+        if (!string.IsNullOrWhiteSpace(attribution)) return $"{message}（{attribution}）";
 
         var locationSource = string.Equals(location.Source, "ip", System.StringComparison.Ordinal)
             ? "DB-IP https://db-ip.com/"
