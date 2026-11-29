@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
     <ProjectReference Include="..\BichonDesktopPet.Core\BichonDesktopPet.Core.csproj" />
   </ItemGroup>
 
