@@ -359,7 +359,7 @@ public partial class MainWindow : Window
     {
         var idle = _settings.ActivityAwarenessEnabled ? _activityMonitor.GetIdleDuration() : null;
         bool? active = idle is { } duration ? duration < ActivityRhythmEngine.ActiveIdleThreshold : null;
-        bool quiet = _settings.CarePausedUntilUtc is { } until && until > now, busy = false, reduce = false, reduceBreaks = false, concise = false;
+        bool quiet = _settings.CarePausedUntilUtc is { } until && until > now, busy = false, reduce = false, reduceBreaks = false, concise = false, increase = false;
         try
         {
             if (_careMemoryReady && _activeCompanion is { } companion &&
@@ -369,6 +369,7 @@ public partial class MainWindow : Window
                 {
                     // Immediate quiet commands are device controls, not memory-derived.
                     busy |= memory.Topic == "状态·忙碌自述" && (memory.Content.Contains("很忙") || memory.Content.Contains("有点忙"));
+                    increase |= memory.Topic == "关怀·提醒频率" && memory.Content == "用户希望适当增加主动提醒";
                     reduce |= memory.Topic == "关怀·提醒频率" && memory.Content == "用户希望减少主动提醒";
                     reduceBreaks |= memory.Topic == "关怀·休息提醒" && memory.Content == "用户希望减少休息提醒";
                     concise |= memory.Topic == "关怀·提醒方式" && memory.Content == "用户希望提醒简短";
@@ -380,7 +381,7 @@ public partial class MainWindow : Window
             AppLogger.Log("Care context retrieval failed.", exception);
             quiet = true;
         }
-        context = new CareContext(now, _chatWindow is { IsVisible: true }, active, quiet, busy, reduce, reduceBreaks, concise);
+        context = new CareContext(now, _chatWindow is { IsVisible: true }, active, quiet, busy, reduce, reduceBreaks, concise, increase);
         if (_allowExit || !_carePolicy.CanDeliver(type, context)) return false;
         if (mark) RecordCareDelivery(now);
         return true;
