@@ -14,7 +14,7 @@ AI Desktop Companion is a Windows desktop companion platform developed in small,
 - **M4-B — Local memory and personality growth:** implemented with opt-in controls.
 - **M4-C — Proactive care:** implemented with shared delivery limits and local pause/resume.
 - **M4-D1–D4 — Regression and stability:** current CI passed; real Windows and Qwen acceptance deferred.
-- **M4-D5 — Documentation and freeze preparation:** in progress.
+- **M4-D5 — Documentation and freeze preparation:** candidate review in progress; P1 checks and live acceptance remain open.
 - **M5 — Voice interaction:** planned, not implemented.
 
 ## Technology
@@ -83,8 +83,8 @@ Only the Bichon artwork is bundled. Users can import other images they own or ha
 
 - Current time, date and weekday questions are answered from the Windows system clock locally; they do not require a Qwen API key or cloud request.
 - Local break reminders use only Windows' last-input idle duration. They do not record typed text, mouse paths, application names, URLs or window titles.
-- Automatic IP city estimation and weather reminders are off by default. Users can set a city manually or explicitly opt into IP-based city estimation; suspected VPN/proxy/relay exits are not adopted as the user's location.
-- Weather care uses Open-Meteo hourly forecasts for conservative cold/rain/heat reminders. See [Local environment and care design](docs/LOCAL_ENVIRONMENT_AND_CARE.md) for thresholds, privacy details, providers and limitations.
+- Automatic IP city estimation and weather reminders are off by default. Users can set a city manually. Automatic IP city estimation is currently unavailable pending a verified mainland China risk provider; no IPLogs runtime requests are made.
+- Weather care uses QWeather with a dedicated API host and credentials supplied via QWEATHER_API_HOST and QWEATHER_API_KEY. Without valid configuration it is unavailable; no Open-Meteo fallback. See [QWeather configuration](docs/QWEATHER_CONFIGURATION.md). See [Local environment and care design](docs/LOCAL_ENVIRONMENT_AND_CARE.md) for thresholds, privacy details, providers and limitations.
 
 ## Local memory, growth and care
 
@@ -92,7 +92,7 @@ Only the Bichon artwork is bundled. Users can import other images they own or ha
 - Local extraction covers supported preferences, experiences, communication feedback and expiring short-term states. Optional cloud evidence and query expansion have separate consent and bounded request budgets; these are not general semantic memory.
 - Growth uses repeated explicit feedback, supports pause, rollback and reset, and does not rewrite core personality.
 - Care uses a shared persisted delivery budget, suppresses reminders during visible chat, known inactivity, busy feedback or temporary quiet. Exact local pause/resume commands work without Qwen.
-- Automatic IP location is revalidated on each weather refresh; failed validation does not reuse a historical IP city for reminders. Manual cities retain priority.
+- Automatic IP location is suspended; historical IP cities are never reused. Manual cities retain priority. Default external service selection targets mainland China access without VPN; live connectivity remains unverified.
 - SQLite is local but not encrypted by the application. Real Windows interaction, performance and live provider acceptance remain outstanding.
 
 ## Build and test (Windows)
@@ -135,8 +135,11 @@ Imported images remain on this computer. They are not copied into the Git reposi
 - [Local environment and proactive care](docs/LOCAL_ENVIRONMENT_AND_CARE.md)
 - [M4-B memory system](docs/M4B_MEMORY_SYSTEM.md)
 - [M4-D stability acceptance](docs/M4D_STABILITY_ACCEPTANCE.md)
+- [M4 acceptance matrix](docs/M4_FEATURE_ACCEPTANCE_MATRIX.md)
+- [M4 technical debt and freeze gates](docs/M4_TECHNICAL_DEBT_AND_FREEZE.md)
+- [M5 voice architecture](docs/M5_VOICE_ARCHITECTURE.md)
 - [Visual specification](docs/VISUAL_SPECIFICATION.md)
 
 ## Scope discipline
 
-M3-A/M3-B provide local behavior and per-avatar persona templates; M3-C adds persistent companion identity and a local interaction journal. M4-A adds explicit Qwen text chat, local SQLite history, session management and paginated history browsing. The chat prompt prioritizes factual answers over role-play, excludes internal behavior state, and forbids action/facial-expression stage directions. Bounded local memory extraction, growth and proactive care are implemented in M4-B/C. Voice, 3D models, rigging, cloud sync, accounts and a character marketplace remain later milestones. Local time awareness, opt-in VPN-aware city resolution, local activity reminders and opt-in weather care are now part of the M4-A environment-awareness increment. Each milestone must build on the user-accepted baseline and remain independently runnable.
+M3-A/M3-B provide local behavior and per-avatar persona templates; M3-C adds persistent companion identity and a local interaction journal. M4-A adds explicit Qwen text chat, local SQLite history, session management and paginated history browsing. The chat prompt prioritizes factual answers over role-play, excludes internal behavior state, and forbids action/facial-expression stage directions. Bounded local memory extraction, growth and proactive care are implemented in M4-B/C. Voice, 3D models, rigging, cloud sync, accounts and a character marketplace remain later milestones. Local time awareness, manual city resolution (automatic IP resolution suspended), local activity reminders and opt-in weather care are now part of the M4-A environment-awareness increment. Each milestone must build on the user-accepted baseline and remain independently runnable.
