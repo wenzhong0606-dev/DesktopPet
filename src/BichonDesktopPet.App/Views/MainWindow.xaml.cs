@@ -78,7 +78,7 @@ public partial class MainWindow : Window
         _chatHistoryStore = new ChatHistoryStore(companionDatabasePath);
         _careMemoryStore = new CompanionMemoryStore(companionDatabasePath);
         _careHttpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(35) };
-        _ipLocationService = new IpLocationService(_careHttpClient);
+        _ipLocationService = new UnavailableIpLocationProvider();
         _weatherService = new OpenMeteoWeatherService(_careHttpClient);
         _snowAnimation = new SnowAnimationService(SnowCanvas);
         _behaviorAnimation = new PetBehaviorAnimationService(PetRotate, PetScale, PetTranslate);
@@ -605,7 +605,7 @@ public partial class MainWindow : Window
             return null;
         }
 
-        // IPLogs provides a coarse city/country. Resolve city coordinates separately;
+        // A trusted provider supplies a coarse city/country. Resolve coordinates separately;
         // never infer coordinates from a VPN exit or persist the raw public IP.
         var geocodedIpCity = await _weatherService.ResolveCityAsync($"{ipResult.City}, {ipResult.Country}", cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
