@@ -20,7 +20,7 @@ public sealed record IpLocationResult(string? City, string? Country, string? Rej
 /// Checks the current network exit with IPLogs. The user's public IP is visible to that
 /// provider, but is never copied into local settings, logs or chat history.
 /// </summary>
-public sealed class IpLocationService
+public sealed class IpLocationService : IIpLocationProvider
 {
     private static readonly Uri Endpoint = new("https://iplogs.com/v1/check");
     private readonly HttpClient _httpClient;
