@@ -4,12 +4,12 @@ namespace BichonDesktopPet.Core.Services;
 
 public static class CareReminderMessageBuilder
 {
-    public static string BuildBreakReminder(AvatarProfile? avatar, PersonalityGrowthProfile? growth = null)
+    public static string BuildBreakReminder(AvatarProfile? avatar, PersonalityGrowthProfile? growth = null, bool concise = false)
     {
         var persona = avatar?.Persona;
         var address = string.IsNullOrWhiteSpace(persona?.UserAddress) ? "你" : persona.UserAddress.Trim();
 
-        if (growth?.PreferConciseCare == true)
+        if (concise || growth?.PreferConciseCare == true)
             return persona?.SpeechStyle switch
             {
                 "cute" => $"{address}，连续用电脑一小时啦，起来活动一下，休息眼睛吧！",
