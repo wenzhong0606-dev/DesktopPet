@@ -44,4 +44,26 @@ public sealed class ChatTransactionRecoveryTests
         }
         finally { if(Directory.Exists(directory))Directory.Delete(directory,true); }
     }
+
+    [TestMethod]
+    public void IndependentStoresPreserveMessagesAcrossConcurrentWrites()
+    {
+        var directory=Path.Combine(Path.GetTempPath(),"DesktopPet.ChatConcurrent",Guid.NewGuid().ToString("N"));
+        try
+        {
+            var path=Path.Combine(directory,"companions.db");
+            var identities=new CompanionIdentityStore(path);
+            identities.Initialize();
+            var id=identities.EnsureCompanion(new AvatarProfile { Id="a",Name="A" }).Id;
+            var history=new ChatHistoryStore(path);
+            history.Initialize();
+            var session=history.CreateSession(id);
+            System.Threading.Tasks.Parallel.For(0, 12, i =>
+                new ChatHistoryStore(path).SaveMessage(id,session.Id,"user","消息"+i));
+            var messages=history.GetMessagePage(id,session.Id).Messages;
+            Assert.AreEqual(12,messages.Count);
+            Assert.AreEqual(12,messages.Select(m=>m.Content).Distinct().Count());
+        }
+        finally { if(Directory.Exists(directory))Directory.Delete(directory,true); }
+    }
 }
