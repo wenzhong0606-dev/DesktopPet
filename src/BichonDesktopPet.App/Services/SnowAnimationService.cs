@@ -12,6 +12,8 @@ public sealed class SnowAnimationService : IDisposable
     private readonly Random _random = new();
     private readonly List<Particle> _particles = [];
 
+    private bool _disposed;
+
     public SnowAnimationService(Canvas canvas)
     {
         _canvas = canvas;
@@ -24,6 +26,7 @@ public sealed class SnowAnimationService : IDisposable
 
     public void SetEnabled(bool enabled)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (enabled)
         {
             if (!_timer.IsEnabled)
@@ -41,6 +44,7 @@ public sealed class SnowAnimationService : IDisposable
 
     private void OnTick(object? sender, EventArgs e)
     {
+        if (_disposed || !_timer.IsEnabled) return;
         while (_particles.Count < MaximumParticles)
         {
             AddParticle();
@@ -96,6 +100,8 @@ public sealed class SnowAnimationService : IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _timer.Stop();
         _timer.Tick -= OnTick;
         _particles.Clear();
