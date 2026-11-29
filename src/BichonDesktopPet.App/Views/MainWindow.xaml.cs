@@ -340,7 +340,7 @@ public partial class MainWindow : Window
                     {
                         _activityRhythmEngine.MarkDelivered(localNow);
                         var avatar = _avatarCatalogService.GetAvatar(_settings.ActiveAvatarId);
-                        ShowCareReminder(context.Concise ? "起来活动一下，休息眼睛吧。" : CareReminderMessageBuilder.BuildBreakReminder(avatar, ReadActiveGrowth()), "桌面伙伴 · 休息提醒");
+                        ShowCareReminder(CareReminderMessageBuilder.BuildBreakReminder(avatar, ReadActiveGrowth(), context.Concise), "桌面伙伴 · 休息提醒");
                     }
                 }
             }
@@ -365,7 +365,7 @@ public partial class MainWindow : Window
             if (_careMemoryReady && _activeCompanion is { } companion &&
                 _careMemoryStore.IsAutomaticEnabled(companion.Id) && _careMemoryStore.IsRetrievalEnabled(companion.Id))
             {
-                foreach (var memory in _careMemoryStore.Retrieve(companion.Id, "提醒 打扰 忙"))
+                foreach (var memory in _careMemoryStore.ReadCarePreferences(companion.Id))
                 {
                     // Immediate quiet commands are device controls, not memory-derived.
                     busy |= memory.Topic == "状态·忙碌自述" && (memory.Content.Contains("很忙") || memory.Content.Contains("有点忙"));
@@ -463,7 +463,7 @@ public partial class MainWindow : Window
             var now = DateTimeOffset.UtcNow;
             _lastWeatherRefreshAt = now;
             var alert = _weatherReminderPolicy.Evaluate(snapshot, now);
-            if (alert is null || !TryDeliverCare(alert.Type, now, out _, mark: false) || !TryMarkWeatherReminder(alert.Type, now))
+            if (alert is null || !TryDeliverCare(alert.Type, now, out var context, mark: false) || !TryMarkWeatherReminder(alert.Type, now))
             {
                 return;
             }
@@ -471,7 +471,7 @@ public partial class MainWindow : Window
             var avatar = _avatarCatalogService.GetAvatar(_settings.ActiveAvatarId);
             RecordCareDelivery(now);
             ShowCareReminder(
-                CareReminderMessageBuilder.BuildWeatherReminder(avatar, location, alert, ReadActiveGrowth()),
+                CareReminderMessageBuilder.BuildWeatherReminder(avatar, location, alert, ReadActiveGrowth(), context.Concise),
                 "桌面伙伴 · 天气提醒");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
