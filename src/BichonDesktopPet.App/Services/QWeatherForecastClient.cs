@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using BichonDesktopPet.Core.Models;
+
+namespace BichonDesktopPet.App.Services;
+
+// Not wired into runtime until city resolution and attribution are migrated.
+public sealed class QWeatherForecastClient
+{
+    private readonly HttpClient _client;
+    private readonly Uri _baseUri;
+    private readonly string _key;
+
+    public QWeatherForecastClient(HttpClient client, string host, string apiKey)
+    {
+        _client = client ?? throw new ArgumentNullException(nameof(client));
+        if (!Uri.TryCreate("https://" + host, UriKind.Absolute, out var uri) ||
+            !uri.Host.EndsWith(".qweatherapi.com", StringComparison.OrdinalIgnoreCase) ||
+            uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 ||
+            uri.Query.Length != 0 || uri.Fragment.Length != 0 || !uri.IsDefaultPort)
+            throw new ArgumentException("A dedicated QWeather API host is required.", nameof(host));
+        if (string.IsNullOrWhiteSpace(apiKey))
+            throw new ArgumentException("A weather credential is required.", nameof(apiKey));
+        _baseUri = uri;
+        _key = apiKey;
+    }
+
+    public async Task<WeatherSnapshot> GetForecastAsync(CareLocation location, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        if (!(location.Latitude is >= -90 and <= 90) || !(location.Longitude is >= -180 and <= 180))
+            throw new ArgumentException("Invalid city coordinates.", nameof(location));
+        var coordinates = FormattableString.Invariant($"{location.Latitude:F2}/{location.Longitude:F2}");
+        using var current = await ReadAsync("weather/v1/current/" + coordinates, cancellationToken);
+        using var forecast = await ReadAsync("weather/v1/hourly/" + coordinates + "?hours=12&localTime=false", cancellationToken);
+        var hours = new List<WeatherHour>();
+        foreach (var hour in forecast.RootElement.GetProperty("hours").EnumerateArray())
+        {
+            var time = hour.GetProperty("forecastTime").GetString();
+            if (time is null || !time.EndsWith("Z", StringComparison.OrdinalIgnoreCase) ||
+                !DateTimeOffset.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.None, out var timestamp))
+                throw new JsonException("Invalid UTC forecast timestamp.");
+            var precipitation = Property(hour, "precipitation");
+            var probability = Number(precipitation, "probability");
+            // The provider reports all precipitation types, not just rain.
+            var rain = Text(precipitation, "type") == "rain" && probability is >= 0 and <= 1
+                ? probability * 100 : null;
+            hours.Add(new WeatherHour(timestamp, Measure(hour, "temperature", "°C"),
+                Measure(hour, "feelsLike", "°C"), rain, Measure(precipitation, "amount", "mm")));
+        }
+
+        // Current response schema is validated independently before runtime integration.
+        var root = current.RootElement;
+        return new WeatherSnapshot(DateTimeOffset.UtcNow, Measure(root, "temperature", "°C"),
+            Measure(root, "feelsLike", "°C"), null, null, hours);
+    }
+
+    private async Task<JsonDocument> ReadAsync(string path, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_baseUri, path));
+        request.Headers.Add("X-QW-Api-Key", _key);
+        using var response = await _client.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+    }
+
+    private static JsonElement Property(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) ? value : default;
+
+    private static string? Text(JsonElement element, string name) =>
+        Property(element, name) is var value && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static double? Number(JsonElement element, string name) =>
+        Property(element, name) is var value && value.ValueKind == JsonValueKind.Number &&
+        value.TryGetDouble(out var number) && double.IsFinite(number) ? number : null;
+
+    private static double? Measure(JsonElement element, string name, string unit)
+    {
+        var measure = Property(element, name);
+        return Text(measure, "unit") == unit ? Number(measure, "value") : null;
+    }
+}
