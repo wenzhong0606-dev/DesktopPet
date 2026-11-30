@@ -47,6 +47,7 @@ public partial class ChatWindow : Window
     private string? _pendingRecognitionOwner;
     private CancellationTokenSource? _asrCancellation;
     private bool _closingRecording;
+    private CancellationTokenSource? _ttsCancellation;
     private bool RecordingLocked => _recordingBusy || _pendingRecognitionClip is not null || _recording.State is RecordingState.Recording or RecordingState.Ready;
     private string RecordingOwner => _companion.Id + ":" + (_activeSessionId ?? "new");
 
@@ -686,6 +687,44 @@ public partial class ChatWindow : Window
         return null;
     }
 
+    private async void ReadLatestReply_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isClosed || _closingRecording || _isSending || RecordingLocked || _ttsCancellation is not null) return;
+        var reply = _messages.LastOrDefault(m => m.Role == "assistant" && m.Id != 0);
+        if (reply is null || string.IsNullOrWhiteSpace(reply.Content) || reply.Content.Length > SpeechSynthesisService.MaxTextLength)
+        { RecordingStatusText.Text = "没有可朗读的回复，或回复超过500字符。"; return; }
+        var owner = RecordingOwner;
+        if (System.Windows.MessageBox.Show(this, "将最近一条伙伴回复发送至北京语音合成服务并播放？", "确认云端朗读", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        using var cts = new CancellationTokenSource();
+        _ttsCancellation = cts;
+        _recordingBusy = true;
+        RefreshRecordingControls();
+        try
+        {
+            using var provider = CosyVoiceSpeechSynthesisProvider.FromEnvironment();
+            if (provider is null) { RecordingStatusText.Text = "云端朗读未启用或未配置。"; return; }
+            RecordingStatusText.Text = "正在合成语音…";
+            using var clip = await new SpeechSynthesisService(provider).SynthesizeAsync(reply.Content, owner,
+                new SpeechSynthesisAuthorization(reply.Content, owner), cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
+            if (_isClosed || _closingRecording || owner != RecordingOwner) return;
+            await using var playback = new WindowsVoicePlayback();
+            RecordingStatusText.Text = "正在朗读…";
+            await playback.PlayAsync(clip, cts.Token);
+            if (!_isClosed && !_closingRecording) RecordingStatusText.Text = "朗读结束。";
+        }
+        catch (OperationCanceledException) { if (!_isClosed && !_closingRecording) RecordingStatusText.Text = "朗读已取消。"; }
+        catch (Exception) { if (!_isClosed && !_closingRecording) RecordingStatusText.Text = "朗读失败，文字聊天不受影响。"; }
+        finally
+        {
+            _ttsCancellation = null;
+            _recordingBusy = false;
+            if (!_isClosed && !_closingRecording) RefreshRecordingControls();
+        }
+    }
+
+    private void StopReading_Click(object sender, RoutedEventArgs e) => _ttsCancellation?.Cancel();
+
     private async void RecordButton_Click(object sender, RoutedEventArgs e)
     {
         if (_isClosed || _closingRecording || _isSending || _recordingBusy || _pendingRecognitionClip is not null) return;
@@ -878,6 +917,7 @@ public partial class ChatWindow : Window
         _recordingTimer.Stop();
         _requestCancellation?.Cancel();
         _asrCancellation?.Cancel();
+        _ttsCancellation?.Cancel();
         DiscardPendingRecognition(null);
         try
         {
@@ -897,6 +937,7 @@ public partial class ChatWindow : Window
         _recordingTimer.Tick -= RecordingTimer_Tick;
         _requestCancellation?.Cancel();
         _asrCancellation?.Cancel();
+        _ttsCancellation?.Cancel();
         DiscardPendingRecognition(null);
         base.OnClosed(e);
     }
