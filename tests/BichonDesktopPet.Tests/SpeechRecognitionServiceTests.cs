@@ -53,6 +53,74 @@ public sealed class SpeechRecognitionServiceTests
         Assert.AreEqual(0, provider.Calls);
     }
 
+    [TestMethod]
+    public async Task AuthorizationCanBeConsumedOnlyOnceUnderConcurrency()
+    {
+        using var clip = new AudioClip(new byte[2]);
+        var provider = new BlockingProvider();
+        var service = new SpeechRecognitionService(provider);
+        var authorization = new SpeechUploadAuthorization(clip, "owner");
+        var first = service.RecognizeAsync(clip, "owner", authorization);
+        await provider.Started.Task;
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
+            service.RecognizeAsync(clip, "owner", authorization));
+        provider.Release.TrySetResult();
+        Assert.AreEqual("ok", await first);
+        Assert.AreEqual(1, provider.Calls);
+    }
+
+    [TestMethod]
+    public async Task CancellationDuringProviderCallIsPropagated()
+    {
+        using var clip = new AudioClip(new byte[2]);
+        var provider = new CancellationProvider();
+        using var cts = new CancellationTokenSource();
+        var task = new SpeechRecognitionService(provider).RecognizeAsync(
+            clip, "owner", new SpeechUploadAuthorization(clip, "owner"), cts.Token);
+        await provider.Started.Task;
+        cts.Cancel();
+        await Assert.ThrowsExceptionAsync<OperationCanceledException>(() => task);
+    }
+
+    [TestMethod]
+    public async Task UnconfiguredProviderRejectsWithoutCallingIt()
+    {
+        using var clip = new AudioClip(new byte[2]);
+        var provider = new FakeProvider { Configured = false };
+        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
+            new SpeechRecognitionService(provider).RecognizeAsync(
+                clip, "owner", new SpeechUploadAuthorization(clip, "owner")));
+        Assert.AreEqual(0, provider.Calls);
+    }
+
+    private sealed class BlockingProvider : ISpeechRecognitionProvider
+    {
+        public bool Configured = true;
+        public bool IsConfigured => Configured;
+        public int Calls;
+        public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async Task<string> RecognizeAsync(AudioClip clip, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref Calls);
+            Started.TrySetResult();
+            await Release.Task.WaitAsync(cancellationToken);
+            return "ok";
+        }
+    }
+
+    private sealed class CancellationProvider : ISpeechRecognitionProvider
+    {
+        public bool IsConfigured => true;
+        public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async Task<string> RecognizeAsync(AudioClip clip, CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return "";
+        }
+    }
+
     private sealed class FakeProvider : ISpeechRecognitionProvider
     {
         public bool IsConfigured => true;
