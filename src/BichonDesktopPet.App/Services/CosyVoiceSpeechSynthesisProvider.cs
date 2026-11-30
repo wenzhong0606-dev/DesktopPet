@@ -106,7 +106,9 @@ public sealed class CosyVoiceSpeechSynthesisProvider : ISpeechSynthesisProvider,
         ct.ThrowIfCancellationRequested();
         if (!receivedStop || audio.Length == 0 || (audio.Length & 1) != 0)
             throw new InvalidDataException("Incomplete or invalid PCM audio.");
-        return new AudioClip(audio.ToArray());
+        var pcm = audio.ToArray();
+        try { return new AudioClip(pcm); }
+        finally { Array.Clear(pcm); Array.Clear(audio.GetBuffer()); }
     }
 
     public void Dispose() => _http.Dispose();
