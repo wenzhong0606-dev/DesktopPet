@@ -1,0 +1,12 @@
+# M5-2A/B 国内 ASR 初选与授权
+
+2026-11-30：M5-1E 最终 CI d372ea09 成功，真实设备验收仍未完成。
+
+初选 qwen3-asr-flash 非实时同步识别，华北2（北京）。官方文档确认支持 WAV Base64 Data URI、OpenAI 兼容协议，10MB/5分钟限制。优先业务空间专属域名 https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions；不允许国际节点或重定向。30秒 PCM 加 WAV 头后约960044字节，Base64 约1.28MB，无需 OSS 或公网音频 URL。独立 ASR 配置，不能推定现有 Qwen Key 有权限。账号、实际费用、国内可达性、服务端数据条款及真实响应仍待验证。
+
+参考官方文档：
+- https://help.aliyun.com/zh/model-studio/non-realtime-speech-recognition-user-guide
+- https://help.aliyun.com/zh/model-studio/qwen-asr-api-reference
+- https://help.aliyun.com/zh/model-studio/qwen3-asr-flash
+
+Core 新增 ISpeechRecognitionProvider、SpeechRecognitionService、SpeechUploadAuthorization。授权按音频对象和角色/会话标识一次性消费，不允许自动重试；30秒协作式取消超时，空录音和预取消不调用 Provider。授权对象仅是应用内部契约，不是安全凭证；必须由后续真实确认 UI 创建，Provider 不应绕过 Service。当前无实际网络 Provider、无确认 UI、无上传。音频所有权仍由调用者管理。后续需验证响应上限、迟到结果、撤销及请求过程中取消；已发送数据不能靠本地取消撤回。三项模拟测试，CI 待确认。
