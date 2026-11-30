@@ -973,7 +973,7 @@ public partial class MainWindow : Window
         ChatWindow chat;
         try
         {
-            chat = new ChatWindow(provider, companion, avatar, () => _behaviorEngine.CurrentState, _chatHistoryStore, ApplyCareControl)
+            chat = new ChatWindow(provider, companion, avatar, () => _behaviorEngine.CurrentState, _chatHistoryStore, ApplyCareControl, _audioService.SetVoicePlaybackActive)
             {
                 Owner = this
             };
