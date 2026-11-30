@@ -53,6 +53,7 @@ public sealed class AudioService : IDisposable
         if (!enabled)
         {
             _enabled = false;
+            _musicWasPlayingBeforeVoice = false;
             _player.Stop();
             _player.Close();
             return true;
@@ -67,7 +68,8 @@ public sealed class AudioService : IDisposable
         if (_enabled) return true;
         _player.Open(new Uri(audioPath));
         _enabled = true;
-        if (!_voicePlaybackActive) _player.Play();
+        if (_voicePlaybackActive) _musicWasPlayingBeforeVoice = true;
+        else _player.Play();
         return true;
     }
 
