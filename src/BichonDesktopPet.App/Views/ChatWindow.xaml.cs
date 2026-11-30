@@ -690,7 +690,11 @@ public partial class ChatWindow : Window
         RefreshRecordingControls();
         try
         {
-            if (_recording.State == RecordingState.Recording)
+            if (_recording.State == RecordingState.Ready)
+            {
+                await ConsumeLocalRecordingAsync();
+            }
+            else if (_recording.State == RecordingState.Recording)
             {
                 await _recording.StopAsync();
                 await ConsumeLocalRecordingAsync();
@@ -705,9 +709,9 @@ public partial class ChatWindow : Window
         }
         catch (Exception)
         {
-            RecordingStatusText.Text = "录音失败，请检查麦克风权限、占用及格式支持。";
+            if (!_isClosed && !_closingRecording) RecordingStatusText.Text = "录音失败，请检查麦克风权限、占用及格式支持。";
         }
-        finally { _recordingBusy = false; if (!_isClosed) RefreshRecordingControls(); }
+        finally { _recordingBusy = false; if (!_isClosed && !_closingRecording) RefreshRecordingControls(); }
     }
 
     private async void CancelRecordingButton_Click(object sender, RoutedEventArgs e)
@@ -754,7 +758,7 @@ public partial class ChatWindow : Window
             _recordingTimer.Stop();
             _recordingClock.Stop();
         }
-        RecordButton.Content = _recording.State == RecordingState.Recording ? "停止录音" : "开始录音";
+        RecordButton.Content = _recording.State is RecordingState.Recording or RecordingState.Ready ? "停止录音" : "开始录音";
         RecordButton.IsEnabled = !_closingRecording && !_isSending && !_recordingBusy;
         CancelRecordingButton.IsEnabled = !_closingRecording && !_recordingBusy && RecordingLocked;
         SendButton.IsEnabled = !_isSending && !RecordingLocked && !_closingRecording;
