@@ -81,6 +81,48 @@ public sealed class RecordingSessionCoordinatorTests
         await Assert.ThrowsExceptionAsync<ObjectDisposedException>(() => session.StartAsync("a"));
     }
 
+    [TestMethod]
+    public async Task ConcurrentStopAndCancelLeaveNoReadyAudio()
+    {
+        var device = new FakeCapture();
+        await using var session = new RecordingSessionCoordinator(device);
+        await session.StartAsync("a");
+        await Task.WhenAll(Task.Run(() => session.StopAsync()), Task.Run(() => session.CancelAsync()));
+        Assert.AreEqual(RecordingState.Idle, session.State);
+        Assert.IsFalse(device.Active);
+        Assert.IsNull(await session.TakeClipAsync("a"));
+        if (device.LastClip is not null)
+            Assert.ThrowsException<ObjectDisposedException>(() => { _ = device.LastClip.Pcm; });
+    }
+
+    [TestMethod]
+    public async Task ConcurrentStartsPermitOnlyOneRecording()
+    {
+        var device = new FakeCapture();
+        await using var session = new RecordingSessionCoordinator(device);
+        async Task<bool> Attempt(string role)
+        {
+            try { await session.StartAsync(role); return true; }
+            catch (InvalidOperationException) { return false; }
+        }
+        var results = await Task.WhenAll(Task.Run(() => Attempt("a")), Task.Run(() => Attempt("b")));
+        Assert.AreNotEqual(results[0], results[1]);
+        await session.CancelAsync();
+        Assert.IsFalse(device.Active);
+    }
+
+    [TestMethod]
+    public async Task DisposeRacingStopNeverLeavesOwnedClip()
+    {
+        var device = new FakeCapture();
+        var session = new RecordingSessionCoordinator(device);
+        await session.StartAsync("a");
+        await Task.WhenAll(Task.Run(() => session.StopAsync()), Task.Run(async () => await session.DisposeAsync()));
+        Assert.AreEqual(RecordingState.Disposed, session.State);
+        Assert.IsNull(await session.TakeClipAsync("a"));
+        Assert.IsFalse(device.Active);
+    }
+
     private sealed class FakeCapture : IAudioCapture
     {
         public bool Active, Disposed, FailStop;
