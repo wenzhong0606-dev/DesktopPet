@@ -794,6 +794,11 @@ public partial class ChatWindow : Window
     {
         var clip = await _recording.TakeClipAsync(RecordingOwner);
         if (_closingRecording || _isClosed) { clip?.Dispose(); return; }
+        if (clip is not null && clip.Pcm.IsEmpty)
+        {
+            clip.Dispose();
+            clip = null;
+        }
         _pendingRecognitionClip?.Dispose();
         _pendingRecognitionClip = clip;
         _pendingRecognitionOwner = clip is null ? null : RecordingOwner;
@@ -875,7 +880,8 @@ public partial class ChatWindow : Window
     private void CancelRecognitionButton_Click(object sender, RoutedEventArgs e)
     {
         if (_closingRecording || _isClosed) return;
-        _asrCancellation?.Cancel();
+        if (_asrCancellation is null) return;
+        _asrCancellation.Cancel();
         RecordingStatusText.Text = "正在取消识别请求…";
     }
 
@@ -913,6 +919,8 @@ public partial class ChatWindow : Window
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
+        base.OnClosing(e);
+        if (e.Cancel) return;
         _closingRecording = true;
         _recordingTimer.Stop();
         _requestCancellation?.Cancel();
@@ -924,7 +932,6 @@ public partial class ChatWindow : Window
             Task.Run(async () => await _recording.DisposeAsync()).GetAwaiter().GetResult();
         }
         catch (Exception) { /* Device cleanup attempted; do not prevent window close. */ }
-        base.OnClosing(e);
     }
 
     protected override void OnClosed(EventArgs e)
