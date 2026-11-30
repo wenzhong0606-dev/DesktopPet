@@ -643,7 +643,7 @@ public partial class ChatWindow : Window
         _isSending = sending;
         MemoryButton.IsEnabled = !sending && _memoryStore is not null;
         SendButton.IsEnabled = !sending && !RecordingLocked;
-        RecordButton.IsEnabled = !sending && !_recordingBusy;
+        RecordButton.IsEnabled = !sending && !_recordingBusy && _pendingRecognitionClip is null;
         MessageInput.IsEnabled = !sending;
         SendButton.Content = sending ? "发送中…" : "发送";
         UpdateHistoryButtons();
@@ -688,7 +688,7 @@ public partial class ChatWindow : Window
 
     private async void RecordButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_isClosed || _closingRecording || _isSending || _recordingBusy) return;
+        if (_isClosed || _closingRecording || _isSending || _recordingBusy || _pendingRecognitionClip is not null) return;
         _recordingBusy = true;
         RefreshRecordingControls();
         try
@@ -771,6 +771,7 @@ public partial class ChatWindow : Window
         if (owner is null || !string.Equals(owner, RecordingOwner, StringComparison.Ordinal))
         {
             DiscardPendingRecognition("角色或会话已变化，录音已丢弃。");
+            RefreshRecordingControls();
             return;
         }
         var originalInput = MessageInput.Text;
@@ -780,6 +781,12 @@ public partial class ChatWindow : Window
         RefreshRecordingControls();
         try
         {
+            // Release gate: credentials alone must not activate an unverified cloud service.
+            if (!string.Equals(Environment.GetEnvironmentVariable("BICHON_ASR_ENABLE_EXPERIMENTAL"), "1", StringComparison.Ordinal))
+            {
+                RecordingStatusText.Text = "云端识别尚未开放；录音仅保留在本机，可丢弃。";
+                return;
+            }
             using var provider = QwenSpeechRecognitionProvider.FromEnvironment();
             if (provider is null)
             {
@@ -790,6 +797,7 @@ public partial class ChatWindow : Window
             var authorization = new SpeechUploadAuthorization(clip, owner);
             RecordingStatusText.Text = "正在向北京ASR服务发送本次录音…";
             var transcript = await service.RecognizeAsync(clip, owner, authorization, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
             if (_isClosed || _closingRecording || !string.Equals(owner, RecordingOwner, StringComparison.Ordinal)) return;
             if (string.IsNullOrWhiteSpace(transcript))
             {
