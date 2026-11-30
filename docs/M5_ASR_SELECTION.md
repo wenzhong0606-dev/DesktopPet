@@ -14,3 +14,7 @@ Core 新增 ISpeechRecognitionProvider、SpeechRecognitionService、SpeechUpload
 ## M5-2C 实施记录
 
 官方接口复核：https://help.aliyun.com/en/model-studio/qwen-asr-api-reference ，https://help.aliyun.com/zh/model-studio/recording-file-recognition-qwen 。WAV 内存封装；北京业务空间固定域名、Bearer 认证、input_audio.data Base64 Data URI、stream=false。独立环境变量 QWEN_ASR_WORKSPACE_ID / QWEN_ASR_API_KEY；缺失返回 null，非法 workspace 拒绝。默认 transport 禁止重定向、无应用层重试；30秒协作取消覆盖响应体；响应64KiB、文本2000字符限制。清除直接拥有的 WAV/JSON 字节数组，不保证字符串及 HTTP 内部缓冲清零。测试使用模拟 handler，不验证真实重定向行为或服务响应；尚未接入 Chat，不实际上传。官方价格页 https://help.aliyun.com/zh/model-studio/model-pricing 当前北京0.00022元/秒，30秒0.0066元，实际账单与账号额度待确认。真实账号权限、数据条款、国内网络及硬件验收仍待验证。
+
+## M5-2D Chat 集成（候选）
+
+Chat 完成录音后保留 AudioClip 于内存，默认不上传；增加“确认上传并识别”及“丢弃录音”控件。只有显式点击确认才创建单次 SpeechUploadAuthorization 并调用北京 Provider。识别成功只回填 MessageInput，若用户识别期间修改输入则不覆盖，结果显示于状态区域；绝不自动发送。ASR 请求在窗口关闭时取消；待识别录音在关闭时清零；待识别期间锁定会话切换及文字发送。无ASR配置时保留录音供重试或丢弃。此实现尚未通过最终 CI，也未做真实账号/网络验证；当前没有隐式后台上传。
