@@ -18,3 +18,7 @@ Core 新增 ISpeechRecognitionProvider、SpeechRecognitionService、SpeechUpload
 ## M5-2D Chat 集成（候选）
 
 Chat 完成录音后保留 AudioClip 于内存，默认不上传；增加“确认上传并识别”及“丢弃录音”控件。只有显式点击确认才创建单次 SpeechUploadAuthorization 并调用北京 Provider。识别成功只回填 MessageInput，若用户识别期间修改输入则不覆盖，结果显示于状态区域；绝不自动发送。ASR 请求在窗口关闭时取消；待识别录音在关闭时清零；待识别期间锁定会话切换及文字发送。无ASR配置时保留录音供重试或丢弃。此实现尚未通过最终 CI，也未做真实账号/网络验证；当前没有隐式后台上传。
+
+## M5-2E 回归补充
+
+363cdc43 的 Chat 集成 CI 已成功（run 46334218658）。补充授权并发单次消费、请求中途取消传播、Provider 未配置拒绝三项服务层测试；新增 Chat 取消识别按钮，调用 CancellationTokenSource.Cancel。窗口关闭也取消请求。取消只停止客户端等待/传输，不能撤回服务端已接收的音频；失败或取消时本地录音保留供重试或丢弃。CI 与本机真实账号/设备验收待确认。
