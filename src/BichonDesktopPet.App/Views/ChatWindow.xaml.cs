@@ -825,6 +825,13 @@ public partial class ChatWindow : Window
         }
     }
 
+    private void CancelRecognitionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_closingRecording || _isClosed) return;
+        _asrCancellation?.Cancel();
+        RecordingStatusText.Text = "正在取消识别请求…";
+    }
+
     private void DiscardRecordingButton_Click(object sender, RoutedEventArgs e)
     {
         if (_recordingBusy || _closingRecording || _isClosed) return;
@@ -850,6 +857,7 @@ public partial class ChatWindow : Window
         RecordButton.Content = _recording.State is RecordingState.Recording or RecordingState.Ready ? "停止录音" : "开始录音";
         RecordButton.IsEnabled = !_closingRecording && !_isSending && !_recordingBusy && _pendingRecognitionClip is null;
         RecognizeRecordingButton.IsEnabled = !_closingRecording && !_recordingBusy && _pendingRecognitionClip is not null;
+        CancelRecognitionButton.IsEnabled = !_closingRecording && _recordingBusy && _asrCancellation is not null;
         DiscardRecordingButton.IsEnabled = !_closingRecording && !_recordingBusy && _pendingRecognitionClip is not null;
         CancelRecordingButton.IsEnabled = !_closingRecording && !_recordingBusy && RecordingLocked;
         SendButton.IsEnabled = !_isSending && !RecordingLocked && !_closingRecording;
