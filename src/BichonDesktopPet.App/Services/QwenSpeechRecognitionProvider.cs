@@ -39,6 +39,9 @@ public sealed class QwenSpeechRecognitionProvider : ISpeechRecognitionProvider, 
 
     public async Task<string> RecognizeAsync(AudioClip clip, CancellationToken cancellationToken = default)
     {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        cancellationToken = deadline.Token;
         cancellationToken.ThrowIfCancellationRequested();
         if (clip.Pcm.IsEmpty) throw new ArgumentException("Empty audio.", nameof(clip));
         var wav = WavAudioEncoder.Encode(clip);
