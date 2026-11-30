@@ -13,6 +13,8 @@ public sealed class AudioService : IDisposable
 
     private bool _enabled;
     private bool _disposed;
+    private bool _voicePlaybackActive;
+    private bool _musicWasPlayingBeforeVoice;
 
     public AudioService()
     {
@@ -29,6 +31,21 @@ public sealed class AudioService : IDisposable
 
     public bool IsAvailable => File.Exists(
         Path.Combine(AppContext.BaseDirectory, "Assets", "audio", "holiday-ambient.mp3"));
+
+    public void SetVoicePlaybackActive(bool active)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_voicePlaybackActive == active) return;
+        _voicePlaybackActive = active;
+        if (active)
+        {
+            _musicWasPlayingBeforeVoice = _enabled;
+            if (_enabled) _player.Pause();
+            return;
+        }
+        if (_musicWasPlayingBeforeVoice && _enabled) _player.Play();
+        _musicWasPlayingBeforeVoice = false;
+    }
 
     public bool SetEnabled(bool enabled)
     {
@@ -50,7 +67,7 @@ public sealed class AudioService : IDisposable
         if (_enabled) return true;
         _player.Open(new Uri(audioPath));
         _enabled = true;
-        _player.Play();
+        if (!_voicePlaybackActive) _player.Play();
         return true;
     }
 
