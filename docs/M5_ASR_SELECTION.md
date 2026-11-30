@@ -10,3 +10,7 @@
 - https://help.aliyun.com/zh/model-studio/qwen3-asr-flash
 
 Core 新增 ISpeechRecognitionProvider、SpeechRecognitionService、SpeechUploadAuthorization。授权按音频对象和角色/会话标识一次性消费，不允许自动重试；30秒协作式取消超时，空录音和预取消不调用 Provider。授权对象仅是应用内部契约，不是安全凭证；必须由后续真实确认 UI 创建，Provider 不应绕过 Service。当前无实际网络 Provider、无确认 UI、无上传。音频所有权仍由调用者管理。后续需验证响应上限、迟到结果、撤销及请求过程中取消；已发送数据不能靠本地取消撤回。三项模拟测试，CI 待确认。
+
+## M5-2C 实施记录
+
+官方接口复核：https://help.aliyun.com/en/model-studio/qwen-asr-api-reference ，https://help.aliyun.com/zh/model-studio/recording-file-recognition-qwen 。WAV 内存封装；北京业务空间固定域名、Bearer 认证、input_audio.data Base64 Data URI、stream=false。独立环境变量 QWEN_ASR_WORKSPACE_ID / QWEN_ASR_API_KEY；缺失返回 null，非法 workspace 拒绝。默认 transport 禁止重定向、无应用层重试；30秒协作取消覆盖响应体；响应64KiB、文本2000字符限制。清除直接拥有的 WAV/JSON 字节数组，不保证字符串及 HTTP 内部缓冲清零。测试使用模拟 handler，不验证真实重定向行为或服务响应；尚未接入 Chat，不实际上传。官方价格页 https://help.aliyun.com/zh/model-studio/model-pricing 当前北京0.00022元/秒，30秒0.0066元，实际账单与账号额度待确认。真实账号权限、数据条款、国内网络及硬件验收仍待验证。
