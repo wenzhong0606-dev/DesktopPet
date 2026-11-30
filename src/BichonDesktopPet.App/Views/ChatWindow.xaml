@@ -171,7 +171,9 @@
         <Button x:Name="CancelRecognitionButton" Content="取消识别" IsEnabled="False" Style="{StaticResource ToolbarButtonStyle}" Click="CancelRecognitionButton_Click" />
         <Button x:Name="DiscardRecordingButton" Content="丢弃录音" IsEnabled="False" Style="{StaticResource ToolbarButtonStyle}" Click="DiscardRecordingButton_Click" />
         <Button x:Name="CancelRecordingButton" Content="取消录音" IsEnabled="False" Style="{StaticResource ToolbarButtonStyle}" Click="CancelRecordingButton_Click" />
-        <TextBlock x:Name="RecordingStatusText" Text="本地录音测试，不上传" VerticalAlignment="Center" FontSize="11" Foreground="#FF626A61" TextWrapping="Wrap" />
+        <Button Content="朗读最近回复" Style="{StaticResource ToolbarButtonStyle}" Click="ReadLatestReply_Click" />
+        <Button Content="停止朗读" Style="{StaticResource ToolbarButtonStyle}" Click="StopReading_Click" />
+        <TextBlock x:Name="RecordingStatusText" Text="录音默认仅本地；云端识别及朗读需确认" VerticalAlignment="Center" FontSize="11" Foreground="#FF626A61" TextWrapping="Wrap" />
       </WrapPanel>
       <TextBlock Text="Enter 发送  ·  Shift + Enter 换行" Margin="4,7,0,0" FontSize="10" Foreground="#FF92978F" />
     </StackPanel>
