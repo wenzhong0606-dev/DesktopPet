@@ -722,7 +722,12 @@ public partial class ChatWindow : Window
         if (_isClosed || _closingRecording || _recordingBusy) return;
         _recordingBusy = true;
         RefreshRecordingControls();
-        try { await _recording.CancelAsync(); RecordingStatusText.Text = "录音已取消。"; }
+        try
+        {
+            if (_pendingRecognitionClip is not null) DiscardPendingRecognition("待识别录音已取消并清除。");
+            else await _recording.CancelAsync();
+            RecordingStatusText.Text = "录音已取消。";
+        }
         catch (Exception) { RecordingStatusText.Text = "录音设备清理异常。"; }
         finally { _recordingBusy = false; if (!_isClosed) RefreshRecordingControls(); }
     }
