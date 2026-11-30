@@ -43,8 +43,11 @@ public partial class ChatWindow : Window
     private readonly DispatcherTimer _recordingTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly System.Diagnostics.Stopwatch _recordingClock = new();
     private bool _recordingBusy;
+    private AudioClip? _pendingRecognitionClip;
+    private string? _pendingRecognitionOwner;
+    private CancellationTokenSource? _asrCancellation;
     private bool _closingRecording;
-    private bool RecordingLocked => _recordingBusy || _recording.State is RecordingState.Recording or RecordingState.Ready;
+    private bool RecordingLocked => _recordingBusy || _pendingRecognitionClip is not null || _recording.State is RecordingState.Recording or RecordingState.Ready;
     private string RecordingOwner => _companion.Id + ":" + (_activeSessionId ?? "new");
 
     private readonly Func<CareControlAction, string>? _controlCare;
@@ -745,10 +748,91 @@ public partial class ChatWindow : Window
 
     private async Task ConsumeLocalRecordingAsync()
     {
-        using var clip = await _recording.TakeClipAsync(RecordingOwner);
-        if (!_closingRecording && !_isClosed)
-            RecordingStatusText.Text = clip is null ? "录音结果不可用。" :
-                $"本地录音完成：{clip.Duration.TotalSeconds:F1} 秒，音频已释放，未上传。";
+        var clip = await _recording.TakeClipAsync(RecordingOwner);
+        if (_closingRecording || _isClosed) { clip?.Dispose(); return; }
+        _pendingRecognitionClip?.Dispose();
+        _pendingRecognitionClip = clip;
+        _pendingRecognitionOwner = clip is null ? null : RecordingOwner;
+        RecordingStatusText.Text = clip is null ? "录音结果不可用。" :
+            $"本地录音完成：{clip.Duration.TotalSeconds:F1} 秒。尚未上传；点击“确认上传并识别”才会发送到北京ASR服务。";
+        RefreshRecordingControls();
+    }
+
+    private async void RecognizeRecordingButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isClosed || _closingRecording || _recordingBusy || _pendingRecognitionClip is null) return;
+        var clip = _pendingRecognitionClip;
+        var owner = _pendingRecognitionOwner;
+        if (owner is null || !string.Equals(owner, RecordingOwner, StringComparison.Ordinal))
+        {
+            DiscardPendingRecognition("角色或会话已变化，录音已丢弃。");
+            return;
+        }
+        var originalInput = MessageInput.Text;
+        _recordingBusy = true;
+        using var cancellation = new CancellationTokenSource();
+        _asrCancellation = cancellation;
+        RefreshRecordingControls();
+        try
+        {
+            using var provider = QwenSpeechRecognitionProvider.FromEnvironment();
+            if (provider is null)
+            {
+                RecordingStatusText.Text = "未配置独立ASR密钥。录音仍保留在本机，可稍后重试或丢弃。";
+                return;
+            }
+            var service = new SpeechRecognitionService(provider);
+            var authorization = new SpeechUploadAuthorization(clip, owner);
+            RecordingStatusText.Text = "正在向北京ASR服务发送本次录音…";
+            var transcript = await service.RecognizeAsync(clip, owner, authorization, cancellation.Token);
+            if (_isClosed || _closingRecording || !string.Equals(owner, RecordingOwner, StringComparison.Ordinal)) return;
+            if (string.IsNullOrWhiteSpace(transcript))
+            {
+                RecordingStatusText.Text = "未识别到文字。录音仍保留，可重新确认识别或丢弃。";
+                return;
+            }
+            if (string.Equals(MessageInput.Text, originalInput, StringComparison.Ordinal))
+            {
+                MessageInput.Text = string.IsNullOrWhiteSpace(originalInput) ? transcript : originalInput + Environment.NewLine + transcript;
+                MessageInput.CaretIndex = MessageInput.Text.Length;
+                MessageInput.Focus();
+                RecordingStatusText.Text = "识别完成，文字已回填输入框；尚未发送，请检查并手动发送。";
+            }
+            else
+            {
+                RecordingStatusText.Text = "识别完成，但输入框已被修改，为避免覆盖未回填。识别结果：" + transcript;
+            }
+            DiscardPendingRecognition(null);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!_isClosed && !_closingRecording) RecordingStatusText.Text = "识别已取消或超时；录音仍保留在本机。";
+        }
+        catch (Exception)
+        {
+            if (!_isClosed && !_closingRecording) RecordingStatusText.Text = "ASR请求失败；录音仍保留在本机，可检查配置后重试。";
+        }
+        finally
+        {
+            if (ReferenceEquals(_asrCancellation, cancellation)) _asrCancellation = null;
+            _recordingBusy = false;
+            if (!_isClosed && !_closingRecording) RefreshRecordingControls();
+        }
+    }
+
+    private void DiscardRecordingButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recordingBusy || _closingRecording || _isClosed) return;
+        DiscardPendingRecognition("待识别录音已丢弃并清除。");
+        RefreshRecordingControls();
+    }
+
+    private void DiscardPendingRecognition(string? status)
+    {
+        _pendingRecognitionClip?.Dispose();
+        _pendingRecognitionClip = null;
+        _pendingRecognitionOwner = null;
+        if (status is not null && !_isClosed && !_closingRecording) RecordingStatusText.Text = status;
     }
 
     private void RefreshRecordingControls()
@@ -759,7 +843,9 @@ public partial class ChatWindow : Window
             _recordingClock.Stop();
         }
         RecordButton.Content = _recording.State is RecordingState.Recording or RecordingState.Ready ? "停止录音" : "开始录音";
-        RecordButton.IsEnabled = !_closingRecording && !_isSending && !_recordingBusy;
+        RecordButton.IsEnabled = !_closingRecording && !_isSending && !_recordingBusy && _pendingRecognitionClip is null;
+        RecognizeRecordingButton.IsEnabled = !_closingRecording && !_recordingBusy && _pendingRecognitionClip is not null;
+        DiscardRecordingButton.IsEnabled = !_closingRecording && !_recordingBusy && _pendingRecognitionClip is not null;
         CancelRecordingButton.IsEnabled = !_closingRecording && !_recordingBusy && RecordingLocked;
         SendButton.IsEnabled = !_isSending && !RecordingLocked && !_closingRecording;
         UpdateHistoryButtons();
@@ -770,6 +856,8 @@ public partial class ChatWindow : Window
         _closingRecording = true;
         _recordingTimer.Stop();
         _requestCancellation?.Cancel();
+        _asrCancellation?.Cancel();
+        DiscardPendingRecognition(null);
         try
         {
             Task.Run(async () => await _recording.DisposeAsync()).GetAwaiter().GetResult();
@@ -787,6 +875,8 @@ public partial class ChatWindow : Window
         _recordingTimer.Stop();
         _recordingTimer.Tick -= RecordingTimer_Tick;
         _requestCancellation?.Cancel();
+        _asrCancellation?.Cancel();
+        DiscardPendingRecognition(null);
         base.OnClosed(e);
     }
 }
