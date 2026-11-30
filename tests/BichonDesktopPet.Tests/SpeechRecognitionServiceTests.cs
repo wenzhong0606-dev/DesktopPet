@@ -79,7 +79,13 @@ public sealed class SpeechRecognitionServiceTests
             clip, "owner", new SpeechUploadAuthorization(clip, "owner"), cts.Token);
         await provider.Started.Task;
         cts.Cancel();
-        await Assert.ThrowsExceptionAsync<OperationCanceledException>(() => task);
+        try
+        {
+            await task;
+            Assert.Fail("Expected cancellation.");
+        }
+        catch (OperationCanceledException) { }
+        Assert.IsTrue(task.IsCanceled);
     }
 
     [TestMethod]
@@ -95,8 +101,7 @@ public sealed class SpeechRecognitionServiceTests
 
     private sealed class BlockingProvider : ISpeechRecognitionProvider
     {
-        public bool Configured = true;
-        public bool IsConfigured => Configured;
+        public bool IsConfigured => true;
         public int Calls;
         public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -123,7 +128,8 @@ public sealed class SpeechRecognitionServiceTests
 
     private sealed class FakeProvider : ISpeechRecognitionProvider
     {
-        public bool IsConfigured => true;
+        public bool Configured { get; init; } = true;
+        public bool IsConfigured => Configured;
         public int Calls;
         public Task<string> RecognizeAsync(AudioClip clip, CancellationToken cancellationToken = default)
         {
