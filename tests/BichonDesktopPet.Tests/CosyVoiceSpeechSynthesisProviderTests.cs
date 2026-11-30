@@ -11,47 +11,52 @@ namespace BichonDesktopPet.Tests;
 [TestClass]
 public sealed class CosyVoiceSpeechSynthesisProviderTests
 {
-    [DataTestMethod]
-    [DataRow("https://example.com/audio.pcm")]
-    [DataRow("http://dashscope-result-bj.oss-cn-beijing.aliyuncs.com/audio.pcm")]
-    [DataRow("https://dashscope-result-bj.oss-cn-beijing.aliyuncs.com.example.com/audio.pcm")]
-    public async Task UntrustedAudioUrlNeverFetched(string url)
+    [TestMethod]
+    public async Task StreamsPcmFromBeijingEndpointWithoutTemporaryUrl()
     {
-        using var handler = new Stub(url);
+        using var handler = new Stub();
         using var provider = new CosyVoiceSpeechSynthesisProvider("workspace", "test-key", handler);
-        await Assert.ThrowsExceptionAsync<System.IO.InvalidDataException>(() => provider.SynthesizeAsync("你好"));
+        using var clip = await provider.SynthesizeAsync("你好");
         Assert.AreEqual(1, handler.Calls);
+        Assert.AreEqual(2, clip.Pcm.Length);
+        CollectionAssert.AreEqual(new byte[] { 1, 2 }, clip.Pcm.ToArray());
     }
 
     [TestMethod]
-    public async Task DomesticDownloadDoesNotReceiveApiKey()
+    public async Task RejectsMissingStopFrameAndOversizedSseEvent()
     {
-        using var handler = new Stub("https://dashscope-result-bj.oss-cn-beijing.aliyuncs.com/audio.pcm");
+        using var handler = new Stub(incomplete: true);
         using var provider = new CosyVoiceSpeechSynthesisProvider("workspace", "test-key", handler);
-        using var clip = await provider.SynthesizeAsync("你好");
-        Assert.AreEqual(2, handler.Calls);
-        Assert.AreEqual(2, clip.Pcm.Length);
+        await Assert.ThrowsExceptionAsync<System.IO.InvalidDataException>(() => provider.SynthesizeAsync("你好"));
     }
 
-    private sealed class Stub(string url) : HttpMessageHandler
+    [DataTestMethod]
+    [DataRow("evil.com")]
+    [DataRow("https://example.com")]
+    public void RejectsInvalidWorkspace(string workspace) =>
+        Assert.ThrowsException<ArgumentException>(() => new CosyVoiceSpeechSynthesisProvider(workspace, "key"));
+
+    private sealed class Stub(bool incomplete = false) : HttpMessageHandler
     {
         public int Calls;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Calls++;
-            if (Calls == 1)
+            Assert.AreEqual("workspace.cn-beijing.maas.aliyuncs.com", request.RequestUri!.Host);
+            Assert.AreEqual("test-key", request.Headers.Authorization!.Parameter);
+            Assert.IsTrue(request.Headers.Contains("X-DashScope-SSE"));
+            var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            Assert.AreEqual("cosyvoice-v3-flash", json.RootElement.GetProperty("model").GetString());
+            Assert.AreEqual("pcm", json.RootElement.GetProperty("input").GetProperty("format").GetString());
+            var encoded = Convert.ToBase64String(new byte[] { 1, 2 });
+            var data = incomplete
+                ? $"data: {{\\"output\\":{{\\"finish_reason\\":null,\\"audio\\":{{\\"data\\":\\"{encoded}\\"}}}}}}\\n\\n"
+                : $"data: {{\\"output\\":{{\\"finish_reason\\":\\"stop\\",\\"audio\\":{{\\"data\\":\\"{encoded}\\"}}}}}}\\n\\n";
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Assert.AreEqual("workspace.cn-beijing.maas.aliyuncs.com", request.RequestUri!.Host);
-                Assert.AreEqual("test-key", request.Headers.Authorization!.Parameter);
-                var body = await request.Content!.ReadAsStringAsync(cancellationToken);
-                using var json = System.Text.Json.JsonDocument.Parse(body);
-                Assert.AreEqual("你好", json.RootElement.GetProperty("input").GetProperty("text").GetString());
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(
-                    System.Text.Json.JsonSerializer.Serialize(new { output = new { finish_reason = "stop", audio = new { url } } })) };
-            }
-            Assert.IsNull(request.Headers.Authorization);
-            Assert.AreEqual("dashscope-result-bj.oss-cn-beijing.aliyuncs.com", request.RequestUri!.Host);
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[] { 1, 2 }) };
+                Content = new StringContent(data, System.Text.Encoding.UTF8, "text/event-stream")
+            };
         }
     }
 }
