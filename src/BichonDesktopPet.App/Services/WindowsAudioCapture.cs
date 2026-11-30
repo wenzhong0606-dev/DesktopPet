@@ -42,7 +42,9 @@ public sealed class WindowsAudioCapture : IAudioCapture
             var recording = await Task.Run(() => new Recording(number), cancellationToken).ConfigureAwait(false);
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 recording.Start();
+                cancellationToken.ThrowIfCancellationRequested();
                 _recording = recording;
             }
             catch
@@ -160,6 +162,7 @@ public sealed class WindowsAudioCapture : IAudioCapture
         private void OnStopped(object? sender, StoppedEventArgs args)
         {
             Interlocked.Exchange(ref _stopRequested, 1);
+            _timer?.Dispose();
             if (args.Exception is not null) _stopped.TrySetException(args.Exception);
             else _stopped.TrySetResult();
         }
