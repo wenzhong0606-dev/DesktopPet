@@ -52,17 +52,19 @@ public partial class ChatWindow : Window
     private string RecordingOwner => _companion.Id + ":" + (_activeSessionId ?? "new");
 
     private readonly Func<CareControlAction, string>? _controlCare;
+    private readonly Action<bool>? _setVoicePlaybackActive;
 
     public ChatWindow(
         IAiChatProvider provider,
         CompanionIdentity companion,
         AvatarProfile avatar,
         Func<PetBehaviorState> getCurrentState,
-        ChatHistoryStore historyStore, Func<CareControlAction, string>? controlCare = null)
+        ChatHistoryStore historyStore, Func<CareControlAction, string>? controlCare = null, Action<bool>? setVoicePlaybackActive = null)
     {
         InitializeComponent();
         _recordingTimer.Tick += RecordingTimer_Tick;
         _controlCare = controlCare;
+        _setVoicePlaybackActive = setVoicePlaybackActive;
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _companion = companion ?? throw new ArgumentNullException(nameof(companion));
         _avatar = avatar ?? throw new ArgumentNullException(nameof(avatar));
@@ -710,7 +712,9 @@ public partial class ChatWindow : Window
             if (_isClosed || _closingRecording || owner != RecordingOwner) return;
             await using var playback = new WindowsVoicePlayback();
             RecordingStatusText.Text = "正在朗读…";
-            await playback.PlayAsync(clip, cts.Token);
+            _setVoicePlaybackActive?.Invoke(true);
+            try { await playback.PlayAsync(clip, cts.Token); }
+            finally { _setVoicePlaybackActive?.Invoke(false); }
             if (!_isClosed && !_closingRecording) RecordingStatusText.Text = "朗读结束。";
         }
         catch (OperationCanceledException) { if (!_isClosed && !_closingRecording) RecordingStatusText.Text = "朗读已取消。"; }
