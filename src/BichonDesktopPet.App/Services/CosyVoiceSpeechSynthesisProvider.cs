@@ -45,51 +45,68 @@ public sealed class CosyVoiceSpeechSynthesisProvider : ISpeechSynthesisProvider,
         var ct = deadline.Token;
         using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _key);
+        request.Headers.TryAddWithoutValidation("X-DashScope-SSE", "enable");
         request.Content = new StringContent(JsonSerializer.Serialize(new {
             model = "cosyvoice-v3-flash",
             input = new { text, voice = "longanhuan_v3", format = "pcm", sample_rate = 16000 }
         }), Encoding.UTF8, "application/json");
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        var json = await ReadBoundedAsync(response.Content, 65536, ct).ConfigureAwait(false);
-        using var doc = JsonDocument.Parse(json);
-        var output = doc.RootElement.GetProperty("output");
-        if (output.GetProperty("finish_reason").GetString() != "stop") throw new InvalidDataException("Incomplete synthesis.");
-        var url = output.GetProperty("audio").GetProperty("url").GetString();
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
-            uri.Host != "dashscope-result-bj.oss-cn-beijing.aliyuncs.com" || !uri.IsDefaultPort ||
-            uri.UserInfo.Length != 0 || uri.Fragment.Length != 0)
-            throw new InvalidDataException("Untrusted audio endpoint.");
-        // Separate request: never attach the synthesis API key to the audio URL.
-        using var audio = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        audio.EnsureSuccessStatusCode();
-        var pcm = await ReadBoundedAsync(audio.Content, AudioClip.MaxBytes, ct).ConfigureAwait(false);
-        try
+        if (response.Content.Headers.ContentType?.MediaType != "text/event-stream")
+            throw new InvalidDataException("Expected SSE audio response.");
+        using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        using var reader = new StreamReader(stream, Encoding.UTF8, false, 4096, leaveOpen: true);
+        using var audio = new MemoryStream();
+        var eventData = new StringBuilder();
+        var receivedStop = false;
+        var totalEventChars = 0;
+        while (true)
         {
-            ct.ThrowIfCancellationRequested();
-            if (pcm.Length == 0) throw new InvalidDataException("Empty audio.");
-            return new AudioClip(pcm);
-        }
-        finally { Array.Clear(pcm); }
-    }
-
-    private static async Task<byte[]> ReadBoundedAsync(HttpContent content, int limit, CancellationToken ct)
-    {
-        if (content.Headers.ContentLength > limit) throw new InvalidDataException("Response too large.");
-        using var stream = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        using var buffer = new MemoryStream();
-        var chunk = new byte[8192];
-        try
-        {
-            int count;
-            while ((count = await stream.ReadAsync(chunk.AsMemory(), ct).ConfigureAwait(false)) != 0)
+            var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
+            if (line is null || line.Length == 0)
             {
-                if (buffer.Length + count > limit) throw new InvalidDataException("Response too large.");
-                buffer.Write(chunk, 0, count);
+                if (eventData.Length > 0)
+                {
+                    using var document = JsonDocument.Parse(eventData.ToString());
+                    var output = document.RootElement.GetProperty("output");
+                    if (output.TryGetProperty("audio", out var audioNode) &&
+                        audioNode.TryGetProperty("data", out var dataNode))
+                    {
+                        var encoded = dataNode.GetString();
+                        if (!string.IsNullOrEmpty(encoded))
+                        {
+                            var bytes = Convert.FromBase64String(encoded);
+                            try
+                            {
+                                if (audio.Length + bytes.Length > AudioClip.MaxBytes)
+                                    throw new InvalidDataException("Synthesized audio too large.");
+                                audio.Write(bytes);
+                            }
+                            finally { Array.Clear(bytes); }
+                        }
+                    }
+                    if (output.TryGetProperty("finish_reason", out var finish) && finish.GetString() == "stop")
+                        receivedStop = true;
+                    eventData.Clear();
+                    totalEventChars = 0;
+                }
+                if (line is null) break;
+                continue;
             }
-            return buffer.ToArray();
+            if (line.StartsWith("data:", StringComparison.Ordinal))
+            {
+                var data = line.Substring(5).TrimStart();
+                if (data == "[DONE]") continue;
+                totalEventChars += data.Length;
+                if (totalEventChars > 65536) throw new InvalidDataException("SSE event too large.");
+                if (eventData.Length > 0) eventData.Append('\n');
+                eventData.Append(data);
+            }
         }
-        finally { Array.Clear(chunk); Array.Clear(buffer.GetBuffer()); }
+        ct.ThrowIfCancellationRequested();
+        if (!receivedStop || audio.Length == 0 || (audio.Length & 1) != 0)
+            throw new InvalidDataException("Incomplete or invalid PCM audio.");
+        return new AudioClip(audio.ToArray());
     }
 
     public void Dispose() => _http.Dispose();
