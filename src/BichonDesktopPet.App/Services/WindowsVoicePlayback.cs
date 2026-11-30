@@ -41,7 +41,7 @@ public sealed class WindowsVoicePlayback : IVoicePlayback
                     output.Init(wave);
                     cts.Token.ThrowIfCancellationRequested();
                     output.Play();
-                    try { await stopped.Task.WaitAsync(cts.Token).ConfigureAwait(false); }
+                    try { await stopped.Task.WaitAsync(TimeSpan.FromSeconds(AudioClip.MaxSeconds + 5), cts.Token).ConfigureAwait(false); }
                     finally { output.Stop(); }
                     cts.Token.ThrowIfCancellationRequested();
                 }
