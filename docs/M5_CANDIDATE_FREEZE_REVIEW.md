@@ -27,7 +27,7 @@
 7. CosyVoice SSE音频块顺序拼接、stop事件、未完成流、事件大小限制及文档音色参数。
 8. 背景音乐在朗读开始暂停、朗读结束/取消恢复；用户音乐偏好变更优先。
 
-- `a5bdbcdb`：ASR转写→聊天历史→记忆及成长隔离综合测试，CI成功。\n- `b3ca9d90`：Chat可见/隐藏但语音仍播放时主动关怀抑制测试，CI成功。\n- `35367ac7`、`ead8fb37`、`7f1ba69d`：音乐ducking纯策略及AudioService集成，CI成功。\n- `74ce2a8a`：TTS HTTP错误不重试测试，CI待确认。\n- `46d19b53`：AudioService退出时复位语音状态，CI待确认。\n\n## 正式开放阻断项
+- `a5bdbcdb`：ASR转写→聊天历史→记忆及成长隔离综合测试，CI成功。\n- `b3ca9d90`：Chat可见/隐藏但语音仍播放时主动关怀抑制测试，CI成功。\n- `35367ac7`、`ead8fb37`、`7f1ba69d`：音乐ducking纯策略及AudioService集成，CI成功。\n- `74ce2a8a`：TTS HTTP错误不重试测试，CI成功。\n- `46d19b53`：AudioService退出时复位语音状态，CI成功。\n\n## 正式开放阻断项
 - 未使用真实阿里云北京Workspace/API Key验证ASR/TTS；云端实验开关必须保持默认关闭。
 - 未验证中国大陆普通网络（无VPN）连通性、公司代理/防火墙行为。
 - 未审查账号级服务条款、输入音频/文本处理、日志、留存、跨境及删除政策。
