@@ -1,7 +1,7 @@
 # M6 3D 技术验证计划与架构决策
 
 日期：2026-12-01
-当前阶段：M6-0 仓库盘点完成；M6-1A 隔离预览窗口与 Runtime 探测已提交，CI/本机 GUI 待验收
+当前阶段：M6-0 仓库盘点完成；M6-1A 隔离预览窗口与 Runtime 探测已提交，CI 396/396 通过，本机 GUI 待验收
 基线：main `5fda8056`；CI Run `46550603431`（393 passed / 0 failed / 0 skipped）
 
 ## 1. 目标与边界
@@ -71,7 +71,7 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 
 | 阶段 | 任务 | 退出标准 |
 |---|---|---|
-| M6-1A | 新建隔离 3D Preview Window；检测 WebView2 Runtime；不改生产窗口渲染 | 自动化CI通过；缺 Runtime 时可解释失败，现有应用正常启动；真实GUI另测 |
+| M6-1A | 新建隔离 3D Preview Window；检测 WebView2 Runtime；不改生产窗口渲染 | CI Run 46557833977：396 passed / 0 failed / 0 skipped；真实GUI另测 |
 | M6-1B | 本地打包 Babylon.js，加载原创/已授权自包含 GLB | 断网状态加载成功，无外部请求 |
 | M6-1C | 相机旋转/缩放、模型居中、尺寸归一化、可选 idle 动画 | 有动画播放真实动画，无动画保持静态 |
 | M6-1D | 模型错误、GPU/Runtime 不可用、关闭/切换/取消与资源释放 | 失败不崩溃，重复开关无持续资源增长 |
@@ -98,7 +98,7 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 - 新增 `WebView2RuntimeProbe`，通过 `CoreWebView2Environment.GetAvailableBrowserVersionString()` 检测运行时，失败时返回安全状态，不泄露异常细节。
 - 预览菜单默认隐藏；只有设置环境变量 `BICHON_M6_3D_PREVIEW=1` 才显示。生产 MainWindow 的 PNG 展示/透明窗口没有改为 WebView2。
 - 关闭预览时停止导航并 Dispose 控件；退出应用时关闭预览窗口。
-- 新增 3 项 Runtime Probe 单元测试：检测成功、运行时不可用失败关闭、空版本失败关闭。
+- 新增 3 项 Runtime Probe 单元测试：检测成功、运行时不可用失败关闭、空版本失败关闭。代码提交 `1720e282` 的 CI Run `46557833977`：Restore、Build、Test 全部成功，396 passed / 0 failed / 0 skipped。
 - 本切片尚未加载 Babylon.js/GLB；没有验证本机 WebView2 Runtime、实际透明桌宠窗口、鼠标拖动、WebGL 或集成显卡性能。CI 构建通过也不能替代这些现场验收。
 
 ## 9. 官方技术参考
