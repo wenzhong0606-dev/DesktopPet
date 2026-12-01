@@ -45,6 +45,24 @@ public sealed class VoiceChatIntegrationTests
             Assert.AreEqual(2, memory.ObserveUserMessage(first.Id, saved.Id));
             Assert.AreEqual(2L, memory.Count(first.Id));
             Assert.AreEqual(0L, memory.Count(second.Id));
+
+            var clock = new TestClock(new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero));
+            var growth = new PersonalityGrowthStore(database, clock);
+            growth.Initialize();
+            growth.SetEnabled(first.Id, true);
+            growth.SetEnabled(second.Id, true);
+            long SaveGrowthEvidence() => history.SaveMessage(first.Id, firstSession.Id, "user",
+                "我希望你回答简洁一点", clock.GetUtcNow()).Id;
+            var dayOne = SaveGrowthEvidence();
+            Assert.IsFalse(growth.Observe(second.Id, dayOne));
+            Assert.IsFalse(growth.Observe(first.Id, dayOne));
+            clock.Advance(TimeSpan.FromDays(1));
+            Assert.IsFalse(growth.Observe(first.Id, SaveGrowthEvidence()));
+            clock.Advance(TimeSpan.FromDays(1));
+            Assert.IsTrue(growth.Observe(first.Id, SaveGrowthEvidence()));
+            Assert.AreEqual(-1, growth.Read(first.Id).Length);
+            Assert.AreEqual(0, growth.Read(second.Id).Length);
+
             await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
                 new SpeechRecognitionService(asr).RecognizeAsync(input, ownerB, authorization));
             await Assert.ThrowsExceptionAsync<InvalidOperationException>(() =>
@@ -68,6 +86,13 @@ public sealed class VoiceChatIntegrationTests
         {
             if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
+    }
+
+    private sealed class TestClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; private set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+        public void Advance(TimeSpan elapsed) => Now = Now.Add(elapsed);
     }
 
     private sealed class FixedRecognitionProvider(string result) : ISpeechRecognitionProvider
