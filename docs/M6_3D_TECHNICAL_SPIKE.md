@@ -1,7 +1,7 @@
 # M6 3D 技术验证计划与架构决策
 
 日期：2026-12-01
-当前阶段：M6-0 仓库盘点完成；M6-1 技术样机尚未开始
+当前阶段：M6-0 仓库盘点完成；M6-1A 隔离预览窗口与 Runtime 探测已提交，CI/本机 GUI 待验收
 基线：main `5fda8056`；CI Run `46550603431`（393 passed / 0 failed / 0 skipped）
 
 ## 1. 目标与边界
@@ -37,7 +37,7 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 
 风险：
 - WebView2 依赖独立 WebView2 Runtime；必须探测运行时是否存在，并设计离线安装/恢复路径。
-- 普通 WPF WebView2 使用 HwndHost，存在 airspace 问题。优先验证 `WebView2CompositionControl`，但它并不自动证明透明、分层、置顶桌宠窗口兼容。
+- 普通 WPF WebView2 使用 HwndHost，存在 airspace 问题。优先验证 `WebView2CompositionControl`，但它并不自动证明透明、分层、置顶桌宠窗口兼容。该控件通过 GraphicsCaptureSession 捕获浏览器内容，官方文档提示可能降低帧率，因此不能预设它适合实时3D；M6-1B/2 必须与普通 WebView2 对照测量。
 - GPU 驱动、WebGL 能力、运行时版本、内存和窗口销毁行为需要在 AMD/Intel 集成显卡实测。
 - Babylon.js 本身不应从境外 CDN 拉取。第三方脚本必须固定版本、校验许可并打包在本地。
 
@@ -71,7 +71,7 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 
 | 阶段 | 任务 | 退出标准 |
 |---|---|---|
-| M6-1A | 新建隔离 3D Preview Window；检测 WebView2 Runtime；不改 MainWindow | 缺 Runtime 时可解释失败，现有应用正常启动 |
+| M6-1A | 新建隔离 3D Preview Window；检测 WebView2 Runtime；不改生产窗口渲染 | 自动化CI通过；缺 Runtime 时可解释失败，现有应用正常启动；真实GUI另测 |
 | M6-1B | 本地打包 Babylon.js，加载原创/已授权自包含 GLB | 断网状态加载成功，无外部请求 |
 | M6-1C | 相机旋转/缩放、模型居中、尺寸归一化、可选 idle 动画 | 有动画播放真实动画，无动画保持静态 |
 | M6-1D | 模型错误、GPU/Runtime 不可用、关闭/切换/取消与资源释放 | 失败不崩溃，重复开关无持续资源增长 |
@@ -91,7 +91,17 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 
 优先实施 M6-1A：添加隔离的 3D 预览窗口骨架、WebView2 Runtime 探测与降级说明。该增量先验证运行时/窗口生命周期，不引入外部网络、不改变默认桌宠窗口、不启用真实模型导入。M6-1B 再加入本地 Babylon.js 和自包含 GLB 样本。
 
-## 8. 官方技术参考
+## 8. M6-1A 实施记录（2026-12-01）
+
+- App 增加 `Microsoft.Web.WebView2` 1.0.4370.26 稳定版 SDK 引用（NuGet 当前稳定版本；不引入运行时自动下载逻辑）。
+- 新增独立、非透明的 `ThreeDPreviewWindow`，使用 `WebView2CompositionControl`；仅加载静态内联 HTML 占位页，不含远程脚本、CDN、网络请求或模型资源。
+- 新增 `WebView2RuntimeProbe`，通过 `CoreWebView2Environment.GetAvailableBrowserVersionString()` 检测运行时，失败时返回安全状态，不泄露异常细节。
+- 预览菜单默认隐藏；只有设置环境变量 `BICHON_M6_3D_PREVIEW=1` 才显示。生产 MainWindow 的 PNG 展示/透明窗口没有改为 WebView2。
+- 关闭预览时停止导航并 Dispose 控件；退出应用时关闭预览窗口。
+- 新增 3 项 Runtime Probe 单元测试：检测成功、运行时不可用失败关闭、空版本失败关闭。
+- 本切片尚未加载 Babylon.js/GLB；没有验证本机 WebView2 Runtime、实际透明桌宠窗口、鼠标拖动、WebGL 或集成显卡性能。CI 构建通过也不能替代这些现场验收。
+
+## 9. 官方技术参考
 
 - WebView2 WPF 入门：https://learn.microsoft.com/en-us/microsoft-edge/webview2/get-started/wpf
 - WPF WebView2 airspace 与 WebView2CompositionControl：https://learn.microsoft.com/en-us/microsoft-edge/webview2/platforms/wpf
