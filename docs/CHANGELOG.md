@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-01 — M5 candidate complete; M6 3D technical validation prepared
+
+- Record M5 voice code candidate as complete with 393/393 automated tests passing on CI Run 46550603431; retain real Windows audio, domestic cloud account, mainland network and provider data-processing acceptance as open.
+- Correct the current README and project baseline so M5 is no longer described as planned/not implemented.
+- Start M6 according to the existing product roadmap: single-character 3D technical validation.
+- Audit the repository: no WebView2/Babylon/GLTF runtime dependency and no GLB/glTF sample assets exist yet; no open GitHub Issues or Pull Requests.
+- Add an offline-first M6 technical spike plan. The first implementation must use an isolated preview window and must not replace or modify the production transparent PNG desktop-pet window.
+- Record WebView2 runtime deployment, WPF airspace/composition, local-only Babylon assets, GLB input hardening, renderer lifecycle and integrated-GPU performance as explicit go/no-go gates.
+- No 3D runtime, third-party model, cloud request or application code was added in this planning increment.
+
+# Changelog
+
 ## 2026-11-27 — Pet nickname semantics, response quality and restrained desktop UI
 
 - Treat `AvatarProfile.Name` strictly as a role-management label; the first `PersonaProfile.Nicknames` entry is the primary pet name and remaining entries are aliases.
