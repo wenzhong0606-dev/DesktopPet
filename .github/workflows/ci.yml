@@ -19,9 +19,12 @@ jobs:
           node-version: 22
 
       - name: Validate local GLB and viewer script
+        shell: pwsh
         run: |
           node --check assets/3d/viewer.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/validate-glb.mjs assets/3d/bichon-companion.glb
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
