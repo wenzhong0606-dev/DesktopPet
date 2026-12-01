@@ -367,7 +367,7 @@ public partial class MainWindow : Window
     {
         var idle = _settings.ActivityAwarenessEnabled ? _activityMonitor.GetIdleDuration() : null;
         bool? active = idle is { } duration ? duration < ActivityRhythmEngine.ActiveIdleThreshold : null;
-        bool quiet = _settings.CarePausedUntilUtc is { } until && until > now, busy = false, reduce = false, reduceBreaks = false, concise = false, increase = false;
+        bool quiet = _settings.CarePausedUntilUtc is { } until && until > now, busy = _audioService.IsVoicePlaybackActive, reduce = false, reduceBreaks = false, concise = false, increase = false;
         try
         {
             if (_careMemoryReady && _activeCompanion is { } companion &&
