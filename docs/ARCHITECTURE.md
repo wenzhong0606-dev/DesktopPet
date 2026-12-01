@@ -166,3 +166,20 @@ CommunicationFeedback unifies explicit communication memory and growth evidence.
 ### Advanced preference and semantic query extension
 
 OpenPreferenceExtractor accepts explicit ordinary category statements with bounded open Chinese vocabulary under a separate default-off opt-in, preserving local validation and source labels. SemanticMemoryQuery optionally expands a locally unmatched current question into bounded category and search terms without sending stored memories; expansion applies only to automatic ordinary preference records, not manual facts or experiences. It is model-assisted query expansion, not vector retrieval. Both cloud assistance paths share a persistent per-companion 20 attempts/UTC day budget and at most one extra request per chat turn. Failed attempts count; prerequisites revoke dependent grants atomically. Fixed labeled corpus tests measure precision/recall/false positive rate, with mock provider and scoped retrieval tests. Explicit opposite communication feedback may reverse learned tendencies under existing growth thresholds.
+
+
+## Planned 3D presentation boundary (M6)
+
+M6 is an isolated technical validation, not a production renderer replacement.
+
+- Keep 3D rendering in the WPF App presentation adapter; Core must not reference WebView2, Babylon.js, GPU or browser types.
+- Preserve the existing transparent 280×360 DIP PNG window as the production path and fallback.
+- Prototype in a separate preview window. Do not embed a WebView2 control into MainWindow until airspace, transparency, topmost behavior, hit testing, dragging and shutdown are verified on Windows.
+- If WebView2 + Babylon.js is selected, bundle all HTML/JS/CSS/shaders/models locally. No CDN, remote texture, telemetry or model URL is allowed at runtime.
+- Detect WebView2 Runtime availability before creating the renderer. Missing runtime or GPU support must return to the image path without blocking the rest of the app.
+- Expose only a small, versioned and allowlisted message bridge between WPF and renderer; do not expose arbitrary host methods, file access or shell commands.
+- Treat GLB files as untrusted input. Bound file size, mesh/node/material/texture/animation counts and decoded memory; reject external URIs and remote resources.
+- Renderer ownership is explicit: stop animation/render loops, detach events and dispose GPU/model resources on model switch and window close.
+- Do not add a 3D package to the production app until the isolated spike demonstrates offline operation, real GLB loading, Windows transparency/input compatibility and acceptable integrated-GPU performance.
+
+The active M6 plan and go/no-go gates are in [M6_3D_TECHNICAL_SPIKE.md](M6_3D_TECHNICAL_SPIKE.md).
