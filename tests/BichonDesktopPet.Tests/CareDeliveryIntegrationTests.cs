@@ -49,4 +49,21 @@ public sealed class CareDeliveryIntegrationTests
         Assert.IsFalse(restored.CanDeliver(CareReminderType.TakeBreak,context));
         Assert.IsTrue(restored.CanDeliver(CareReminderType.ColdWeather,context));
     }
+    [TestMethod]
+    public void VisibleChatSuppressesProactiveCareDuringVoiceInteractionWithoutConsumingDeliveryBudget()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
+        var policy = new ProactiveCarePolicy();
+        var visibleChat = new CareContext(now, true, true, false, false, false, false, false);
+        Assert.IsFalse(policy.CanDeliver(CareReminderType.TakeBreak, visibleChat));
+        Assert.IsFalse(policy.CanDeliver(CareReminderType.ColdWeather, visibleChat));
+        Assert.AreEqual(0, policy.Snapshot().Length);
+
+        var afterChatClosed = visibleChat with { ChatVisible = false };
+        Assert.IsTrue(policy.CanDeliver(CareReminderType.ColdWeather, afterChatClosed));
+        Assert.AreEqual(0, policy.Snapshot().Length);
+        policy.MarkDelivered(now);
+        Assert.AreEqual(1, policy.Snapshot().Length);
+    }
+
 }
