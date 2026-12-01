@@ -13,6 +13,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate local GLB and viewer script
+        run: |
+          node --check assets/3d/viewer.js
+          node scripts/validate-glb.mjs assets/3d/bichon-companion.glb
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:

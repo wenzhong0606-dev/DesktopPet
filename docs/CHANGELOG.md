@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-01 — M6-1B local GLB and WebGL2 preview prototype
+
+- Add an original procedural bichon-style GLB sample with a gentle idle/tail animation; dedicate the sample model under CC0 1.0.
+- Add a dependency-free WebGL2 subset viewer with orbit, zoom, reset and animation pause controls.
+- Map only the local Assets/3d folder into WebView2 using a virtual host and DenyCors; do not enable remote resources, WebMessages or host objects.
+- Add a fail-closed C# GLB inspector, Node asset structure validation and JS syntax check; add tests for the bundled model and rejection of invalid/external-resource files.
+- Keep the existing PNG MainWindow and developer-only preview gate unchanged.
+- This is a constrained glTF 2.0 proof, not a general-purpose importer; Babylon.js/full-loader comparison remains M6-1C. Real Windows WebGL2/GPU acceptance remains pending.
+
 ## 2026-12-01 — M6-1A isolated WebView2 preview and Runtime probe
 
 - Pin Microsoft.Web.WebView2 SDK 1.0.4370.26 in the WPF App project.

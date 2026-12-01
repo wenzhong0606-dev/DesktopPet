@@ -16,4 +16,9 @@
     <ProjectReference Include="..\..\src\BichonDesktopPet.Core\BichonDesktopPet.Core.csproj" />
     <ProjectReference Include="..\..\src\BichonDesktopPet.App\BichonDesktopPet.App.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\assets\3d\bichon-companion.glb"
+             Link="Assets\3d\bichon-companion.glb"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
