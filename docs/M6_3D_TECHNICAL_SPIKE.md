@@ -1,7 +1,7 @@
 # M6 3D 技术验证计划与架构决策
 
 日期：2026-12-01
-当前阶段：M6-0 完成；M6-1A Runtime 探测 CI 396/396；M6-1B 本地 GLB/WebGL2 样机已提交，CI 待验证
+当前阶段：M6-0 完成；M6-1A Runtime 探测 CI 396/396；M6-1B 本地 GLB/WebGL2 样机 CI Run 46566411466 通过（399/399）
 基线：main `5fda8056`；CI Run `46550603431`（393 passed / 0 failed / 0 skipped）
 
 ## 1. 目标与边界
@@ -72,8 +72,8 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 | 阶段 | 任务 | 退出标准 |
 |---|---|---|
 | M6-1A | 新建隔离 3D Preview Window；检测 WebView2 Runtime；不改生产窗口渲染 | CI Run 46557833977：396 passed / 0 failed / 0 skipped；真实GUI另测 |
-| M6-1B | 独立预览窗口加载原创自包含 GLB；WebGL2 渲染、相机旋转/缩放、Idle/尾巴动画 | 断网状态加载成功，无外部请求；模型结构和 viewer JS 自动检查通过 |
-| M6-1C | 相机旋转/缩放、模型居中、尺寸归一化、可选 idle 动画 | 有动画播放真实动画，无动画保持静态 |
+| M6-1B | 独立预览窗口加载原创自包含 GLB；WebGL2 渲染、相机旋转/缩放、Idle/尾巴动画 | CI Run 46566411466：399 passed / 0 failed；Node GLB 验证及 Release Build 通过；真实 WebGL2 另测 |
+| M6-1C | 比较 Babylon.js 完整 glTF loader 与当前 WebGL2 子集方案；验证完整模型能力和本机 WebGL2 | 形成完整 glTF 能力、部署体积、帧率和资源占用对比；不提前承诺通用导入 |
 | M6-1D | 模型错误、GPU/Runtime 不可用、关闭/切换/取消与资源释放 | 失败不崩溃，重复开关无持续资源增长 |
 | M6-2 | 透明、置顶、拖动、鼠标命中测试 | 与现有 280×360 DIP 桌宠行为兼容 |
 | M6-3 | 用户 GLB 导入与本地安全校验 | 拒绝外部资源及超限模型，旧图片角色不受影响 |
@@ -89,7 +89,7 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 
 ## 7. 下一轮实施切片
 
-下一步实施 M6-1B：将固定版本 Babylon.js Core 与 glTF Loader 本地打包，加入原创或许可明确的自包含 GLB 样本，并通过 WebView2 虚拟主机映射加载本地资源。不得从 CDN、npm CDN 或外部模型 URL 加载；构建期依赖应锁定版本和校验信息，运行时断网仍可工作。先在独立预览窗口完成，不接入生产 MainWindow。
+M6-1B 已完成自动化切片：本地 GLB、WebGL2 子集渲染器、轨道相机、Idle/尾巴动画和结构检查均已接入独立预览窗口。下一步 M6-1C 在真实 Windows 上确认 WebGL2 画面与交互，并对比完整 glTF loader（固定版本 Babylon.js 本地打包）和当前轻量方案的模型能力、部署体积、帧率及显存/工作集，再决定是否扩展或替换。生产 MainWindow 继续保持 PNG。
 
 ## 8. M6-1A 实施记录（2026-12-01）
 
@@ -109,7 +109,7 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 - WebView2 Runtime 离线分发：https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution
 - Babylon.js glTF/GLB 加载：https://doc.babylonjs.com/lite/typedoc/functions/loadGltf
 
-## 9. M6-1B 实施记录（2026-12-01）
+## 10. M6-1B 实施记录（2026-12-01）
 
 - 新增 `assets/3d/bichon-companion.glb`：原创程序化 Bichon 风格样机，285 个球面网格顶点、6 个材质 mesh 实例、16 个节点、一个 Idle/尾巴线性动画；14,436 bytes，无纹理、外部 buffer 或外部 URI。模型单独采用 CC0 1.0。
 - 新增 `assets/3d/index.html` 与 `viewer.js`：WebGL2 实时渲染，支持鼠标拖动轨道旋转、滚轮缩放、重置视角、暂停/继续动画；页面只从同一虚拟主机读取本地 GLB。
@@ -117,8 +117,8 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 - WebView2 通过 `SetVirtualHostNameToFolderMapping` 映射仅含预览资源的 `Assets/3d` 目录，使用 `DenyCors`；没有开放 WebMessage/HostObject，不引入远程脚本或 CDN。
 - 新增 Node 22 资产结构检查和 JS 语法检查；新增 .NET 测试覆盖内置 GLB、无效头和外部 URI 拒绝。
 - 这是受限 glTF 2.0 子集验证，不是通用 glTF viewer；当前不支持纹理、skins、morph targets、非 LINEAR 动画或扩展。完整 loader 技术选型留待 M6-1C。
-- CI 成功仅代表编译和自动化结构测试通过；WebView2 Runtime、WebGL2 实际渲染、模型外观、拖拽和集成显卡仍需真实 Windows 手工验收。
+- CI Run 46566411466：GLB 结构检查通过（14,436 bytes / 16 nodes / 6 meshes / 1 animation），JS 语法检查通过，Release Build 通过，.NET 测试 399 passed / 0 failed / 0 skipped。CI 仍不能证明 WebView2 Runtime、WebGL2 实际画面、模型外观、拖拽和集成显卡性能；这些必须在真实 Windows 设备手工验收。
 
-## 10. 状态声明
+## 11. 状态声明
 
-M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 已加入本地 GLB/WebGL2 子集样机和结构检查，CI 待验证。预览仍仅由 `BICHON_M6_3D_PREVIEW=1` 显式显示。当前未接入生产 MainWindow，真实 Windows Runtime/GUI、WebGL2 画面、透明窗口和集成显卡验收仍未完成。M5 代码候选基线保持不变。
+M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 已加入本地 GLB/WebGL2 子集样机和结构检查，CI Run 46566411466 已通过（399 passed / 0 failed / 0 skipped）。预览仍仅由 `BICHON_M6_3D_PREVIEW=1` 显式显示。当前未接入生产 MainWindow，真实 Windows Runtime/GUI、WebGL2 画面、透明窗口和集成显卡验收仍未完成。M5 代码候选基线保持不变。
