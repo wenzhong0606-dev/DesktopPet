@@ -8,7 +8,7 @@
 - Reveal the preview menu only when BICHON_M6_3D_PREVIEW=1 is explicitly set; no preview initializes at app startup.
 - Dispose the preview control on close and close the preview during explicit app exit.
 - Keep the existing transparent PNG MainWindow unchanged. No GLB/Babylon renderer, model import or production integration yet.
-- CI and real Windows Runtime/GUI acceptance pending.
+- CI Run 46557833977 passed: 396 passed, 0 failed, 0 skipped; real Windows Runtime/GUI acceptance remains pending.
 
 ## 2026-12-01 — M5 candidate complete; M6 3D technical validation prepared
 
