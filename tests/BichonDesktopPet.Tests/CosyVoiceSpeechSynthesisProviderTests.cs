@@ -38,12 +38,24 @@ public sealed class CosyVoiceSpeechSynthesisProviderTests
     }
 
     [DataTestMethod]
+    [DataRow(401)]
+    [DataRow(429)]
+    [DataRow(503)]
+    public async Task HttpErrorsAreNotRetried(int status)
+    {
+        using var handler = new Stub(status: (HttpStatusCode)status);
+        using var provider = new CosyVoiceSpeechSynthesisProvider("workspace", "test-key", handler);
+        await Assert.ThrowsExceptionAsync<HttpRequestException>(() => provider.SynthesizeAsync("你好"));
+        Assert.AreEqual(1, handler.Calls);
+    }
+
+    [DataTestMethod]
     [DataRow("evil.com")]
     [DataRow("https://example.com")]
     public void RejectsInvalidWorkspace(string workspace) =>
         Assert.ThrowsException<ArgumentException>(() => new CosyVoiceSpeechSynthesisProvider(workspace, "key"));
 
-    private sealed class Stub(bool incomplete = false, bool oversized = false) : HttpMessageHandler
+    private sealed class Stub(bool incomplete = false, bool oversized = false, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
         public int Calls;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -59,6 +71,7 @@ public sealed class CosyVoiceSpeechSynthesisProviderTests
             Assert.AreEqual("longanyang", input.GetProperty("voice").GetString());
             Assert.AreEqual("pcm", input.GetProperty("format").GetString());
             Assert.AreEqual(16000, input.GetProperty("sample_rate").GetInt32());
+            if (status != HttpStatusCode.OK) return new HttpResponseMessage(status);
 
             string Frame(object payload) =>
                 $"event:result\ndata:{System.Text.Json.JsonSerializer.Serialize(payload)}\n\n";
