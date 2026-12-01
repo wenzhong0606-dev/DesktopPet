@@ -238,7 +238,7 @@ M4-B6 第二增量：上一增量 CI 200/200 通过。新增独立授权的开�
 | M4 | Implemented candidate | M4 P1/environment and real Windows/Qwen checks remain deferred; see M4 freeze/debt documents |
 | M5 | Voice code candidate complete | CI Run 46550603431 passed 393/393; real Windows audio devices, live Beijing ASR/TTS, mainland network and provider data terms remain unverified |
 | M6-0 | Repository audit and 3D technical plan complete | No 3D runtime or model asset added |
-| M6-1A | Isolated WebView2 preview/runtime probe implemented | CI and local GUI acceptance pending; preview hidden unless `BICHON_M6_3D_PREVIEW=1` |
+| M6-1A | Isolated WebView2 preview/runtime probe implemented | CI Run 46557833977 passed 396/396; real Windows GUI acceptance pending; preview hidden unless `BICHON_M6_3D_PREVIEW=1` |
 
 ### M5 candidate boundary
 
@@ -248,4 +248,4 @@ M5 is frozen at code-candidate level only. Cloud ASR/TTS remain disabled by defa
 
 The accepted product roadmap defines M6 as a single-character 3D technical validation, not a memory or proactive-care rewrite. M6 starts with an isolated offline-first preview window and a local GLB. The existing transparent 280×360 DIP PNG window remains the production fallback and is not replaced until WebView2 composition, transparency, hit-testing, integrated-GPU performance and runtime deployment are proven on Windows.
 
-See [M6 3D technical spike plan](M6_3D_TECHNICAL_SPIKE.md). M6-0 is documentation and repository inspection. M6-1A now adds a separate opaque preview window, fail-closed Runtime probe and three unit tests; no Babylon.js/GLB loading or production MainWindow integration yet. CI and real Windows GUI acceptance are pending.
+See [M6 3D technical spike plan](M6_3D_TECHNICAL_SPIKE.md). M6-0 is documentation and repository inspection. M6-1A now adds a separate opaque preview window, fail-closed Runtime probe and three unit tests; no Babylon.js/GLB loading or production MainWindow integration yet. CI passed 396/396 on Run 46557833977; real Windows GUI acceptance is still pending.
