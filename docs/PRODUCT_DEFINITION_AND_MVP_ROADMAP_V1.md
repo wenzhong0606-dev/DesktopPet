@@ -442,7 +442,8 @@ This section supersedes earlier historical status tables where they conflict.
 | M0–M3 | Complete | User acceptance recorded |
 | M4 | Candidate implementation complete | Real Windows/Qwen and listed P1/environment checks remain deferred; not all local acceptance is complete |
 | M5 | Voice code candidate complete | Latest CI Run 46550603431: 393 passed, 0 failed, 0 skipped. Real Windows audio, live domestic cloud providers, mainland no-VPN connectivity and data-processing terms remain unverified. Cloud voice remains disabled by default |
-| M6-0 | Repository and architecture audit complete | No 3D package, runtime or model has been introduced |
+| M6-0 | Repository and architecture audit complete | No model or production 3D integration |
+| M6-1A | Isolated WebView2 preview and Runtime probe implemented | CI and real Windows GUI acceptance pending; no Babylon.js/GLB yet |
 | M6-1A | Isolated renderer/runtime probe | Next implementation slice |
 | M7–M9 | Planned | No implementation implied |
 
