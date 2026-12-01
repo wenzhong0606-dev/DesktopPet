@@ -1,0 +1,104 @@
+# M6 3D 技术验证计划与架构决策
+
+日期：2026-12-01
+当前阶段：M6-0 仓库盘点完成；M6-1 技术样机尚未开始
+基线：main `5fda8056`；CI Run `46550603431`（393 passed / 0 failed / 0 skipped）
+
+## 1. 目标与边界
+
+M6 沿用产品路线图中已定义的目标：以一个合法、可离线使用的 GLB/glTF 角色验证 Windows WPF 桌面环境中的实时 3D 可行性。首阶段只做技术样机，不替换现有图片桌宠，不加入账号、云同步、角色市场、常驻网络或 AI 动作控制。
+
+首个样机范围：
+- 加载一个本地、自包含的 GLB 模型。
+- 相机轨道旋转、缩放、重置视角。
+- 模型具备动画时，播放一个 idle 动画；没有动画时不伪造骨骼动作。
+- 处理窗口关闭、模型切换、渲染器释放及失败回退。
+- 在目标 AMD/Intel 集成显卡设备上记录帧率、CPU、工作集和 GPU 行为。
+
+## 2. M6-0 仓库盘点
+
+截至基线 `5fda8056`：
+- 方案：.NET 10 / WPF，App 项目目标 `net10.0-windows`，Core 项目为 `net10.0`。
+- App 当前仅引用 NAudio；Core 使用 Microsoft.Data.Sqlite。尚无 WebView2、Babylon.js、GLTF loader 或其他 3D 运行时依赖。
+- 仓库当前没有 `.glb`、`.gltf`、`.fbx`、`.obj` 或 `.vrm` 样本模型。
+- 现有桌宠窗口为 280×360 DIP、透明、无边框、置顶 WPF 窗口，并承担拖动、托盘、雪花、灯饰、角色图片及动画。
+- 当前 main 分支无开放 Issues、无开放 Pull Requests。
+- M5 代码候选已冻结；最近 CI 为 393/393 通过。真实 Windows 音频、云服务和网络验收仍按 M5/M4 文档延期，不因 M6 启动而视为完成。
+
+## 3. 候选技术路线
+
+### 候选 A：WebView2 + Babylon.js（首选验证对象，不是最终选型批准）
+
+优点：
+- Babylon.js 提供 glTF/GLB 加载、PBR 材质、相机及动画能力，适合验证真实 GLB 资产。
+- WebView2 可嵌入现有 WPF 应用，WPF 与渲染内容之间可通过受限消息协议通信。
+- Babylon.js、模型、纹理和 HTML/JS 可作为本地静态资源随应用分发；运行时不得引用 CDN、远程脚本或外部模型 URL。
+- 可把渲染器隔离在 App 层，Core 不引用 WebView2 或 JS 类型。
+
+风险：
+- WebView2 依赖独立 WebView2 Runtime；必须探测运行时是否存在，并设计离线安装/恢复路径。
+- 普通 WPF WebView2 使用 HwndHost，存在 airspace 问题。优先验证 `WebView2CompositionControl`，但它并不自动证明透明、分层、置顶桌宠窗口兼容。
+- GPU 驱动、WebGL 能力、运行时版本、内存和窗口销毁行为需要在 AMD/Intel 集成显卡实测。
+- Babylon.js 本身不应从境外 CDN 拉取。第三方脚本必须固定版本、校验许可并打包在本地。
+
+### 候选 B：WPF Viewport3D / 原生 WPF 3D
+
+优点：不增加浏览器运行时，和现有 WPF 窗口及输入模型集成直接。
+风险：GLB 导入、PBR 材质、动画及 GPU 性能需要额外实现/依赖；不应假设 WPF 内置 3D 直接满足完整 glTF 角色需求。
+
+### 决策
+
+先做 A 的隔离样机，同时保留 B 作为回退比较项。当前不批准将任何 3D 控件接入生产 MainWindow；必须先通过透明窗口、离线部署和目标硬件验收。若 WebView2 在透明分层窗口无法满足输入/合成要求，停止集成并重新评估原生 DirectX/其他方案，不用 CSS 或截图假装实时 3D。
+
+## 4. 本地与国内网络约束
+
+- 3D 渲染完全本地执行；模型、纹理、JS、CSS、着色器均来自本地应用目录或用户本地导入目录。
+- 不调用模型市场、在线转换站、CDN、远程字体或在线统计。
+- 缺少 WebView2 Runtime 时显示本地说明并保留现有 PNG 桌宠；不自动访问境外站点下载运行时。
+- 安装器应评估随包提供 WebView2 Evergreen Standalone Installer（离线安装）或固定版本 Runtime。若采用固定版本，必须有明确的安全更新机制；不允许长期冻结过时 Chromium 版本。
+- 用户导入模型只在本机存储。首版优先接受单文件 GLB，拒绝外部 URI/远程纹理；导入前验证文件大小、结构、网格/材质数量及授权声明。
+- 任何未来云端转换或分享均需单独设计和授权，不属于 M6。
+
+## 5. 安全和资源约束
+
+- GLB 是不可信输入；限制文件大小、节点/网格/材质/动画数量、纹理尺寸和解码内存。所有上限先以样机测量确定，再形成正式规格。
+- 仅允许本地模型路径；禁止模型 URI 指向 HTTP/HTTPS、UNC 网络路径、任意本地文件协议或脚本加载。
+- WebView2 与 WPF 的消息桥只开放版本化、白名单命令（Ready、LoadProgress、AnimationChanged、Error、FrameStats）；不开放任意文件读写、Shell 命令或任意 C# 方法调用。
+- 模型和纹理资源由单一 owner 管理；切换模型、关闭窗口时停止动画循环、释放 GPU 资源、解绑事件并清理临时缓存。
+- 3D 故障必须回退至现有 PNG 显示；不得导致托盘、设置、聊天、记忆、关怀等现有能力无法启动。
+
+## 6. 分阶段任务与退出标准
+
+| 阶段 | 任务 | 退出标准 |
+|---|---|---|
+| M6-1A | 新建隔离 3D Preview Window；检测 WebView2 Runtime；不改 MainWindow | 缺 Runtime 时可解释失败，现有应用正常启动 |
+| M6-1B | 本地打包 Babylon.js，加载原创/已授权自包含 GLB | 断网状态加载成功，无外部请求 |
+| M6-1C | 相机旋转/缩放、模型居中、尺寸归一化、可选 idle 动画 | 有动画播放真实动画，无动画保持静态 |
+| M6-1D | 模型错误、GPU/Runtime 不可用、关闭/切换/取消与资源释放 | 失败不崩溃，重复开关无持续资源增长 |
+| M6-2 | 透明、置顶、拖动、鼠标命中测试 | 与现有 280×360 DIP 桌宠行为兼容 |
+| M6-3 | 用户 GLB 导入与本地安全校验 | 拒绝外部资源及超限模型，旧图片角色不受影响 |
+| M6-4 | AMD/Intel 集成显卡性能与长时间运行 | 记录硬件、驱动、FPS、CPU、工作集、GPU 内存和趋势；设定实际预算 |
+| M6-5 | 综合回归与技术选型审查 | 决定继续 Babylon/WebView2、转原生方案或保留图片模式 |
+
+### 必须通过的验收
+1. 断开网络后，样机仍能加载本地 GLB、材质和动画。
+2. 不影响原有 MainWindow；关闭 3D 预览后无持续渲染或资源占用。
+3. 透明窗口和鼠标拖动通过真实 Windows 手工验收。
+4. AMD/Intel 集成显卡至少完成 30 分钟稳定运行；帧率和资源预算由参考设备实测后确定，不先虚构性能结论。
+5. 没有真实模型、运行时或设备时，明确记录“未测”，不得把 CI 编译成功写成 3D 验收通过。
+
+## 7. 下一轮实施切片
+
+优先实施 M6-1A：添加隔离的 3D 预览窗口骨架、WebView2 Runtime 探测与降级说明。该增量先验证运行时/窗口生命周期，不引入外部网络、不改变默认桌宠窗口、不启用真实模型导入。M6-1B 再加入本地 Babylon.js 和自包含 GLB 样本。
+
+## 8. 官方技术参考
+
+- WebView2 WPF 入门：https://learn.microsoft.com/en-us/microsoft-edge/webview2/get-started/wpf
+- WPF WebView2 airspace 与 WebView2CompositionControl：https://learn.microsoft.com/en-us/microsoft-edge/webview2/platforms/wpf
+- WebView2 Evergreen 与 Fixed Version Runtime：https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/evergreen-vs-fixed-version
+- WebView2 Runtime 离线分发：https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution
+- Babylon.js glTF/GLB 加载：https://doc.babylonjs.com/lite/typedoc/functions/loadGltf
+
+## 9. 状态声明
+
+M6-0 盘点和技术路线准备已完成；M6-1A 尚未实施。当前没有新增 3D 依赖、模型资产、网络请求或 MainWindow 改动。M5 代码候选基线保持不变。
