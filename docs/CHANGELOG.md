@@ -6,7 +6,8 @@
 - Add a dependency-free WebGL2 subset viewer with orbit, zoom, reset and animation pause controls.
 - Map only the local Assets/3d folder into WebView2 using a virtual host and DenyCors; do not enable remote resources, WebMessages or host objects.
 - Add a fail-closed C# GLB inspector, Node asset structure validation and JS syntax check; add tests for the bundled model and rejection of invalid/external-resource files.
-- Keep the existing PNG MainWindow and developer-only preview gate unchanged.
+- Keep the existing PNG MainWindow unchanged; make the preview menu visible by default in Debug builds and retain the explicit opt-in for Release builds.
+- Add unit tests for Debug-default visibility and exact Release flag matching.
 - CI Run 46566411466 passed: GLB validator reported 14,436 bytes / 16 nodes / 6 meshes / 1 animation; JS syntax check and Release Build passed; .NET tests 399 passed / 0 failed / 0 skipped.
 - This is a constrained glTF 2.0 proof, not a general-purpose importer; Babylon.js/full-loader comparison remains M6-1C. Real Windows WebGL2/GPU acceptance remains pending.
 

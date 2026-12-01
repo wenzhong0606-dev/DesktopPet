@@ -239,7 +239,7 @@ M4-B6 第二增量：上一增量 CI 200/200 通过。新增独立授权的开�
 | M5 | Voice code candidate complete | CI Run 46550603431 passed 393/393; real Windows audio devices, live Beijing ASR/TTS, mainland network and provider data terms remain unverified |
 | M6-0 | Repository audit and 3D technical plan complete | No 3D runtime or model asset added |
 | M6-1A | Isolated WebView2 preview/runtime probe implemented | CI Run 46557833977 passed 396/396; real Windows GUI acceptance pending |
-| M6-1B | Original local GLB + WebGL2 subset viewer implemented | CI Run 46566411466 passed 399/399; real WebGL2/Windows GUI acceptance pending; preview hidden unless `BICHON_M6_3D_PREVIEW=1` |
+| M6-1B | Original local GLB + WebGL2 subset viewer implemented | CI Run 46566411466 passed 399/399; real WebGL2/Windows GUI acceptance pending; preview menu visible by default in Debug, Release requires `BICHON_M6_3D_PREVIEW=1` |
 
 ### M5 candidate boundary
 

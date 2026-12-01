@@ -27,7 +27,7 @@ AI Desktop Companion is a Windows desktop companion platform developed in small,
 
 ## Current implementation
 
-The WPF app retains the transparent 280 × 360 DIP desktop-pet window, Bichon PNG display, vector fallback, dragging, position persistence, system tray, settings, snow, decorative lights and optional local audio integration. M5 adds opt-in push-to-talk/ASR and explicitly authorized TTS code paths; real-device and live cloud acceptance remain open. M6 has an isolated WebView2 preview behind `BICHON_M6_3D_PREVIEW=1`, an original self-contained GLB sample and a dependency-free WebGL2 subset viewer. CI passed 399/399 on Run 46566411466; real Windows GUI acceptance remains pending. The existing image window remains unchanged.
+The WPF app retains the transparent 280 × 360 DIP desktop-pet window, Bichon PNG display, vector fallback, dragging, position persistence, system tray, settings, snow, decorative lights and optional local audio integration. M5 adds opt-in push-to-talk/ASR and explicitly authorized TTS code paths; real-device and live cloud acceptance remain open. M6 has an isolated WebView2 preview, an original self-contained GLB sample and a dependency-free WebGL2 subset viewer. The preview menu is visible automatically in Debug builds; Release builds keep it hidden unless `BICHON_M6_3D_PREVIEW=1` is set. Run locally with `dotnet run --configuration Debug --project src/BichonDesktopPet.App/BichonDesktopPet.App.csproj`. CI passed 399/399 on Run 46566411466; real Windows GUI acceptance remains pending. The existing image window remains unchanged.
 
 M2 provides:
 

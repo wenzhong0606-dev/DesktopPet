@@ -96,7 +96,7 @@ M6-1B 已完成自动化切片：本地 GLB、WebGL2 子集渲染器、轨道相
 - App 增加 `Microsoft.Web.WebView2` 1.0.4370.26 稳定版 SDK 引用（NuGet 当前稳定版本；不引入运行时自动下载逻辑）。
 - 新增独立、非透明的 `ThreeDPreviewWindow`，使用 `WebView2CompositionControl`；仅加载静态内联 HTML 占位页，不含远程脚本、CDN、网络请求或模型资源。
 - 新增 `WebView2RuntimeProbe`，通过 `CoreWebView2Environment.GetAvailableBrowserVersionString()` 检测运行时，失败时返回安全状态，不泄露异常细节。
-- 预览菜单默认隐藏；只有设置环境变量 `BICHON_M6_3D_PREVIEW=1` 才显示。生产 MainWindow 的 PNG 展示/透明窗口没有改为 WebView2。
+- 预览菜单在 Debug 构建中默认显示，便于本地开发验收；Release 构建默认隐藏，只有设置环境变量 `BICHON_M6_3D_PREVIEW=1` 才显示。生产 MainWindow 的 PNG 展示/透明窗口没有改为 WebView2。
 - 关闭预览时停止导航并 Dispose 控件；退出应用时关闭预览窗口。
 - 新增 3 项 Runtime Probe 单元测试：检测成功、运行时不可用失败关闭、空版本失败关闭。代码提交 `1720e282` 的 CI Run `46557833977`：Restore、Build、Test 全部成功，396 passed / 0 failed / 0 skipped。
 - 本切片尚未加载 Babylon.js/GLB；没有验证本机 WebView2 Runtime、实际透明桌宠窗口、鼠标拖动、WebGL 或集成显卡性能。CI 构建通过也不能替代这些现场验收。
@@ -121,4 +121,4 @@ M6-1B 已完成自动化切片：本地 GLB、WebGL2 子集渲染器、轨道相
 
 ## 11. 状态声明
 
-M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 已加入本地 GLB/WebGL2 子集样机和结构检查，CI Run 46566411466 已通过（399 passed / 0 failed / 0 skipped）。预览仍仅由 `BICHON_M6_3D_PREVIEW=1` 显式显示。当前未接入生产 MainWindow，真实 Windows Runtime/GUI、WebGL2 画面、透明窗口和集成显卡验收仍未完成。M5 代码候选基线保持不变。
+M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 已加入本地 GLB/WebGL2 子集样机和结构检查，CI Run 46566411466 已通过（399 passed / 0 failed / 0 skipped）。Debug 构建默认显示预览菜单；Release 构建仍需显式设置 `BICHON_M6_3D_PREVIEW=1`。当前未接入生产 MainWindow，真实 Windows Runtime/GUI、WebGL2 画面、透明窗口和集成显卡验收仍未完成。M5 代码候选基线保持不变。

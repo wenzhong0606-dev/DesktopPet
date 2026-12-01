@@ -66,10 +66,21 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        ThreeDPreviewMenuItem.Visibility =
-            string.Equals(Environment.GetEnvironmentVariable("BICHON_M6_3D_PREVIEW"), "1", StringComparison.Ordinal)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+#if DEBUG
+        const bool isDebugBuild = true;
+#else
+        const bool isDebugBuild = false;
+#endif
+        var previewEnabled = ThreeDPreviewFeatureGate.IsEnabled(
+            Environment.GetEnvironmentVariable("BICHON_M6_3D_PREVIEW"),
+            isDebugBuild);
+        ThreeDPreviewMenuItem.Visibility = previewEnabled ? Visibility.Visible : Visibility.Collapsed;
+        if (previewEnabled)
+        {
+            AppLogger.Log(isDebugBuild
+                ? "M6 3D preview menu enabled for Debug build."
+                : "M6 3D preview menu enabled by environment flag.");
+        }
         _settingsService = new SettingsService(log: AppLogger.Log);
         var userDataDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
