@@ -15,7 +15,7 @@ AI Desktop Companion is a Windows desktop companion platform developed in small,
 - **M4-C — Proactive care:** implemented with shared delivery limits and local pause/resume.
 - **M4 — AI text, local memory, personality growth and proactive care:** implemented; M4 environment and provider acceptance items remain explicitly deferred in the M4 review documents.
 - **M5 — Voice interaction:** code candidate complete; latest CI passed 393/393 tests. Real Windows microphone/speaker, Beijing cloud accounts, mainland network and provider privacy acceptance remain deferred. Cloud ASR/TTS stay disabled by default.
-- **M6 — Single-character 3D technical validation:** M6-0 audit and M6-1A runtime probe passed 396/396; M6-1B adds an original local GLB and WebGL2 preview prototype. CI Run 46566411466 passed 399/399; real Windows GUI acceptance pending; no production 3D integration yet.
+- **M6 — Single-character 3D technical validation:** M6-1B local GLB/WebGL2 preview passed CI Run 46578507340 (401/401) and user-confirmed Windows acceptance. M6-1C adds local-only WebGL2 performance/capability diagnostics and evaluates a fully local glTF loader; no production 3D integration yet.
 
 ## Technology
 
@@ -27,7 +27,7 @@ AI Desktop Companion is a Windows desktop companion platform developed in small,
 
 ## Current implementation
 
-The WPF app retains the transparent 280 × 360 DIP desktop-pet window, Bichon PNG display, vector fallback, dragging, position persistence, system tray, settings, snow, decorative lights and optional local audio integration. M5 adds opt-in push-to-talk/ASR and explicitly authorized TTS code paths; real-device and live cloud acceptance remain open. M6 has an isolated WebView2 preview, an original self-contained GLB sample and a dependency-free WebGL2 subset viewer. The preview menu is visible automatically in Debug builds; Release builds keep it hidden unless `BICHON_M6_3D_PREVIEW=1` is set. Run locally with `dotnet run --configuration Debug --project src/BichonDesktopPet.App/BichonDesktopPet.App.csproj`. CI passed 399/399 on Run 46566411466; real Windows GUI acceptance remains pending. The existing image window remains unchanged.
+The WPF app retains the transparent 280 × 360 DIP desktop-pet window, Bichon PNG display, vector fallback, dragging, position persistence, system tray, settings, snow, decorative lights and optional local audio integration. M5 adds opt-in push-to-talk/ASR and explicitly authorized TTS code paths; real-device and live cloud acceptance remain open. M6 has an isolated WebView2 preview, an original self-contained GLB sample and a dependency-free WebGL2 subset viewer. The preview menu is visible automatically in Debug builds; Release builds keep it hidden unless `BICHON_M6_3D_PREVIEW=1` is set. Run locally with `dotnet run --configuration Debug --project src/BichonDesktopPet.App/BichonDesktopPet.App.csproj`. CI passed 401/401 on Run 46578507340; M6-1B local Windows acceptance is confirmed. M6-1C loader comparison remains in progress. The existing image window remains unchanged.
 
 M2 provides:
 
