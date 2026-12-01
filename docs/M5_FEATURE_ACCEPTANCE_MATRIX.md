@@ -17,10 +17,10 @@
 | V10 | 音频 HTTPS 北京白名单、无密钥转发 | HTTP 模拟测试 | 待测 |
 | V11 | 播放、停止、设备故障 | Windows 适配器代码 | 待测 |
 | V12 | 录音与朗读互斥 | UI 锁定代码 | 待测 |
-| V13 | 背景音乐协调 | AudioService暂停/恢复代码与CI；真实MediaPlayer GUI待测 | 待测 |
+| V13 | 背景音乐协调 | VoiceMusicPlaybackPolicy状态测试、AudioService暂停/恢复代码与CI；真实MediaPlayer GUI待测 | 待测 |
 | V14 | 无本地音频文件、日志泄漏 | 代码审查，非完整取证 | 待测 |
 | V15 | 大陆无 VPN 网络、账号、计费、数据条款 | 未验证 | 阻断正式云功能 |
-| V16 | Chat/记忆/成长/关怀回归 | 新增ASR转写→本地Chat持久化→所属角色记忆测试；已有Growth与Care测试；最新CI待确认 | 待测 |
+| V16 | Chat/记忆/成长/关怀回归 | 新增ASR转写→本地Chat持久化→所属角色记忆/成长测试；TTS授权跨角色/会话拒绝；Chat可见或语音仍播放时关怀抑制 | 自动化CI待最终确认 |
 | V17 | 真实设备长时间循环、退出时延 | 未验证 | 待测 |
 | V18 | M4 延期环境验证 | 见 M4_FREEZE_REVIEW | 待测 |
 
@@ -32,7 +32,7 @@
 - VoiceChatIntegrationTests：模拟ASR识别结果进入指定角色/会话的本地聊天记录；只允许该角色的自动记忆观察该消息；ASR/TTS授权均绑定角色ID+会话ID，拒绝跨角色或跨会话使用。
 - CareDeliveryIntegrationTests：Chat窗口可见（语音交互发生在Chat窗口内）时，主动关怀不投递且不消耗提醒预算；Chat关闭后策略可重新评估。
 - 现有 PersonalityGrowthStoreTests 覆盖成长设置默认关闭、只处理本角色已持久化用户消息及跨角色隔离；CareDeliveryIntegrationTests 覆盖关怀频率、勿扰及忙碌状态。
-- 这些是Core/服务层模拟集成测试，不是WPF GUI自动化，不代表真实音频设备或真实云服务通过。
+- 这些是Core/服务层模拟集成测试，不是WPF GUI自动化，不代表真实音频设备或真实云服务通过。AudioService已将状态转入VoiceMusicPlaybackPolicy纯状态机，覆盖用户在朗读期间启用/关闭音乐的偏好变化；MainWindow在语音仍播放时将CareContext.Busy置为true，即使Chat窗口隐藏也不投递主动关怀。
 
 ## M5-5E 冻结结论
 当前仅具备候选代码与自动化验收条件，不满足正式候选冻结：必须等待本轮CI全部成功，并完成真实设备、真实北京端点、数据处理条款和大陆网络验证。若用户环境/账号不可用，应明确标为延期，不得用模拟测试替代。
