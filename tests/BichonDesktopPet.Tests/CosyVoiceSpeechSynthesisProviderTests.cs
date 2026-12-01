@@ -61,11 +61,11 @@ public sealed class CosyVoiceSpeechSynthesisProviderTests
             Assert.AreEqual(16000, input.GetProperty("sample_rate").GetInt32());
 
             string Frame(object payload) =>
-                $"event:result\\ndata:{System.Text.Json.JsonSerializer.Serialize(payload)}\\n\\n";
+                $"event:result\ndata:{System.Text.Json.JsonSerializer.Serialize(payload)}\n\n";
             string data;
             if (oversized)
             {
-                data = $"data:{new string('x', 65537)}\\n\\n";
+                data = $"data:{new string('x', 65537)}\n\n";
             }
             else if (incomplete)
             {
