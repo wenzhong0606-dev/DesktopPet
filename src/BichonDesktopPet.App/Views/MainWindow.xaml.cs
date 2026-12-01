@@ -1247,9 +1247,28 @@ public partial class MainWindow : Window
             return;
         }
 
-        _threeDPreviewWindow = new ThreeDPreviewWindow();
-        _threeDPreviewWindow.Closed += (_, _) => _threeDPreviewWindow = null;
-        _threeDPreviewWindow.Show();
+        ThreeDPreviewWindow? previewWindow = null;
+        try
+        {
+            previewWindow = new ThreeDPreviewWindow();
+            _threeDPreviewWindow = previewWindow;
+            previewWindow.Closed += (_, _) => _threeDPreviewWindow = null;
+            previewWindow.Show();
+            previewWindow.Activate();
+        }
+        catch (Exception exception)
+        {
+            _threeDPreviewWindow = null;
+            try { previewWindow?.Close(); }
+            catch (Exception closeException) { AppLogger.Log("Unable to close a partially opened M6 preview window.", closeException); }
+
+            AppLogger.Log("Unable to open the M6 3D preview window.", exception);
+            System.Windows.MessageBox.Show(
+                "3D 预览窗口无法启动。桌宠仍会继续运行；请检查本地日志获取异常详情。",
+                "M6 3D 技术预览",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
     private void Avatars_Click(object sender, RoutedEventArgs e) => OpenAvatarManagerWindow();
     private void ToggleSnow_Click(object sender, RoutedEventArgs e) => ToggleSnow();

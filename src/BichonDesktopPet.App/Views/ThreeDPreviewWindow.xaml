@@ -33,7 +33,7 @@
             BorderThickness="1"
             CornerRadius="10"
             Padding="12">
-      <wv2:WebView2CompositionControl x:Name="Renderer"
+      <wv2:WebView2 x:Name="Renderer"
                                       Visibility="Collapsed"
                                       UseLayoutRounding="False" />
     </Border>

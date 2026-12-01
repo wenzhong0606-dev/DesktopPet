@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-01 — M6 preview startup fault isolation
+
+- Switch the standalone opaque preview window from WebView2CompositionControl to the standard WPF WebView2 control.
+- Expand async initialization error handling and record full exception details in the local diagnostic log.
+- Report local navigation and WebView2 renderer-process failures in the preview window.
+- Guard preview-window creation and renderer shutdown so preview failures do not unnecessarily terminate the desktop pet.
+- Real Windows Runtime, WebGL2 and hardware acceptance remain pending.
+
+
 ## 2026-12-01 — M6-1B local GLB and WebGL2 preview prototype
 
 - Add an original procedural bichon-style GLB sample with a gentle idle/tail animation; dedicate the sample model under CC0 1.0.

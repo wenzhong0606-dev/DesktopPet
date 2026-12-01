@@ -37,7 +37,7 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 
 风险：
 - WebView2 依赖独立 WebView2 Runtime；必须探测运行时是否存在，并设计离线安装/恢复路径。
-- 普通 WPF WebView2 使用 HwndHost，存在 airspace 问题。优先验证 `WebView2CompositionControl`，但它并不自动证明透明、分层、置顶桌宠窗口兼容。该控件通过 GraphicsCaptureSession 捕获浏览器内容，官方文档提示可能降低帧率，因此不能预设它适合实时3D；M6-1B/2 必须与普通 WebView2 对照测量。
+- 普通 WPF WebView2 使用 HwndHost，存在 airspace 问题。独立、不透明的 `ThreeDPreviewWindow` 优先使用标准 `WebView2` 控件，避免把 CompositionControl 的 GraphicsCaptureSession 路径作为基础预览窗口的前置条件。`WebView2CompositionControl` 仍需在未来透明/分层桌宠叠加场景单独评估，不能预设它适合实时3D；M6-1C 应在真实 Windows 设备上对比两种控件的稳定性、帧率与输入表现。
 - GPU 驱动、WebGL 能力、运行时版本、内存和窗口销毁行为需要在 AMD/Intel 集成显卡实测。
 - Babylon.js 本身不应从境外 CDN 拉取。第三方脚本必须固定版本、校验许可并打包在本地。
 
@@ -94,7 +94,7 @@ M6-1B 已完成自动化切片：本地 GLB、WebGL2 子集渲染器、轨道相
 ## 8. M6-1A 实施记录（2026-12-01）
 
 - App 增加 `Microsoft.Web.WebView2` 1.0.4370.26 稳定版 SDK 引用（NuGet 当前稳定版本；不引入运行时自动下载逻辑）。
-- 新增独立、非透明的 `ThreeDPreviewWindow`，使用 `WebView2CompositionControl`；仅加载静态内联 HTML 占位页，不含远程脚本、CDN、网络请求或模型资源。
+- 新增独立、非透明的 `ThreeDPreviewWindow`；初始技术探针使用 `WebView2CompositionControl`，后续 M6-1B/1C 将其切换为标准 WPF `WebView2`，因为该窗口不需要透明叠加合成。预览只映射本地资源目录，不含 CDN 或远程模型资源。
 - 新增 `WebView2RuntimeProbe`，通过 `CoreWebView2Environment.GetAvailableBrowserVersionString()` 检测运行时，失败时返回安全状态，不泄露异常细节。
 - 预览菜单在 Debug 构建中默认显示，便于本地开发验收；Release 构建默认隐藏，只有设置环境变量 `BICHON_M6_3D_PREVIEW=1` 才显示。生产 MainWindow 的 PNG 展示/透明窗口没有改为 WebView2。
 - 关闭预览时停止导航并 Dispose 控件；退出应用时关闭预览窗口。
@@ -122,3 +122,12 @@ M6-1B 已完成自动化切片：本地 GLB、WebGL2 子集渲染器、轨道相
 ## 11. 状态声明
 
 M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 已加入本地 GLB/WebGL2 子集样机和结构检查，CI Run 46566411466 已通过（399 passed / 0 failed / 0 skipped）。Debug 构建默认显示预览菜单；Release 构建仍需显式设置 `BICHON_M6_3D_PREVIEW=1`。当前未接入生产 MainWindow，真实 Windows Runtime/GUI、WebGL2 画面、透明窗口和集成显卡验收仍未完成。M5 代码候选基线保持不变。
+
+
+## 12. M6 preview startup fault isolation（2026-12-01）
+
+- 用户在真实 Windows 启动时观察到：打开预览后短暂空白，随后预览窗口关闭且桌宠进程停止。该现象尚未取得用户本机日志，根因仍待现场验证。
+- 将独立不透明预览窗口从 `WebView2CompositionControl` 切换为标准 WPF `WebView2`；CompositionControl 不再作为基础预览窗口的必要依赖，保留为未来透明叠加方案的单独验证项。
+- 扩大预览窗口初始化异常边界，记录完整异常；增加导航失败、WebView2 子进程失败诊断；关闭时分别保护 Stop/Dispose。
+- 对可识别的 WebView2 Dispatcher 异常进行局部隔离，并在菜单入口增加构造/显示异常保护，避免预览故障直接结束桌宠。
+- 以上为代码级故障隔离修复；真实 Windows WebView2 Runtime、页面加载、WebGL2 和长期稳定性仍需用户设备复测。
