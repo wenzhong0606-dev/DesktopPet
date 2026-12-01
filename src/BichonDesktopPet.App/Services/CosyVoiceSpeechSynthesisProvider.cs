@@ -48,7 +48,7 @@ public sealed class CosyVoiceSpeechSynthesisProvider : ISpeechSynthesisProvider,
         request.Headers.TryAddWithoutValidation("X-DashScope-SSE", "enable");
         request.Content = new StringContent(JsonSerializer.Serialize(new {
             model = "cosyvoice-v3-flash",
-            input = new { text, voice = "longanhuan_v3", format = "pcm", sample_rate = 16000 }
+            input = new { text, voice = "longanyang", format = "pcm", sample_rate = 16000 }
         }), Encoding.UTF8, "application/json");
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -89,6 +89,7 @@ public sealed class CosyVoiceSpeechSynthesisProvider : ISpeechSynthesisProvider,
                         receivedStop = true;
                     eventData.Clear();
                     totalEventChars = 0;
+                    if (receivedStop) break;
                 }
                 if (line is null) break;
                 continue;
