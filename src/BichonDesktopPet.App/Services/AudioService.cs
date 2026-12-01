@@ -77,6 +77,7 @@ public sealed class AudioService : IDisposable
         if (_disposed) return;
         _disposed = true;
         _playbackPolicy.SetMusicEnabled(false);
+        _playbackPolicy.SetVoicePlaybackActive(false);
         _player.MediaEnded -= OnMediaEnded;
         _player.Stop();
         _player.Close();
