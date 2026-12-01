@@ -53,6 +53,7 @@ public partial class MainWindow : Window
     private SettingsWindow? _settingsWindow;
     private AvatarManagerWindow? _avatarManagerWindow;
     private ChatWindow? _chatWindow;
+    private ThreeDPreviewWindow? _threeDPreviewWindow;
     private PetSettings _settings = new();
     private CompanionIdentity? _activeCompanion;
     private bool _chatHistoryReady;
@@ -65,6 +66,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ThreeDPreviewMenuItem.Visibility =
+            string.Equals(Environment.GetEnvironmentVariable("BICHON_M6_3D_PREVIEW"), "1", StringComparison.Ordinal)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         _settingsService = new SettingsService(log: AppLogger.Log);
         var userDataDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -843,6 +848,7 @@ public partial class MainWindow : Window
         _settingsWindow?.Close();
         _avatarManagerWindow?.Close();
         _chatWindow?.Close();
+        _threeDPreviewWindow?.Close();
         SaveSettings();
         RecordInteraction("hidden_to_tray", "{\"source\":\"user_action\"}");
         Hide();
@@ -1221,6 +1227,19 @@ public partial class MainWindow : Window
 
     private void Settings_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();
     private void Chat_Click(object sender, RoutedEventArgs e) => OpenChatWindow();
+
+    private void ThreeDPreview_Click(object sender, RoutedEventArgs e)
+    {
+        if (_threeDPreviewWindow is { IsVisible: true })
+        {
+            _threeDPreviewWindow.Activate();
+            return;
+        }
+
+        _threeDPreviewWindow = new ThreeDPreviewWindow();
+        _threeDPreviewWindow.Closed += (_, _) => _threeDPreviewWindow = null;
+        _threeDPreviewWindow.Show();
+    }
     private void Avatars_Click(object sender, RoutedEventArgs e) => OpenAvatarManagerWindow();
     private void ToggleSnow_Click(object sender, RoutedEventArgs e) => ToggleSnow();
     private void ToggleLights_Click(object sender, RoutedEventArgs e) => ToggleLights();
