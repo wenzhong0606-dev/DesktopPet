@@ -58,7 +58,7 @@ public sealed class CosyVoiceSpeechSynthesisProviderTests
                 }
             };
             var jsonEvent = System.Text.Json.JsonSerializer.Serialize(payload);
-            var data = $"data: {jsonEvent}\\n\\n";
+            var data = $"data: {jsonEvent}\n\n";
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(data, System.Text.Encoding.UTF8, "text/event-stream")
