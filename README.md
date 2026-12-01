@@ -13,9 +13,9 @@ AI Desktop Companion is a Windows desktop companion platform developed in small,
 - **M4-A — AI text conversation and environment awareness:** implemented.
 - **M4-B — Local memory and personality growth:** implemented with opt-in controls.
 - **M4-C — Proactive care:** implemented with shared delivery limits and local pause/resume.
-- **M4-D1–D4 — Regression and stability:** current CI passed; real Windows and Qwen acceptance deferred.
-- **M4-D5 — Documentation and freeze preparation:** candidate review in progress; P1 checks and live acceptance remain open.
-- **M5 — Voice interaction:** planned, not implemented.
+- **M4 — AI text, local memory, personality growth and proactive care:** implemented; M4 environment and provider acceptance items remain explicitly deferred in the M4 review documents.
+- **M5 — Voice interaction:** code candidate complete; latest CI passed 393/393 tests. Real Windows microphone/speaker, Beijing cloud accounts, mainland network and provider privacy acceptance remain deferred. Cloud ASR/TTS stay disabled by default.
+- **M6 — Single-character 3D technical validation:** M6-0 repository audit and offline-first technical plan complete; no 3D runtime or model has been added yet.
 
 ## Technology
 
@@ -27,7 +27,7 @@ AI Desktop Companion is a Windows desktop companion platform developed in small,
 
 ## Current implementation
 
-The WPF app retains the transparent 280 × 360 DIP desktop-pet window, Bichon PNG display, vector fallback, dragging, position persistence, system tray, settings, snow, decorative lights and optional local audio integration.
+The WPF app retains the transparent 280 × 360 DIP desktop-pet window, Bichon PNG display, vector fallback, dragging, position persistence, system tray, settings, snow, decorative lights and optional local audio integration. M5 adds opt-in push-to-talk/ASR and explicitly authorized TTS code paths; real-device and live cloud acceptance remain open. M6 is currently an isolated 3D feasibility plan only; the existing image window remains unchanged.
 
 M2 provides:
 
@@ -138,8 +138,11 @@ Imported images remain on this computer. They are not copied into the Git reposi
 - [M4 acceptance matrix](docs/M4_FEATURE_ACCEPTANCE_MATRIX.md)
 - [M4 technical debt and freeze gates](docs/M4_TECHNICAL_DEBT_AND_FREEZE.md)
 - [M5 voice architecture](docs/M5_VOICE_ARCHITECTURE.md)
+- [M5 candidate freeze review](docs/M5_CANDIDATE_FREEZE_REVIEW.md)
+- [M5 voice acceptance matrix](docs/M5_FEATURE_ACCEPTANCE_MATRIX.md)
+- [M6 3D technical spike plan](docs/M6_3D_TECHNICAL_SPIKE.md)
 - [Visual specification](docs/VISUAL_SPECIFICATION.md)
 
 ## Scope discipline
 
-M3-A/M3-B provide local behavior and per-avatar persona templates; M3-C adds persistent companion identity and a local interaction journal. M4-A adds explicit Qwen text chat, local SQLite history, session management and paginated history browsing. The chat prompt prioritizes factual answers over role-play, excludes internal behavior state, and forbids action/facial-expression stage directions. Bounded local memory extraction, growth and proactive care are implemented in M4-B/C. Voice, 3D models, rigging, cloud sync, accounts and a character marketplace remain later milestones. Local time awareness, manual city resolution (automatic IP resolution suspended), local activity reminders and opt-in weather care are now part of the M4-A environment-awareness increment. Each milestone must build on the user-accepted baseline and remain independently runnable.
+M3-A/M3-B provide local behavior and per-avatar persona templates; M3-C adds persistent companion identity and a local interaction journal. M4-A adds explicit Qwen text chat, local SQLite history, session management and paginated history browsing. The chat prompt prioritizes factual answers over role-play, excludes internal behavior state, and forbids action/facial-expression stage directions. Bounded local memory extraction, growth and proactive care are implemented in M4-B/C. M5 voice code is implemented as an opt-in candidate; live device/provider acceptance remains outstanding. M6 begins with a separate offline-first 3D technical spike and must not replace the accepted PNG desktop-pet window until rendering, transparency, input, deployment and integrated-GPU gates pass. Rigging, cloud sync, accounts and a character marketplace remain later milestones. Local time awareness, manual city resolution (automatic IP resolution suspended), local activity reminders and opt-in weather care are part of the M4-A environment-awareness increment. Each milestone must build on the user-accepted baseline and remain independently runnable.
