@@ -1,7 +1,7 @@
 # M6 3D 技术验证计划与架构决策
 
 日期：2026-12-01
-当前阶段：M6-0 完成；M6-1A Runtime 探测 CI 396/396；M6-1B 本地 GLB/WebGL2 样机 CI Run 46566411466 通过（399/399）
+当前阶段：M6-0 完成；M6-1A Runtime 探测 CI 396/396；M6-1B 本地 GLB/WebGL2 样机 CI Run 46578507340 通过（401/401），用户已确认本机验收通过；M6-1C 正在增加本地 WebGL2 性能诊断并评估完整 glTF loader
 基线：main `5fda8056`；CI Run `46550603431`（393 passed / 0 failed / 0 skipped）
 
 ## 1. 目标与边界
@@ -73,7 +73,8 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 |---|---|---|
 | M6-1A | 新建隔离 3D Preview Window；检测 WebView2 Runtime；不改生产窗口渲染 | CI Run 46557833977：396 passed / 0 failed / 0 skipped；真实GUI另测 |
 | M6-1B | 独立预览窗口加载原创自包含 GLB；WebGL2 渲染、相机旋转/缩放、Idle/尾巴动画 | CI Run 46566411466：399 passed / 0 failed；Node GLB 验证及 Release Build 通过；真实 WebGL2 另测 |
-| M6-1C | 比较 Babylon.js 完整 glTF loader 与当前 WebGL2 子集方案；验证完整模型能力和本机 WebGL2 | 形成完整 glTF 能力、部署体积、帧率和资源占用对比；不提前承诺通用导入 |
+| M6-1C-A | 为本地 WebGL2 预览加入 FPS、单帧渲染提交耗时、draw calls、三角形数和设备能力诊断；保持所有数据仅在本机显示 | CI 静态检查通过；用户可在实际设备上读取指标；无遥测、无远程请求 |
+| M6-1C-B | 对比当前轻量子集渲染器与本地打包的 Babylon.js glTF Loader；评估纹理、PBR、skins、morph targets、动画、扩展、部署体积和集成显卡性能 | 形成可复核的能力/体积/性能矩阵；固定版本和完整性校验；运行时零 CDN/零外网请求；再决定是否引入 |
 | M6-1D | 模型错误、GPU/Runtime 不可用、关闭/切换/取消与资源释放 | 失败不崩溃，重复开关无持续资源增长 |
 | M6-2 | 透明、置顶、拖动、鼠标命中测试 | 与现有 280×360 DIP 桌宠行为兼容 |
 | M6-3 | 用户 GLB 导入与本地安全校验 | 拒绝外部资源及超限模型，旧图片角色不受影响 |
@@ -89,7 +90,7 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 
 ## 7. 下一轮实施切片
 
-M6-1B 已完成自动化切片：本地 GLB、WebGL2 子集渲染器、轨道相机、Idle/尾巴动画和结构检查均已接入独立预览窗口。下一步 M6-1C 在真实 Windows 上确认 WebGL2 画面与交互，并对比完整 glTF loader（固定版本 Babylon.js 本地打包）和当前轻量方案的模型能力、部署体积、帧率及显存/工作集，再决定是否扩展或替换。生产 MainWindow 继续保持 PNG。
+M6-1B 已完成自动化切片，且用户已确认真实 Windows 本机验收通过。M6-1C-A 先在预览页增加纯本地 WebGL2 能力与帧率诊断，便于在目标机器记录 FPS、单帧渲染耗时、draw calls、三角形数和关键 GPU 上限。随后 M6-1C-B 在隔离页面对比当前子集渲染器与固定版本、完整性校验的 Babylon.js glTF Loader；依赖必须打包到本地资源，不能从 CDN/境外站点运行时加载，国内构建环境的依赖获取路径也必须可复现。生产 MainWindow 继续保持 PNG。
 
 ## 8. M6-1A 实施记录（2026-12-01）
 
@@ -121,7 +122,7 @@ M6-1B 已完成自动化切片：本地 GLB、WebGL2 子集渲染器、轨道相
 
 ## 11. 状态声明
 
-M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 已加入本地 GLB/WebGL2 子集样机和结构检查，CI Run 46566411466 已通过（399 passed / 0 failed / 0 skipped）。Debug 构建默认显示预览菜单；Release 构建仍需显式设置 `BICHON_M6_3D_PREVIEW=1`。当前未接入生产 MainWindow，真实 Windows Runtime/GUI、WebGL2 画面、透明窗口和集成显卡验收仍未完成。M5 代码候选基线保持不变。
+M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/WebGL2 子集样机 CI Run 46578507340 已通过（401 passed / 0 failed / 0 skipped），用户已确认本机窗口、模型显示、交互和稳定性验收通过。预览菜单 Debug 默认显示，Release 需设置 `BICHON_M6_3D_PREVIEW=1`。生产 MainWindow 继续使用 PNG；透明叠加、完整 glTF 导入、集成显卡长时间性能仍未作为生产功能验收。M6-1C 进入本地诊断与 loader 技术比较阶段。M5 代码候选基线保持不变。
 
 
 ## 12. M6 preview startup fault isolation（2026-12-01）
@@ -131,3 +132,13 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 已加入本�
 - 扩大预览窗口初始化异常边界，记录完整异常；增加导航失败、WebView2 子进程失败诊断；关闭时分别保护 Stop/Dispose。
 - 对可识别的 WebView2 Dispatcher 异常进行局部隔离，并在菜单入口增加构造/显示异常保护，避免预览故障直接结束桌宠。
 - 以上为代码级故障隔离修复；真实 Windows WebView2 Runtime、页面加载、WebGL2 和长期稳定性仍需用户设备复测。
+
+
+## 13. M6-1B 本机验收与 M6-1C 诊断切片（2026-12-01）
+
+- 用户明确确认 M6-1B 本机验收通过；记录为已验收，不再将独立预览窗口、当前 GLB 模型和基础交互标为待验收。
+- 最新代码修复 CI Run 46578507340：GLB 结构与无外部资源检查通过，JS 语法检查通过，Release Build 通过，401 passed / 0 failed / 0 skipped。
+- M6-1C-A 在本地预览页加入 WebGL2 诊断浮层：WebGL 版本/渲染后端、FPS、单帧渲染提交耗时、draw calls、三角形数、最大纹理尺寸、最大 renderbuffer 尺寸、vertex attrib 数和 texture units。
+- 指标只在本机页面显示，不上传、不写网络、不收集到服务端；不启用 WEBGL_debug_renderer_info，避免额外暴露更细的设备标识。
+- 增加 WebGL context lost 提示和 CI 静态标记检查。指标用于现场对比，不代表 GPU 执行时间；WebGL API 提交耗时不等于真实 GPU 时间。
+- Babylon.js 完整 loader 暂不加入生产依赖；M6-1C-B 先完成固定版本、本地打包、依赖来源/完整性与模型能力矩阵，再决定是否替换轻量渲染器。

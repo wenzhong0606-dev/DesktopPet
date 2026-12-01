@@ -44,4 +44,8 @@ for (const mesh of doc.meshes) {
 const viewer = readFileSync(resolve("assets/3d/viewer.js"), "utf8");
 const html = readFileSync(resolve("assets/3d/index.html"), "utf8");
 if (/https?:\/\//i.test(viewer) || /https?:\/\//i.test(html)) fail("preview references a remote URL");
+for (const marker of ["MAX_TEXTURE_SIZE", "MAX_VERTEX_ATTRIBS", "drawCalls", "triangleCount", "webglcontextlost"]) {
+  if (!viewer.includes(marker)) fail("missing local WebGL diagnostics marker: " + marker);
+}
+if (!html.includes('id="diagnostics"')) fail("missing local diagnostics overlay");
 console.log("GLB OK: " + bytes.length + " bytes, " + doc.nodes.length + " nodes, " + doc.meshes.length + " meshes, " + doc.animations.length + " animation(s), no external resources.");

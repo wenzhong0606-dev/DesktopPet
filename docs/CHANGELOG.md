@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-01 — M6-1B acceptance and M6-1C local diagnostics
+
+- Record user-confirmed local Windows acceptance of the M6-1B standalone GLB/WebGL2 preview.
+- Add a local-only WebGL2 diagnostics overlay with FPS, render submission time, draw calls, triangle count and graphics capability limits.
+- Report WebGL context loss in the preview instead of leaving a silent blank canvas.
+- Extend CI asset validation to require the diagnostics surface and local capability metrics.
+- Keep all diagnostics on-device; no telemetry, CDN or remote model requests.
+- Begin M6-1C comparison of the constrained viewer with a pinned, locally bundled full glTF loader.
+
+
 ## 2026-12-01 — M6 preview startup fault isolation
 
 - Switch the standalone opaque preview window from WebView2CompositionControl to the standard WPF WebView2 control.
