@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-01 — M6-1A isolated WebView2 preview and Runtime probe
+
+- Pin Microsoft.Web.WebView2 SDK 1.0.4370.26 in the WPF App project.
+- Add a separate opaque ThreeDPreviewWindow using WebView2CompositionControl; it loads only an inline static placeholder and does not load external resources.
+- Add a fail-closed WebView2RuntimeProbe and three unit tests for available, unavailable and empty-version results.
+- Reveal the preview menu only when BICHON_M6_3D_PREVIEW=1 is explicitly set; no preview initializes at app startup.
+- Dispose the preview control on close and close the preview during explicit app exit.
+- Keep the existing transparent PNG MainWindow unchanged. No GLB/Babylon renderer, model import or production integration yet.
+- CI and real Windows Runtime/GUI acceptance pending.
+
 ## 2026-12-01 — M5 candidate complete; M6 3D technical validation prepared
 
 - Record M5 voice code candidate as complete with 393/393 automated tests passing on CI Run 46550603431; retain real Windows audio, domestic cloud account, mainland network and provider data-processing acceptance as open.
