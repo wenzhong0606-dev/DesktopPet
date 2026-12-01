@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows.Media;
+using BichonDesktopPet.Core.Services;
 
 namespace BichonDesktopPet.App.Services;
 
@@ -11,10 +12,8 @@ public sealed class AudioService : IDisposable
 {
     private readonly MediaPlayer _player = new();
 
-    private bool _enabled;
+    private readonly VoiceMusicPlaybackPolicy _playbackPolicy = new();
     private bool _disposed;
-    private bool _voicePlaybackActive;
-    private bool _musicWasPlayingBeforeVoice;
 
     public AudioService()
     {
@@ -24,12 +23,12 @@ public sealed class AudioService : IDisposable
 
     private void OnMediaEnded(object? sender, EventArgs e)
     {
-        if (!_enabled || _disposed || _voicePlaybackActive) return;
+        if (!_playbackPolicy.ShouldPlayMusic || _disposed) return;
         _player.Position = TimeSpan.Zero;
         _player.Play();
     }
 
-    public bool IsVoicePlaybackActive => _voicePlaybackActive;
+    public bool IsVoicePlaybackActive => _playbackPolicy.VoicePlaybackActive;
 
     public bool IsAvailable => File.Exists(
         Path.Combine(AppContext.BaseDirectory, "Assets", "audio", "holiday-ambient.mp3"));
@@ -37,21 +36,16 @@ public sealed class AudioService : IDisposable
     public void SetVoicePlaybackActive(bool active)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_voicePlaybackActive == active) return;
-        _voicePlaybackActive = active;
-        if (active)
+        var shouldPlayChanged = _playbackPolicy.SetVoicePlaybackActive(active);
+        if (!shouldPlayChanged) return;
+        if (!_playbackPolicy.ShouldPlayMusic)
         {
-            _musicWasPlayingBeforeVoice = _enabled;
-            if (_enabled) _player.Pause();
+            _player.Pause();
             return;
         }
-        if (_musicWasPlayingBeforeVoice && _enabled)
-        {
-            if (_player.NaturalDuration.HasTimeSpan && _player.Position >= _player.NaturalDuration.TimeSpan)
-                _player.Position = TimeSpan.Zero;
-            _player.Play();
-        }
-        _musicWasPlayingBeforeVoice = false;
+        if (_player.NaturalDuration.HasTimeSpan && _player.Position >= _player.NaturalDuration.TimeSpan)
+            _player.Position = TimeSpan.Zero;
+        _player.Play();
     }
 
     public bool SetEnabled(bool enabled)
@@ -59,8 +53,7 @@ public sealed class AudioService : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!enabled)
         {
-            _enabled = false;
-            _musicWasPlayingBeforeVoice = false;
+            _playbackPolicy.SetMusicEnabled(false);
             _player.Stop();
             _player.Close();
             return true;
@@ -72,11 +65,10 @@ public sealed class AudioService : IDisposable
             return false;
         }
 
-        if (_enabled) return true;
+        if (_playbackPolicy.MusicEnabled) return true;
         _player.Open(new Uri(audioPath));
-        _enabled = true;
-        if (_voicePlaybackActive) _musicWasPlayingBeforeVoice = true;
-        else _player.Play();
+        _playbackPolicy.SetMusicEnabled(true);
+        if (_playbackPolicy.ShouldPlayMusic) _player.Play();
         return true;
     }
 
@@ -84,7 +76,7 @@ public sealed class AudioService : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        _enabled = false;
+        _playbackPolicy.SetMusicEnabled(false);
         _player.MediaEnded -= OnMediaEnded;
         _player.Stop();
         _player.Close();
