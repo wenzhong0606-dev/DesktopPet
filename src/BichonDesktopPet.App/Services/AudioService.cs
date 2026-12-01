@@ -24,7 +24,7 @@ public sealed class AudioService : IDisposable
 
     private void OnMediaEnded(object? sender, EventArgs e)
     {
-        if (!_enabled || _disposed) return;
+        if (!_enabled || _disposed || _voicePlaybackActive) return;
         _player.Position = TimeSpan.Zero;
         _player.Play();
     }
@@ -43,7 +43,12 @@ public sealed class AudioService : IDisposable
             if (_enabled) _player.Pause();
             return;
         }
-        if (_musicWasPlayingBeforeVoice && _enabled) _player.Play();
+        if (_musicWasPlayingBeforeVoice && _enabled)
+        {
+            if (_player.NaturalDuration.HasTimeSpan && _player.Position >= _player.NaturalDuration.TimeSpan)
+                _player.Position = TimeSpan.Zero;
+            _player.Play();
+        }
         _musicWasPlayingBeforeVoice = false;
     }
 
