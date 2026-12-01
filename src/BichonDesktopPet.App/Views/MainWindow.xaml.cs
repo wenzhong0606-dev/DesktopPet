@@ -1272,6 +1272,7 @@ public partial class MainWindow : Window
         _settingsWindow?.Close();
         _avatarManagerWindow?.Close();
         _chatWindow?.Close();
+        _threeDPreviewWindow?.Close();
         SaveSettings();
         _behaviorTimer.Stop();
         _behaviorTimer.Tick -= BehaviorTimer_Tick;
