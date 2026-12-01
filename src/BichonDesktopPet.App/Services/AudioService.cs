@@ -29,6 +29,8 @@ public sealed class AudioService : IDisposable
         _player.Play();
     }
 
+    public bool IsVoicePlaybackActive => _voicePlaybackActive;
+
     public bool IsAvailable => File.Exists(
         Path.Combine(AppContext.BaseDirectory, "Assets", "audio", "holiday-ambient.mp3"));
 
