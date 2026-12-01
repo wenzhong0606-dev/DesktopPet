@@ -19,7 +19,7 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 
 截至基线 `5fda8056`：
 - 方案：.NET 10 / WPF，App 项目目标 `net10.0-windows`，Core 项目为 `net10.0`。
-- App 当前仅引用 NAudio；Core 使用 Microsoft.Data.Sqlite。尚无 WebView2、Babylon.js、GLTF loader 或其他 3D 运行时依赖。
+- 在盘点基线 `5fda8056` 上，App 仅引用 NAudio；Core 使用 Microsoft.Data.Sqlite。M6-1A 随后仅增加 WebView2 SDK 依赖，尚无 Babylon.js、GLTF loader 或模型资产。
 - 仓库当前没有 `.glb`、`.gltf`、`.fbx`、`.obj` 或 `.vrm` 样本模型。
 - 现有桌宠窗口为 280×360 DIP、透明、无边框、置顶 WPF 窗口，并承担拖动、托盘、雪花、灯饰、角色图片及动画。
 - 当前 main 分支无开放 Issues、无开放 Pull Requests。
@@ -89,7 +89,7 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 
 ## 7. 下一轮实施切片
 
-优先实施 M6-1A：添加隔离的 3D 预览窗口骨架、WebView2 Runtime 探测与降级说明。该增量先验证运行时/窗口生命周期，不引入外部网络、不改变默认桌宠窗口、不启用真实模型导入。M6-1B 再加入本地 Babylon.js 和自包含 GLB 样本。
+下一步实施 M6-1B：将固定版本 Babylon.js Core 与 glTF Loader 本地打包，加入原创或许可明确的自包含 GLB 样本，并通过 WebView2 虚拟主机映射加载本地资源。不得从 CDN、npm CDN 或外部模型 URL 加载；构建期依赖应锁定版本和校验信息，运行时断网仍可工作。先在独立预览窗口完成，不接入生产 MainWindow。
 
 ## 8. M6-1A 实施记录（2026-12-01）
 
@@ -109,6 +109,6 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 - WebView2 Runtime 离线分发：https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution
 - Babylon.js glTF/GLB 加载：https://doc.babylonjs.com/lite/typedoc/functions/loadGltf
 
-## 9. 状态声明
+## 10. 状态声明
 
-M6-0 盘点和技术路线准备已完成；M6-1A 尚未实施。当前没有新增 3D 依赖、模型资产、网络请求或 MainWindow 改动。M5 代码候选基线保持不变。
+M6-0 盘点与技术路线准备已完成；M6-1A 已实现并通过 CI（396/396）。当前有 WebView2 SDK 依赖和独立 Runtime 探测预览，但没有 Babylon.js、GLB 模型或生产 MainWindow 3D 集成。预览仅由 `BICHON_M6_3D_PREVIEW=1` 显式显示。真实 Windows Runtime/GUI、透明窗口、WebGL 和集成显卡验收仍未完成。M5 代码候选基线保持不变。
