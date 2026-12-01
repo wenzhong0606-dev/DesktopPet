@@ -431,3 +431,21 @@ M4-D5 仅准备功能冻结及 M5 设计，不把 CI 成功等同于本机验收
 ## 2026-11-29 国内网络迁移及 M4 候选审查
 
 本节覆盖此前关于当前运行服务的描述：默认天气及城市搜索改为和风天气（专属 Host、环境变量凭据），未配置时停用，不回退 Open-Meteo。IPLogs 不再实例化，自动 IP 定位暂停，保留手动城市及本地关怀。旧适配器仅保留源码及测试。国内无 VPN 实测、真实账号及授权仍待验收。M5 语音仅完成设计，国内节点优先且不得隐式境外回退。M4-D5 候选审查不等于冻结批准；P1 逐项检查或明确延期仍是实施门槛。参见 M4_TECHNICAL_DEBT_AND_FREEZE.md、QWEATHER_CONFIGURATION.md。
+
+
+## 14. Current status override (2026-12-01)
+
+This section supersedes earlier historical status tables where they conflict.
+
+| Stage | Current status | Boundary |
+|---|---|---|
+| M0–M3 | Complete | User acceptance recorded |
+| M4 | Candidate implementation complete | Real Windows/Qwen and listed P1/environment checks remain deferred; not all local acceptance is complete |
+| M5 | Voice code candidate complete | Latest CI Run 46550603431: 393 passed, 0 failed, 0 skipped. Real Windows audio, live domestic cloud providers, mainland no-VPN connectivity and data-processing terms remain unverified. Cloud voice remains disabled by default |
+| M6-0 | Repository and architecture audit complete | No 3D package, runtime or model has been introduced |
+| M6-1A | Isolated renderer/runtime probe | Next implementation slice |
+| M7–M9 | Planned | No implementation implied |
+
+M6 remains the single-character 3D technical validation defined in section 5. It does not mean general memory/care enhancements. The current WPF PNG desktop-pet window remains the production path until the isolated 3D preview proves local GLB loading, offline operation, WebView2/WPF composition, transparency, input, lifecycle and AMD/Intel integrated-GPU performance. See [M6_3D_TECHNICAL_SPIKE.md](M6_3D_TECHNICAL_SPIKE.md).
+
+No third-party model or runtime may be fetched from a remote CDN at application runtime. Any WebView2/Babylon dependency must be pinned, license-reviewed, locally packaged, and have a tested offline runtime recovery path. The M6 spike must not enable network access or replace the existing window before its exit criteria pass.
