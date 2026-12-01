@@ -49,10 +49,16 @@ public sealed class CosyVoiceSpeechSynthesisProviderTests
             using var json = System.Text.Json.JsonDocument.Parse(body);
             Assert.AreEqual("cosyvoice-v3-flash", json.RootElement.GetProperty("model").GetString());
             Assert.AreEqual("pcm", json.RootElement.GetProperty("input").GetProperty("format").GetString());
-            var encoded = Convert.ToBase64String(new byte[] { 1, 2 });
-            var data = incomplete
-                ? $"data: {{\\"output\\":{{\\"finish_reason\\":null,\\"audio\\":{{\\"data\\":\\"{encoded}\\"}}}}}}\\n\\n"
-                : $"data: {{\\"output\\":{{\\"finish_reason\\":\\"stop\\",\\"audio\\":{{\\"data\\":\\"{encoded}\\"}}}}}}\\n\\n";
+            var payload = new
+            {
+                output = new
+                {
+                    finish_reason = incomplete ? (string?)null : "stop",
+                    audio = new { data = Convert.ToBase64String(new byte[] { 1, 2 }) }
+                }
+            };
+            var jsonEvent = System.Text.Json.JsonSerializer.Serialize(payload);
+            var data = $"data: {jsonEvent}\\n\\n";
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(data, System.Text.Encoding.UTF8, "text/event-stream")
