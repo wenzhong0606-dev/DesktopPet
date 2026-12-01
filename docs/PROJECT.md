@@ -228,3 +228,24 @@ M4-B 智能化收尾第一增量：M4-B5 CI 183/183 通过。扩展本地自然�
 
 
 M4-B6 第二增量：上一增量 CI 200/200 通过。新增独立授权的开放词汇明确偏好、Qwen 语义查询扩展（仅发送当前问题，非向量检索）、共享每日每角色20次额外请求预算和每轮一次限制、固定样本质量评估及反向成长证据。仍不支持任意私人事实自动采集，不保证敏感信息筛选完备；实际模型效果、成本与Windows界面待验收。
+
+
+## Current implementation state (2026-12-01)
+
+| Milestone | Code status | Acceptance boundary |
+|---|---|---|
+| M0–M3 | Implemented | User acceptance recorded in historical sections |
+| M4 | Implemented candidate | M4 P1/environment and real Windows/Qwen checks remain deferred; see M4 freeze/debt documents |
+| M5 | Voice code candidate complete | CI Run 46550603431 passed 393/393; real Windows audio devices, live Beijing ASR/TTS, mainland network and provider data terms remain unverified |
+| M6-0 | Repository audit and 3D technical plan complete | No 3D runtime, model assets or application integration added |
+| M6-1A | Isolated 3D preview/runtime probe | Planned; must not alter the production MainWindow |
+
+### M5 candidate boundary
+
+M5 is frozen at code-candidate level only. Cloud ASR/TTS remain disabled by default. A successful simulated HTTP/CI test is not evidence of real cloud connectivity, Windows microphone/speaker acceptance or privacy approval.
+
+### M6 direction
+
+The accepted product roadmap defines M6 as a single-character 3D technical validation, not a memory or proactive-care rewrite. M6 starts with an isolated offline-first preview window and a local GLB. The existing transparent 280×360 DIP PNG window remains the production fallback and is not replaced until WebView2 composition, transparency, hit-testing, integrated-GPU performance and runtime deployment are proven on Windows.
+
+See [M6 3D technical spike plan](M6_3D_TECHNICAL_SPIKE.md). M6-0 is documentation and repository inspection only; M6-1A has not yet been implemented.
