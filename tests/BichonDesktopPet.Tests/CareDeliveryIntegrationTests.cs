@@ -60,6 +60,9 @@ public sealed class CareDeliveryIntegrationTests
         Assert.AreEqual(0, policy.Snapshot().Length);
 
         var afterChatClosed = visibleChat with { ChatVisible = false };
+        var voiceStillPlaying = afterChatClosed with { Busy = true };
+        Assert.IsFalse(policy.CanDeliver(CareReminderType.ColdWeather, voiceStillPlaying));
+        Assert.AreEqual(0, policy.Snapshot().Length);
         Assert.IsTrue(policy.CanDeliver(CareReminderType.ColdWeather, afterChatClosed));
         Assert.AreEqual(0, policy.Snapshot().Length);
         policy.MarkDelivered(now);
