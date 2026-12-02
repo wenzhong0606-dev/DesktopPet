@@ -26,23 +26,26 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $registry = "https://registry.npmmirror.com"
-          npm config set registry $registry
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location "tools/babylon-viewer"
+          try {
+            if (Test-Path "package-lock.json") {
+              npm ci --registry=$registry
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+            else {
+              npm install --package-lock-only --ignore-scripts --registry=$registry
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              npm ci --registry=$registry
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
 
-          $lockPath = "tools/babylon-viewer/package-lock.json"
-          if (Test-Path $lockPath) {
-            npm ci --prefix tools/babylon-viewer --registry=$registry
+            npm run build
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          else {
-            npm install --prefix tools/babylon-viewer --package-lock-only --ignore-scripts --registry=$registry
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            npm ci --prefix tools/babylon-viewer --registry=$registry
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          finally {
+            Pop-Location
           }
 
-          npm run build --prefix tools/babylon-viewer
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (!(Test-Path "assets/3d/babylon-viewer.bundle.js")) { throw "Babylon bundle was not generated." }
 
           if ($env:GITHUB_EVENT_NAME -eq "push" -and $env:GITHUB_REF -eq "refs/heads/main") {

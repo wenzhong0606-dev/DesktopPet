@@ -157,7 +157,7 @@ if (/https?:\/\//i.test(viewer) || /https?:\/\//i.test(html) || /https?:\/\//i.t
 for (const marker of ["MAX_TEXTURE_SIZE","MAX_VERTEX_ATTRIBS","drawCalls","triangleCount","webglcontextlost"]) if (!viewer.includes(marker)) fail("missing legacy WebGL diagnostics marker: " + marker);
 if (!html.includes('id="diagnostics"')) fail("missing legacy diagnostics overlay");
 if (!babylonHtml.includes('src="./babylon-viewer.bundle.js"') || !babylonHtml.includes('id="viewport"')) fail("Babylon preview is missing its local bundle or canvas");
-if (!babylonSource.includes("LoadAssetContainerAsync") || !babylonSource.includes("MorphTargetManager") || !babylonSource.includes("animationGroups")) fail("Babylon proof of concept is missing GLB, morph or animation handling");
+if (!babylonSource.includes("LoadAssetContainerAsync") || !babylonSource.includes("morphTargetManager") || !babylonSource.includes("animationGroups")) fail("Babylon proof of concept is missing GLB, morph or animation handling");
 const bundlePath = resolve("assets/3d/babylon-viewer.bundle.js");
 const bundleBytes = statSync(bundlePath).size;
 if (bundleBytes < 100000 || bundleBytes > 12 * 1024 * 1024) fail("Babylon local bundle size is outside 100 KB..12 MiB");
