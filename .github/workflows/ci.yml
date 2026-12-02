@@ -47,11 +47,13 @@ jobs:
           }
 
           if (!(Test-Path "assets/3d/babylon-viewer.bundle.js")) { throw "Babylon bundle was not generated." }
+          node scripts/normalize-glb-specular.mjs assets/3d/runtime/desktop_pet_runtime_lod0.glb assets/3d/runtime/desktop_pet_runtime_lod1.glb
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           if ($env:GITHUB_EVENT_NAME -eq "push" -and $env:GITHUB_REF -eq "refs/heads/main") {
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add tools/babylon-viewer/package-lock.json assets/3d/babylon-viewer.bundle.js assets/3d/licenses
+            git add tools/babylon-viewer/package-lock.json assets/3d/babylon-viewer.bundle.js assets/3d/licenses assets/3d/runtime/desktop_pet_runtime_lod0.glb assets/3d/runtime/desktop_pet_runtime_lod1.glb
             $staged = git diff --cached --name-only
             if ($staged) {
               git commit -m "build(m6): bundle local Babylon.js runtime"

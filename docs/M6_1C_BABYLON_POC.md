@@ -12,7 +12,7 @@ This slice upgrades only the experimental M6 3D preview window. It does not repl
 - Build: tools/babylon-viewer/build.mjs
 - Models: assets/3d/runtime/desktop_pet_runtime_lod0.glb and desktop_pet_runtime_lod1.glb
 
-The WebView2 virtual host maps the assets/3d directory to desktop-pet.local. The preview page fetches the model through a same-origin relative path. The page Content Security Policy blocks remote scripts and connections.
+The WebView2 virtual host maps the assets/3d directory to desktop-pet.local. The preview page fetches the model through a same-origin relative path. The page Content Security Policy blocks remote scripts and connections. Before validation, CI performs an idempotent glTF-safe material normalization: out-of-range KHR_materials_specular scalar/color factors are clamped to the extension's 0..1 range. For the uploaded runtime assets this corrects specularColorFactor [2,2,2] to [1,1,1]; only the GLB JSON chunk is rewritten and the BIN chunk containing geometry, skinning, morph data and animation data is copied byte-for-byte.
 
 ## Controls
 
