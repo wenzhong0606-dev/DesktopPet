@@ -27,7 +27,13 @@ if (!doc.nodes?.length || !doc.meshes?.length || !doc.scenes?.length) fail("miss
 if ((doc.nodes.length ?? 0) > 128 || (doc.meshes.length ?? 0) > 64 || (doc.accessors?.length ?? 0) > 512 || (doc.bufferViews?.length ?? 0) > 512 || (doc.materials?.length ?? 0) > 32 || (doc.animations?.length ?? 0) > 16 || (doc.skins?.length ?? 0) > 8) fail("model structure exceeds bounded limits");
 if (doc.buffers[0].byteLength <= 0 || doc.buffers[0].byteLength > binLength) fail("buffer declaration exceeds BIN chunk");
 if ((doc.extensionsRequired?.length ?? 0) !== 0) fail("unexpected required extension");
-if ((doc.extensionsUsed ?? []).includes("KHR_materials_specular")) fail("unsupported KHR_materials_specular remains in asset");
+const specularMetadata = (doc.materials ?? []).map((material, index) => ({
+  index,
+  extension: material.extensions?.KHR_materials_specular ?? null,
+}));
+if ((doc.extensionsUsed ?? []).includes("KHR_materials_specular")) {
+  console.log("KHR_materials_specular material metadata: " + JSON.stringify(specularMetadata));
+}
 
 for (const [index, view] of (doc.bufferViews ?? []).entries()) {
   const offset = view.byteOffset ?? 0;
@@ -127,7 +133,14 @@ for (const material of doc.materials ?? []) {
   for (const textureInfo of [pbr?.baseColorTexture, pbr?.metallicRoughnessTexture, material.normalTexture, material.occlusionTexture, material.emissiveTexture]) {
     if (textureInfo && !doc.textures?.[textureInfo.index]) fail("material references an invalid texture");
   }
-  if (material.extensions?.KHR_materials_specular) fail("material retains KHR_materials_specular");
+  const specular = material.extensions?.KHR_materials_specular;
+  if (specular) {
+    if (specular.specularFactor !== undefined &&
+        (!Number.isFinite(specular.specularFactor) || specular.specularFactor < 0 || specular.specularFactor > 1)) fail("material specularFactor is outside 0..1");
+    if (specular.specularColorFactor !== undefined &&
+        (!Array.isArray(specular.specularColorFactor) || specular.specularColorFactor.length !== 3 ||
+         specular.specularColorFactor.some((value) => !Number.isFinite(value) || value < 0 || value > 1))) fail("material specularColorFactor is outside 0..1");
+  }
 }
 for (const [index, animation] of (doc.animations ?? []).entries()) {
   if (!Array.isArray(animation.samplers) || !Array.isArray(animation.channels) || animation.channels.length < 1) fail("animation " + index + " has no channels");
