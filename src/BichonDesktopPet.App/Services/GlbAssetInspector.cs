@@ -14,6 +14,8 @@ public static class GlbAssetInspector
     private const uint BinaryChunkType = 0x004E4942;
     private const long MaximumFileBytes = 20L * 1024 * 1024;
     private const int MaximumJsonBytes = 4 * 1024 * 1024;
+    private const int MaximumAccessorCount = 512;
+    private const int MaximumBufferViewCount = 512;
 
     public static GlbInspectionResult InspectFile(string path)
     {
@@ -60,19 +62,20 @@ public static class GlbAssetInspector
             var buffer = buffers[0];
             if (buffer.TryGetProperty("uri", out _))
                 return Invalid("模型引用了外部资源 URI，已拒绝加载。", file.Length);
-            if (root.TryGetProperty("images", out var images) &&
-                images.ValueKind == JsonValueKind.Array && images.GetArrayLength() > 0)
-                return Invalid("当前预览阶段不接受纹理或图像资源。", file.Length);
             if (root.TryGetProperty("extensionsRequired", out var extensions) &&
-                extensions.ValueKind == JsonValueKind.Array && extensions.GetArrayLength() > 0)
-                return Invalid("模型声明了当前预览器不支持的必需扩展。", file.Length);
+                (extensions.ValueKind != JsonValueKind.Array || extensions.GetArrayLength() > 0))
+                return Invalid("模型声明了当前桌宠加载配置不支持的必需扩展。", file.Length);
             if (!HasBoundedArray(root, "nodes", 1, 128) ||
                 !HasBoundedArray(root, "meshes", 1, 64) ||
-                !HasBoundedArray(root, "accessors", 1, 256) ||
-                !HasBoundedArray(root, "bufferViews", 1, 256) ||
+                !HasBoundedArray(root, "accessors", 1, MaximumAccessorCount) ||
+                !HasBoundedArray(root, "bufferViews", 1, MaximumBufferViewCount) ||
                 !HasBoundedArray(root, "materials", 0, 32) ||
                 !HasBoundedArray(root, "animations", 0, 16))
-                return Invalid("模型节点、网格、材质或动画数量超出预览限制。", file.Length);
+                return Invalid("模型节点、网格、材质、访问器或缓冲视图数量超出预览限制。", file.Length);
+
+            if (root.TryGetProperty("images", out var images) &&
+                (images.ValueKind != JsonValueKind.Array || images.GetArrayLength() > 8))
+                return Invalid("模型图像数量或声明无效。", file.Length);
 
             stream.ReadExactly(chunkHeader);
             var binaryLength = BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[..4]);
@@ -84,7 +87,39 @@ public static class GlbAssetInspector
                 declaredLength.GetInt64() <= 0 || declaredLength.GetInt64() > binaryLength)
                 return Invalid("GLB 二进制缓冲区长度声明无效。", file.Length);
 
-            return new GlbInspectionResult(true, "本地 GLB 结构检查通过。", file.Length);
+            var bufferViews = root.GetProperty("bufferViews");
+            foreach (var view in bufferViews.EnumerateArray())
+            {
+                var bufferIndex = view.TryGetProperty("buffer", out var bufferElement) ? bufferElement.GetInt32() : 0;
+                var byteOffset = view.TryGetProperty("byteOffset", out var offsetElement) ? offsetElement.GetInt64() : 0;
+                if (!view.TryGetProperty("byteLength", out var lengthElement))
+                    return Invalid("GLB 缓冲视图缺少长度声明。", file.Length);
+                var byteLength = lengthElement.GetInt64();
+                if (bufferIndex != 0 || byteOffset < 0 || byteLength <= 0 || byteOffset + byteLength > declaredLength.GetInt64())
+                    return Invalid("GLB 缓冲视图引用越界或外部缓冲区。", file.Length);
+                if (view.TryGetProperty("byteStride", out var strideElement))
+                {
+                    var stride = strideElement.GetInt32();
+                    if (stride < 4 || stride > 252 || stride % 4 != 0)
+                        return Invalid("GLB 缓冲视图步长无效。", file.Length);
+                }
+            }
+
+            if (root.TryGetProperty("images", out images))
+            {
+                foreach (var image in images.EnumerateArray())
+                {
+                    if (image.TryGetProperty("uri", out _) ||
+                        !image.TryGetProperty("bufferView", out var imageView) ||
+                        imageView.ValueKind != JsonValueKind.Number ||
+                        imageView.GetInt32() < 0 || imageView.GetInt32() >= bufferViews.GetArrayLength() ||
+                        !image.TryGetProperty("mimeType", out var mimeType) ||
+                        mimeType.GetString() is not ("image/png" or "image/jpeg"))
+                        return Invalid("模型包含外部图像或不支持的嵌入式图像格式。", file.Length);
+                }
+            }
+
+            return new GlbInspectionResult(true, "本地 GLB 结构检查通过（包含内嵌纹理资源）。", file.Length);
         }
         catch (Exception)
         {

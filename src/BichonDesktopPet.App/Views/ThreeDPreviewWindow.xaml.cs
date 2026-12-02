@@ -25,20 +25,23 @@ public partial class ThreeDPreviewWindow : Window
             RuntimeStatusText.Text = runtime.Message;
             if (!runtime.IsAvailable) return;
 
-            var modelPath = Path.Combine(AppContext.BaseDirectory, "Assets", "3d", "bichon-companion.glb");
+            var assetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "3d");
+            var modelPath = Path.Combine(assetDirectory, "runtime", "desktop_pet_runtime_lod0.glb");
+            var viewerPath = Path.Combine(assetDirectory, "babylon-preview.html");
+            var bundlePath = Path.Combine(assetDirectory, "babylon-viewer.bundle.js");
+
             var inspection = GlbAssetInspector.InspectFile(modelPath);
             if (!inspection.IsValid)
             {
                 RuntimeStatusText.Text = inspection.Message;
-                AppLogger.Log("M6 preview GLB validation failed: " + inspection.Message);
+                AppLogger.Log("M6 Runtime GLB validation failed: " + inspection.Message);
                 return;
             }
 
-            var assetDirectory = Path.GetDirectoryName(modelPath);
-            if (string.IsNullOrWhiteSpace(assetDirectory) || !Directory.Exists(assetDirectory))
+            if (!File.Exists(viewerPath) || !File.Exists(bundlePath))
             {
-                RuntimeStatusText.Text = "未找到随应用打包的本地 3D 资源目录。";
-                AppLogger.Log("M6 preview asset directory is missing.");
+                RuntimeStatusText.Text = "未找到本地 Babylon.js 预览页面或打包文件。请先完成本地渲染器构建。";
+                AppLogger.Log("M6 Babylon preview page or bundle is missing.");
                 return;
             }
 
@@ -58,28 +61,28 @@ public partial class ThreeDPreviewWindow : Window
             {
                 if (args.IsSuccess)
                 {
-                    RuntimeStatusText.Text = runtime.Message + " · 本地预览页面已加载；请检查模型画面和 WebGL2 交互。";
+                    RuntimeStatusText.Text = runtime.Message + " · Babylon.js 页面已加载；请检查 PBR、骨骼、Morph 和动画。";
                 }
                 else
                 {
-                    RuntimeStatusText.Text = "本地预览页面加载失败：" + args.WebErrorStatus;
-                    AppLogger.Log("M6 preview navigation failed: " + args.WebErrorStatus);
+                    RuntimeStatusText.Text = "本地 Babylon.js 页面加载失败：" + args.WebErrorStatus;
+                    AppLogger.Log("M6 Babylon preview navigation failed: " + args.WebErrorStatus);
                 }
             };
             core.ProcessFailed += (_, args) =>
             {
                 RuntimeStatusText.Text = "WebView2 渲染子进程异常：" + args.ProcessFailedKind;
-                AppLogger.Log("M6 preview WebView2 process failed: " + args.ProcessFailedKind);
+                AppLogger.Log("M6 Babylon preview WebView2 process failed: " + args.ProcessFailedKind);
             };
 
             Renderer.Visibility = Visibility.Visible;
-            core.Navigate("https://desktop-pet.local/index.html");
-            RuntimeStatusText.Text = runtime.Message + " · GLB 结构检查通过，正在加载本地预览页面。";
+            core.Navigate("https://desktop-pet.local/babylon-preview.html");
+            RuntimeStatusText.Text = runtime.Message + " · Runtime GLB 结构检查通过，正在加载 Babylon.js 本地渲染器。";
         }
         catch (Exception exception)
         {
             ShowInitializationFailure();
-            AppLogger.Log("M6 preview initialization failed.", exception);
+            AppLogger.Log("M6 Babylon preview initialization failed.", exception);
         }
     }
 
@@ -88,7 +91,7 @@ public partial class ThreeDPreviewWindow : Window
         if (!IsVisible || !Renderer.IsVisible || !IsWebView2Exception(e.Exception)) return;
 
         e.Handled = true;
-        AppLogger.Log("M6 preview WebView2 dispatcher exception was isolated.", e.Exception);
+        AppLogger.Log("M6 Babylon preview WebView2 dispatcher exception was isolated.", e.Exception);
         ShowInitializationFailure();
     }
 
@@ -110,7 +113,7 @@ public partial class ThreeDPreviewWindow : Window
     private void ShowInitializationFailure()
     {
         try { Renderer.Visibility = Visibility.Collapsed; }
-        catch (Exception exception) { AppLogger.Log("Unable to hide failed M6 preview renderer.", exception); }
+        catch (Exception exception) { AppLogger.Log("Unable to hide failed M6 Babylon renderer.", exception); }
 
         RuntimeStatusText.Text =
             "3D 预览初始化失败，已停止预览组件；桌宠仍会继续运行。请查看本地日志获取异常详情。";
@@ -123,9 +126,9 @@ public partial class ThreeDPreviewWindow : Window
         _rendererDisposed = true;
 
         try { Renderer.CoreWebView2?.Stop(); }
-        catch (Exception exception) { AppLogger.Log("M6 preview renderer stop failed.", exception); }
+        catch (Exception exception) { AppLogger.Log("M6 Babylon renderer stop failed.", exception); }
 
         try { Renderer.Dispose(); }
-        catch (Exception exception) { AppLogger.Log("M6 preview renderer disposal failed.", exception); }
+        catch (Exception exception) { AppLogger.Log("M6 Babylon renderer disposal failed.", exception); }
     }
 }
