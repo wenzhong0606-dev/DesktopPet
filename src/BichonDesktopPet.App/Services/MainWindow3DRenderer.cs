@@ -15,7 +15,11 @@ public sealed class MainWindow3DRenderer : IDisposable
     private readonly WebView2CompositionControl _view;
     private readonly string _assetDirectory;
     private readonly Action<string, Exception?> _log;
+    private readonly string _initialLod;
+    private readonly CancellationTokenSource _lifetimeCancellation = new();
     private TaskCompletionSource<bool>? _firstFrame;
+    private TaskCompletionSource<bool>? _lodSwitchCompletion;
+    private string? _pendingLod;
     private CoreWebView2? _core;
     private bool _disposed;
     private bool _failureRaised;
@@ -23,11 +27,17 @@ public sealed class MainWindow3DRenderer : IDisposable
     public MainWindow3DRenderer(
         WebView2CompositionControl view,
         string assetDirectory,
-        Action<string, Exception?> log)
+        Action<string, Exception?> log,
+        string initialLod = "lod0")
     {
         _view = view ?? throw new ArgumentNullException(nameof(view));
         _assetDirectory = Path.GetFullPath(assetDirectory ?? throw new ArgumentNullException(nameof(assetDirectory)));
         _log = log ?? throw new ArgumentNullException(nameof(log));
+        if (initialLod is not ("lod0" or "lod1"))
+        {
+            throw new ArgumentOutOfRangeException(nameof(initialLod), "Only lod0 and lod1 are supported.");
+        }
+        _initialLod = initialLod;
 
         // WebView2 supports only fully transparent (alpha 0) or opaque (alpha 255).
         // Set this before CoreWebView2 initialization to avoid an opaque default surface.
@@ -36,10 +46,16 @@ public sealed class MainWindow3DRenderer : IDisposable
     }
 
     public event Action<string>? RendererFailed;
+    public event Action<string>? LodChanged;
+    public event Action<string, string>? LodSwitchFailed;
 
     public async Task<bool> InitializeAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            _lifetimeCancellation.Token);
+        var initializationToken = linkedCancellation.Token;
 
         var runtime = WebView2RuntimeProbe.Check();
         if (!runtime.IsAvailable)
@@ -71,7 +87,7 @@ public sealed class MainWindow3DRenderer : IDisposable
         _firstFrame = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            await _view.EnsureCoreWebView2Async().WaitAsync(TimeSpan.FromSeconds(25), cancellationToken);
+            await _view.EnsureCoreWebView2Async().WaitAsync(TimeSpan.FromSeconds(25), initializationToken);
             ObjectDisposedException.ThrowIf(_disposed, this);
             _core = _view.CoreWebView2
                 ?? throw new InvalidOperationException("WebView2CompositionControl initialized without a CoreWebView2 instance.");
@@ -92,13 +108,18 @@ public sealed class MainWindow3DRenderer : IDisposable
             _core.WebMessageReceived += Core_WebMessageReceived;
             _core.ProcessFailed += Core_ProcessFailed;
 
-            _core.Navigate("https://" + HostName + "/" + PageName);
-            await _firstFrame.Task.WaitAsync(TimeSpan.FromSeconds(45), cancellationToken);
+            _core.Navigate("https://" + HostName + "/" + PageName + "?lod=" + _initialLod);
+            await _firstFrame.Task.WaitAsync(TimeSpan.FromSeconds(45), initializationToken);
             return true;
+        }
+        catch (OperationCanceledException) when (_disposed || cancellationToken.IsCancellationRequested)
+        {
+            _log("M6-2B WebView2/Babylon initialization was cancelled during renderer shutdown.", null);
+            return false;
         }
         catch (Exception exception)
         {
-            _log("M6-2A WebView2/Babylon initialization did not reach its first rendered frame.", exception);
+            _log("M6-2B WebView2/Babylon initialization did not reach its first rendered frame.", exception);
             return false;
         }
     }
@@ -116,6 +137,63 @@ public sealed class MainWindow3DRenderer : IDisposable
         {
             _log("M6-2A could not update the Babylon render-loop visibility state.", exception);
             SignalFailure("无法控制 3D 渲染循环。");
+        }
+    }
+
+    public async Task<bool> SetLodAsync(string lod)
+    {
+        if (lod is not ("lod0" or "lod1"))
+        {
+            throw new ArgumentOutOfRangeException(nameof(lod), "Only lod0 and lod1 are supported.");
+        }
+
+        if (_disposed || _core is null) return false;
+
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _lodSwitchCompletion?.TrySetCanceled();
+        _pendingLod = lod;
+        _lodSwitchCompletion = completion;
+        try
+        {
+            var encodedLod = JsonSerializer.Serialize(lod);
+            await _view.ExecuteScriptAsync(
+                "void (window.desktopPetRuntime && window.desktopPetRuntime.setLod(" + encodedLod + "));");
+            return await completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (Exception exception)
+        {
+            _log("M6-2B could not complete the requested runtime LOD change.", exception);
+            SignalFailure("3D 模型 LOD 切换未能完成。");
+            return false;
+        }
+        finally
+        {
+            if (ReferenceEquals(_lodSwitchCompletion, completion))
+            {
+                _lodSwitchCompletion = null;
+                _pendingLod = null;
+            }
+        }
+    }
+
+    public async Task<string?> GetDiagnosticsJsonAsync()
+    {
+        if (_disposed || _core is null) return null;
+        try
+        {
+            var encodedResult = await _view.ExecuteScriptAsync(
+                "JSON.stringify(window.desktopPetRuntime?.getDiagnostics?.() ?? null);");
+            var json = JsonSerializer.Deserialize<string>(encodedResult);
+            return string.Equals(json, "null", StringComparison.Ordinal) ? null : json;
+        }
+        catch (Exception exception)
+        {
+            _log("M6-2B could not read local Babylon runtime diagnostics.", exception);
+            return null;
         }
     }
 
@@ -158,6 +236,38 @@ public sealed class MainWindow3DRenderer : IDisposable
                 case "rendererReady":
                 case "modelLoaded":
                     break;
+                case "lodChanged":
+                {
+                    var changedLod = root.TryGetProperty("lod", out var changedLodElement)
+                        ? changedLodElement.GetString()
+                        : null;
+                    var resolvedLod = changedLod ?? "unknown";
+                    _log("M6-2B runtime switched to " + resolvedLod + ".", null);
+                    if (string.Equals(_pendingLod, resolvedLod, StringComparison.Ordinal))
+                    {
+                        _lodSwitchCompletion?.TrySetResult(true);
+                    }
+                    LodChanged?.Invoke(resolvedLod);
+                    break;
+                }
+                case "lodSwitchFailed":
+                {
+                    var failedLod = root.TryGetProperty("lod", out var failedLodElement)
+                        ? failedLodElement.GetString()
+                        : null;
+                    var lodError = root.TryGetProperty("message", out var lodErrorElement)
+                        ? lodErrorElement.GetString()
+                        : null;
+                    var resolvedFailedLod = failedLod ?? "unknown";
+                    var resolvedLodError = lodError ?? "unknown error";
+                    _log("M6-2B LOD switch failed for " + resolvedFailedLod + ": " + resolvedLodError, null);
+                    if (string.Equals(_pendingLod, resolvedFailedLod, StringComparison.Ordinal))
+                    {
+                        _lodSwitchCompletion?.TrySetResult(false);
+                    }
+                    LodSwitchFailed?.Invoke(resolvedFailedLod, resolvedLodError);
+                    break;
+                }
                 case "firstFrameRendered":
                     _firstFrame?.TrySetResult(true);
                     break;
@@ -199,6 +309,11 @@ public sealed class MainWindow3DRenderer : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _lifetimeCancellation.Cancel();
+        _firstFrame?.TrySetCanceled();
+        _lodSwitchCompletion?.TrySetCanceled();
+        _lodSwitchCompletion = null;
+        _pendingLod = null;
 
         if (_core is not null)
         {
@@ -217,7 +332,8 @@ public sealed class MainWindow3DRenderer : IDisposable
         }
 
         try { _view.Dispose(); }
-        catch (Exception exception) { _log("M6-2A WebView2CompositionControl disposal failed.", exception); }
+        catch (Exception exception) { _log("M6-2B WebView2CompositionControl disposal failed.", exception); }
         _core = null;
+        _lifetimeCancellation.Dispose();
     }
 }

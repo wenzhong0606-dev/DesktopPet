@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -73,6 +74,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _mainWindow3DEnabled = MainWindow3DFeatureGate.IsEnabled(
             Environment.GetEnvironmentVariable(MainWindow3DFeatureGate.EnvironmentVariable));
+        SetMainWindowLodMenuVisibility(_mainWindow3DEnabled);
         if (_mainWindow3DEnabled)
         {
             AppLogger.Log("M6-2A transparent MainWindow 3D renderer enabled by explicit environment opt-in.");
@@ -203,24 +205,31 @@ public partial class MainWindow : Window
         Character3DSurfaceHost.Visibility = Visibility.Visible;
         Character3DSurfaceHost.Opacity = 0;
         var assetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "3d");
-        var renderer = new MainWindow3DRenderer(Character3DSurface, assetDirectory, AppLogger.Log);
+        var initialLod = MainWindow3DFeatureGate.ResolveInitialLod(
+            Environment.GetEnvironmentVariable(MainWindow3DFeatureGate.InitialLodEnvironmentVariable));
+        AppLogger.Log("M6-2B transparent MainWindow initial LOD: " + initialLod);
+        var renderer = new MainWindow3DRenderer(Character3DSurface, assetDirectory, AppLogger.Log, initialLod);
         _mainWindow3DRenderer = renderer;
         renderer.RendererFailed += MainWindow3DRenderer_RendererFailed;
+        renderer.LodChanged += MainWindow3DRenderer_LodChanged;
+        renderer.LodSwitchFailed += MainWindow3DRenderer_LodSwitchFailed;
 
         try
         {
             var ready = await renderer.InitializeAsync();
-            if (!ready)
-            {
-                FailMainWindow3D("3D 渲染器未能完成首帧初始化。");
-                return;
-            }
-
             if (_allowExit || !IsLoaded || _mainWindow3DFailed || !ReferenceEquals(_mainWindow3DRenderer, renderer))
             {
                 renderer.RendererFailed -= MainWindow3DRenderer_RendererFailed;
+                renderer.LodChanged -= MainWindow3DRenderer_LodChanged;
+                renderer.LodSwitchFailed -= MainWindow3DRenderer_LodSwitchFailed;
                 renderer.Dispose();
                 if (ReferenceEquals(_mainWindow3DRenderer, renderer)) _mainWindow3DRenderer = null;
+                return;
+            }
+
+            if (!ready)
+            {
+                FailMainWindow3D("3D 渲染器未能完成首帧初始化。");
                 return;
             }
 
@@ -247,6 +256,35 @@ public partial class MainWindow : Window
         }
     }
 
+    private void MainWindow3DRenderer_LodChanged(string lod)
+    {
+        void UpdateStatus() => StatusText.Text = "模型质量：" + lod.ToUpperInvariant();
+        if (Dispatcher.CheckAccess()) UpdateStatus();
+        else _ = Dispatcher.BeginInvoke((Action)UpdateStatus);
+    }
+
+    private void MainWindow3DRenderer_LodSwitchFailed(string lod, string reason)
+    {
+        void UpdateStatus() => StatusText.Text = "LOD 切换失败（" + lod.ToUpperInvariant() + "），已保留当前模型";
+        if (Dispatcher.CheckAccess()) UpdateStatus();
+        else _ = Dispatcher.BeginInvoke((Action)UpdateStatus);
+    }
+
+    private void SetMainWindowLodMenuVisibility(bool visible)
+    {
+        var contextMenu = Root.ContextMenu;
+        if (contextMenu is null) return;
+        foreach (var item in contextMenu.Items)
+        {
+            if (item is MenuItem menuItem &&
+                menuItem.Tag is string tag &&
+                (tag == "MainWindowLod0" || tag == "MainWindowLod1"))
+            {
+                menuItem.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+    }
+
     private void FailMainWindow3D(string reason)
     {
         if (_mainWindow3DFailed) return;
@@ -260,6 +298,8 @@ public partial class MainWindow : Window
         if (renderer is not null)
         {
             renderer.RendererFailed -= MainWindow3DRenderer_RendererFailed;
+            renderer.LodChanged -= MainWindow3DRenderer_LodChanged;
+            renderer.LodSwitchFailed -= MainWindow3DRenderer_LodSwitchFailed;
             renderer.Dispose();
         }
 
@@ -1414,6 +1454,32 @@ public partial class MainWindow : Window
                 MessageBoxImage.Warning);
         }
     }
+    private async void MainWindowLod0_Click(object sender, RoutedEventArgs e) => await RequestMainWindow3DLodAsync("lod0");
+    private async void MainWindowLod1_Click(object sender, RoutedEventArgs e) => await RequestMainWindow3DLodAsync("lod1");
+
+    private async Task RequestMainWindow3DLodAsync(string lod)
+    {
+        var renderer = _mainWindow3DRenderer;
+        if (!_mainWindow3DReady || renderer is null)
+        {
+            StatusText.Text = "3D 角色尚未就绪";
+            return;
+        }
+
+        StatusText.Text = "正在切换模型质量：" + lod.ToUpperInvariant();
+        if (!await renderer.SetLodAsync(lod))
+        {
+            StatusText.Text = "LOD 切换请求失败";
+            return;
+        }
+
+        var diagnostics = await renderer.GetDiagnosticsJsonAsync();
+        if (!string.IsNullOrWhiteSpace(diagnostics))
+        {
+            AppLogger.Log("M6-2B runtime diagnostics: " + diagnostics, null);
+        }
+    }
+
     private void Avatars_Click(object sender, RoutedEventArgs e) => OpenAvatarManagerWindow();
     private void ToggleSnow_Click(object sender, RoutedEventArgs e) => ToggleSnow();
     private void ToggleLights_Click(object sender, RoutedEventArgs e) => ToggleLights();
@@ -1455,7 +1521,13 @@ public partial class MainWindow : Window
         _activityRhythmEngine.Reset();
         _weatherRefreshPending = false;
         _weatherRefreshCancellation?.Cancel();
-        _mainWindow3DRenderer?.Dispose();
+        if (_mainWindow3DRenderer is { } renderer)
+        {
+            renderer.RendererFailed -= MainWindow3DRenderer_RendererFailed;
+            renderer.LodChanged -= MainWindow3DRenderer_LodChanged;
+            renderer.LodSwitchFailed -= MainWindow3DRenderer_LodSwitchFailed;
+            renderer.Dispose();
+        }
         _mainWindow3DRenderer = null;
         _mainWindow3DReady = false;
         _behaviorAnimation.Dispose();

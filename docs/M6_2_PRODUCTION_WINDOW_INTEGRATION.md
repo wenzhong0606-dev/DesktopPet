@@ -1,6 +1,6 @@
 # M6-2 正式桌宠窗口 3D 角色集成方案
 
-状态：M6-2A 透明窗口探针代码已实现并通过 CI；等待用户 Windows 本机验收  
+状态：M6-2A 透明窗口探针代码已实现并通过 CI；等待用户 Windows 本机验收。M6-2B 已加入受控 LOD 对比入口与初始化取消保护  
 目标分支：main（遵循仓库现有策略，不创建分支）  
 上游基线：main 当前 HEAD 4b3bc96eeb554f25f0036b265b901fdf9c8a444f  
 范围：把已上传的运行时 GLB 接入现有 280×360 DIP 透明桌宠窗口，保留 PNG 故障回退
@@ -365,3 +365,37 @@ Remove-Item Env:BICHON_M6_3D_MAIN_WINDOW -ErrorAction SilentlyContinue
 本机验收必须检查：透明区域能透出桌面、无黑/白矩形、毛发边缘无明显色块、WPF 装饰层与雪花正常、点击/双击/拖动正常、托盘隐藏/恢复正常、3D 首帧前 PNG 持续显示、故障时 PNG 回退、断网可加载。请记录实际设备/GPU/DPI、稳定帧率和 30 分钟运行情况。
 
 当前结论：M6-2A 代码与 CI 通过；WebView2 CompositionControl 在真实透明桌宠窗口中的透明度和性能尚未被用户本机确认。未完成本机验收前，不允许把 3D 设为默认，也不进入 M6-2B 的正式替换冻结。
+
+
+## 15. M6-2B 工程预备（2026-12-03）
+
+已加入正式透明 MainWindow 的受控 LOD 比较能力：
+- 默认仍加载 LOD0；只有显式设置 `BICHON_M6_3D_MAIN_WINDOW_LOD=lod1` 才在启动时加载 LOD1。
+- 启用 `BICHON_M6_3D_MAIN_WINDOW=1` 时，桌宠右键菜单额外显示“正式窗口 3D：LOD0 / LOD1”，可在同一透明窗口中实时切换。
+- LOD0/LOD1 使用相同的 260×333 DIP CompositionControl、相机算法、灯光和渲染配置，便于进行同条件视觉比较。
+- Runtime 使用请求序号保护模型替换；连续切换时丢弃过期加载结果，失败时保留当前可用模型。
+- Runtime 诊断信息增加 meshCount 和 triangleCount；每次 LOD 切换完成后，MainWindow 读取并写入本地日志（含 FPS、meshCount、triangleCount 和动画组）。
+- Renderer Dispose 会取消未完成的初始化/首帧等待；MainWindow 在退出或 renderer 已被替换后不会再执行初始化失败 UI 回调。
+- LOD 选择只用于 M6-2 实验比较，不开启自动 LOD，也不改变默认关闭 3D 的 Release 行为。
+
+本机启动实验模式（PowerShell，在仓库根目录）：
+
+```powershell
+$env:BICHON_M6_3D_MAIN_WINDOW = "1"
+dotnet run --project .\src\BichonDesktopPet.App\BichonDesktopPet.App.csproj -c Release
+```
+
+启动时默认 LOD0。桌宠窗口右键菜单中可选择 LOD1，再选择 LOD0 做同屏对照。也可以在启动前指定初始 LOD：
+
+```powershell
+$env:BICHON_M6_3D_MAIN_WINDOW_LOD = "lod1"
+```
+
+恢复默认实验配置：
+
+```powershell
+Remove-Item Env:BICHON_M6_3D_MAIN_WINDOW_LOD -ErrorAction SilentlyContinue
+Remove-Item Env:BICHON_M6_3D_MAIN_WINDOW -ErrorAction SilentlyContinue
+```
+
+注意：这次提交只提供 LOD 对比入口和生命周期代码防护；不代表 LOD1 的本机画面、帧率或毛发质量已验收。M6-2A 透明窗口验收仍需先在真实 Windows 桌面完成，之后再根据两种 LOD 的截图和运行数据做视觉校准及默认 LOD 决策。

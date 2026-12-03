@@ -28,6 +28,8 @@
         <MenuItem Header="角色管理..." Click="Avatars_Click" />
         <MenuItem Header="和伙伴聊天..." Click="Chat_Click" />
         <MenuItem x:Name="ThreeDPreviewMenuItem" Header="M6 3D 技术预览（实验）" Click="ThreeDPreview_Click" Visibility="Collapsed" />
+        <MenuItem Header="正式窗口 3D：LOD0" Tag="MainWindowLod0" Click="MainWindowLod0_Click" Visibility="Collapsed" />
+        <MenuItem Header="正式窗口 3D：LOD1" Tag="MainWindowLod1" Click="MainWindowLod1_Click" Visibility="Collapsed" />
         <Separator />
         <MenuItem Header="显示 / 隐藏雪花" Click="ToggleSnow_Click" />
         <MenuItem Header="显示 / 隐藏装饰灯" Click="ToggleLights_Click" />

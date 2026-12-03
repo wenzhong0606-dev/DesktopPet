@@ -22,12 +22,13 @@ let engine = null;
 let scene = null;
 let camera = null;
 let currentContainer = null;
-let currentLod = "lod0";
+let currentLod = null;
 let activeAnimation = null;
 let resizeObserver = null;
 let disposed = false;
 let active = true;
 let firstFrameSent = false;
+let modelLoadRequestId = 0;
 
 function notify(type, payload = {}) {
   try {
@@ -94,7 +95,12 @@ function renderFrame() {
 
 async function loadModel(lod) {
   if (disposed || !modelFiles[lod]) throw new Error("请求了未知的角色 LOD。");
+  const requestId = ++modelLoadRequestId;
   let nextContainer = null;
+  let addedToScene = false;
+  let previousContainer = null;
+  const previousAnimation = activeAnimation;
+  let previousAnimationStopped = false;
   try {
     nextContainer = await SceneLoader.LoadAssetContainerAsync(
       "./",
@@ -103,24 +109,27 @@ async function loadModel(lod) {
       undefined,
       ".glb",
     );
-    if (disposed) {
+    if (disposed || requestId !== modelLoadRequestId) {
       nextContainer.dispose();
-      return;
+      return false;
     }
 
     nextContainer.addAllToScene();
+    addedToScene = true;
     fitCamera(nextContainer.meshes);
-    const previousContainer = currentContainer;
-    currentContainer = nextContainer;
-    currentLod = lod;
 
+    previousContainer = currentContainer;
     stopCurrentAnimation();
-    const idle = currentContainer.animationGroups.find((group) => group.name.toLowerCase() === "idle");
-    const first = idle ?? currentContainer.animationGroups[0];
+    previousAnimationStopped = true;
+    const idle = nextContainer.animationGroups.find((group) => group.name.toLowerCase() === "idle");
+    const first = idle ?? nextContainer.animationGroups[0];
     if (first) {
       first.start(true);
       activeAnimation = first;
     }
+
+    currentContainer = nextContainer;
+    currentLod = lod;
 
     if (previousContainer) {
       previousContainer.removeAllFromScene();
@@ -141,10 +150,41 @@ async function loadModel(lod) {
         scene.render();
         notify("firstFrameRendered", { lod: currentLod });
       });
+    } else {
+      notify("lodChanged", { lod: currentLod });
     }
+    return true;
   } catch (error) {
-    if (nextContainer && nextContainer !== currentContainer) nextContainer.dispose();
+    if (nextContainer && nextContainer !== currentContainer) {
+      if (addedToScene) nextContainer.removeAllFromScene();
+      nextContainer.dispose();
+    }
+    if (previousAnimationStopped && previousAnimation && currentContainer === previousContainer) {
+      try {
+        previousAnimation.start(true);
+        activeAnimation = previousAnimation;
+      } catch {
+        activeAnimation = null;
+      }
+    }
     throw error;
+  }
+}
+
+async function setLod(lod) {
+  if (!modelFiles[lod]) return false;
+  if (lod === currentLod && currentContainer) {
+    // A same-LOD request also cancels any newer pending switch.
+    modelLoadRequestId++;
+    notify("lodChanged", { lod: currentLod });
+    return true;
+  }
+  try {
+    return await loadModel(lod);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    notify("lodSwitchFailed", { lod, message });
+    return false;
   }
 }
 
@@ -179,11 +219,15 @@ function dispose() {
 
 window.desktopPetRuntime = {
   setActive,
+  setLod,
   dispose,
   getDiagnostics() {
+    const meshes = currentContainer?.meshes ?? [];
     return {
       lod: currentLod,
       fps: engine?.getFps() ?? 0,
+      meshCount: meshes.length,
+      triangleCount: meshes.reduce((total, mesh) => total + Math.floor(mesh.getTotalIndices() / 3), 0),
       animations: currentContainer?.animationGroups.map((group) => group.name) ?? [],
     };
   },
@@ -247,7 +291,9 @@ async function start() {
 
     notify("rendererReady", { engine: "Babylon.js", alpha: true });
     startRenderLoop();
-    await loadModel("lod0");
+    const requestedLod = new URLSearchParams(window.location.search).get("lod");
+    const initialLod = requestedLod === "lod1" ? "lod1" : "lod0";
+    await loadModel(initialLod);
   } catch (error) {
     fail(error);
   }
