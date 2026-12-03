@@ -17,13 +17,13 @@ public sealed class GlbAssetInspectorTests
         var result = GlbAssetInspector.InspectFile(path);
         Assert.IsTrue(result.IsValid, result.Message);
         Assert.IsTrue(result.FileSizeBytes > 0);
-        Assert.IsTrue(result.FileSizeBytes <= 20L * 1024 * 1024);
+        Assert.IsTrue(result.FileSizeBytes <= GlbAssetInspector.MaximumFileBytes);
     }
 
     [TestMethod]
     public void RejectsFileWithInvalidGlbMagic()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"desktop-pet-invalid-{Guid.NewGuid():N}.glb");
+        var path = NewTemporaryPath();
         try
         {
             File.WriteAllBytes(path, new byte[64]);
@@ -37,11 +37,11 @@ public sealed class GlbAssetInspectorTests
     [TestMethod]
     public void RejectsExternalBufferUri()
     {
-        const string json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"uri\":\"https://example.invalid/model.bin\",\"byteLength\":4}],\"nodes\":[{}],\"meshes\":[{}],\"accessors\":[{}],\"bufferViews\":[{}]}";
-        var path = Path.Combine(Path.GetTempPath(), $"desktop-pet-external-{Guid.NewGuid():N}.glb");
+        const string json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"uri\":\"https://example.invalid/model.bin\",\"byteLength\":4}]}";
+        var path = NewTemporaryPath();
         try
         {
-            File.WriteAllBytes(path, CreateGlb(json));
+            WriteGlb(path, json, 4);
             var result = GlbAssetInspector.InspectFile(path);
             Assert.IsFalse(result.IsValid);
             StringAssert.Contains(result.Message, "外部资源 URI");
@@ -49,22 +49,144 @@ public sealed class GlbAssetInspectorTests
         finally { if (File.Exists(path)) File.Delete(path); }
     }
 
-    private static byte[] CreateGlb(string json)
+    [TestMethod]
+    public void AcceptsValidModelAboveTwentyMiBWithConfirmationWarning()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteGlb(path, CreateMinimalJson(21 * 1024 * 1024), 21 * 1024 * 1024);
+            var result = GlbAssetInspector.InspectFile(path);
+
+            Assert.IsTrue(result.IsValid, result.Message);
+            Assert.IsTrue(result.RequiresConfirmation);
+            StringAssert.Contains(result.WarningMessage, "20 MiB");
+            Assert.IsTrue(result.FileSizeBytes > GlbAssetInspector.SoftWarningFileBytes);
+            Assert.IsTrue(result.FileSizeBytes < GlbAssetInspector.MaximumFileBytes);
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsFileAboveOneHundredMiBHardLimit()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            using (var stream = File.Create(path))
+                stream.SetLength(GlbAssetInspector.MaximumFileBytes + 1);
+
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "100 MiB");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsTextureDimensionAbove4096Pixels()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            const int binaryLength = 60;
+            var json = "{\"asset\":{\"version\":\"2.0\"}," +
+                "\"buffers\":[{\"byteLength\":60}]," +
+                "\"bufferViews\":[{\"byteLength\":36},{\"byteOffset\":36,\"byteLength\":24}]," +
+                "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
+                "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+                "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[]," +
+                "\"images\":[{\"bufferView\":1,\"mimeType\":\"image/png\"}]}";
+            var binary = new byte[binaryLength];
+            var pngHeader = new byte[24];
+            new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(pngHeader, 0);
+            BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(8, 4), 13);
+            Encoding.ASCII.GetBytes("IHDR").CopyTo(pngHeader, 12);
+            BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(16, 4), 8192);
+            BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(20, 4), 1024);
+            pngHeader.CopyTo(binary, 36);
+            WriteGlbWithPayload(path, json, binary);
+
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "4096");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsModelAboveVertexBudget()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            const int binaryLength = 12_000_024;
+            var json = CreateMinimalJson(binaryLength, vertexCount: 1_000_002);
+            WriteGlb(path, json, binaryLength);
+            var result = GlbAssetInspector.InspectFile(path);
+
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "顶点数量");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    private static string NewTemporaryPath() =>
+        Path.Combine(Path.GetTempPath(), $"desktop-pet-glb-{Guid.NewGuid():N}.glb");
+
+    private static string CreateMinimalJson(int binaryLength, int vertexCount = 3) =>
+        "{\"asset\":{\"version\":\"2.0\"}," +
+        "\"buffers\":[{\"byteLength\":" + binaryLength + "}]," +
+        "\"bufferViews\":[{\"byteLength\":" + binaryLength + "}]," +
+        "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":" + vertexCount + ",\"type\":\"VEC3\"}]," +
+        "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+        "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
+
+    private static void WriteGlbWithPayload(string path, string json, byte[] binary)
     {
         var rawJson = Encoding.UTF8.GetBytes(json);
         var jsonLength = (rawJson.Length + 3) & ~3;
-        var totalLength = 12 + 8 + jsonLength + 8 + 4;
-        var bytes = new byte[totalLength];
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(0, 4), 0x46546C67);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4, 4), 2);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8, 4), (uint)totalLength);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12, 4), (uint)jsonLength);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16, 4), 0x4E4F534A);
-        rawJson.AsSpan().CopyTo(bytes.AsSpan(20));
-        bytes.AsSpan(20 + rawJson.Length, jsonLength - rawJson.Length).Fill(0x20);
-        var binaryHeader = 20 + jsonLength;
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(binaryHeader, 4), 4);
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(binaryHeader + 4, 4), 0x004E4942);
-        return bytes;
+        var totalLength = 12L + 8 + jsonLength + 8 + binary.Length;
+        using var stream = File.Create(path);
+        Span<byte> header = stackalloc byte[12];
+        BinaryPrimitives.WriteUInt32LittleEndian(header[..4], 0x46546C67);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[4..8], 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[8..12], checked((uint)totalLength));
+        stream.Write(header);
+        Span<byte> chunkHeader = stackalloc byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(chunkHeader[..4], checked((uint)jsonLength));
+        BinaryPrimitives.WriteUInt32LittleEndian(chunkHeader[4..8], 0x4E4F534A);
+        stream.Write(chunkHeader);
+        stream.Write(rawJson);
+        for (var i = rawJson.Length; i < jsonLength; i++) stream.WriteByte(0x20);
+        BinaryPrimitives.WriteUInt32LittleEndian(chunkHeader[..4], checked((uint)binary.Length));
+        BinaryPrimitives.WriteUInt32LittleEndian(chunkHeader[4..8], 0x004E4942);
+        stream.Write(chunkHeader);
+        stream.Write(binary);
+    }
+
+    private static void WriteGlb(string path, string json, int binaryLength)
+    {
+        var rawJson = Encoding.UTF8.GetBytes(json);
+        var jsonLength = (rawJson.Length + 3) & ~3;
+        var totalLength = 12L + 8 + jsonLength + 8 + binaryLength;
+        using var stream = File.Create(path);
+        Span<byte> header = stackalloc byte[12];
+        BinaryPrimitives.WriteUInt32LittleEndian(header[..4], 0x46546C67);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[4..8], 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[8..12], checked((uint)totalLength));
+        stream.Write(header);
+
+        Span<byte> chunkHeader = stackalloc byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(chunkHeader[..4], checked((uint)jsonLength));
+        BinaryPrimitives.WriteUInt32LittleEndian(chunkHeader[4..8], 0x4E4F534A);
+        stream.Write(chunkHeader);
+        stream.Write(rawJson);
+        for (var i = rawJson.Length; i < jsonLength; i++) stream.WriteByte(0x20);
+
+        BinaryPrimitives.WriteUInt32LittleEndian(chunkHeader[..4], checked((uint)binaryLength));
+        BinaryPrimitives.WriteUInt32LittleEndian(chunkHeader[4..8], 0x004E4942);
+        stream.Write(chunkHeader);
+        stream.SetLength(totalLength);
     }
 }

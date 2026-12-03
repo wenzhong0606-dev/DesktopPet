@@ -70,9 +70,12 @@ public partial class AvatarManagerWindow : Window
     private void UpdateButtons()
     {
         var selected = AvatarListBox.SelectedItem as AvatarProfile;
-        SetActiveButton.IsEnabled = selected is not null;
+        SetActiveButton.IsEnabled = selected is not null &&
+            (selected.IsBuiltIn || _catalog.ResolveImagePath(selected.Id) is not null);
         EditPersonaButton.IsEnabled = selected is not null;
         DeleteButton.IsEnabled = selected is { IsBuiltIn: false };
+        Preview3DButton.IsEnabled = selected is { Has3DModel: true } &&
+            _catalog.ResolveModelPath(selected.Id) is not null;
     }
 
     private void Import_Click(object sender, RoutedEventArgs e)
@@ -117,6 +120,84 @@ public partial class AvatarManagerWindow : Window
             AppLogger.Log("Unable to import a local avatar image.", exception);
             StatusText.Text = exception.Message;
         }
+    }
+
+    private void ImportModel_Click(object sender, RoutedEventArgs e)
+    {
+        if (ModelRightsConfirmedCheckBox.IsChecked != true)
+        {
+            StatusText.Text = "导入前请确认你拥有模型使用权或已获得作者授权。";
+            return;
+        }
+
+        var dialog = new WpfOpenFileDialog
+        {
+            Title = "选择要导入的单文件 GLB 2.0 模型",
+            Filter = "GLB 2.0 模型 (*.glb)|*.glb",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        var name = AvatarNameTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            name = Path.GetFileNameWithoutExtension(dialog.FileName);
+        var species = (SpeciesComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "custom";
+
+        try
+        {
+            var importer = new GlbAvatarImportService(_catalog, AppLogger.Log);
+            AvatarProfile imported;
+            try
+            {
+                imported = importer.Import(dialog.FileName, name, species, ModelLicenseTextBox.Text);
+            }
+            catch (GlbResourceWarningException warning)
+            {
+                var prompt = warning.Inspection.WarningMessage + "\n\n" +
+                    warning.Inspection.MetricsSummary +
+                    "\n\n模型已通过安全检查，但可能增加桌宠的内存和显卡负担。仍要继续导入吗？";
+                if (WpfMessageBox.Show(
+                    this, prompt, "模型资源较大",
+                    WpfMessageBoxButton.YesNo, WpfMessageBoxImage.Warning) != WpfMessageBoxResult.Yes)
+                {
+                    StatusText.Text = "已取消导入；未创建角色记录。";
+                    return;
+                }
+
+                imported = importer.Import(
+                    dialog.FileName, name, species, ModelLicenseTextBox.Text,
+                    allowResourceWarnings: true);
+            }
+
+            AvatarNameTextBox.Text = imported.Name;
+            RefreshAvatars(imported.Id);
+            StatusText.Text = "GLB 已通过本地安全校验并保存。可独立预览；当前不会替换正在使用的桌宠。";
+            ModelRightsConfirmedCheckBox.IsChecked = false;
+        }
+        catch (Exception exception)
+        {
+            AppLogger.Log("Unable to import a local GLB avatar model.", exception);
+            StatusText.Text = exception.Message;
+        }
+    }
+
+    private void Preview3D_Click(object sender, RoutedEventArgs e)
+    {
+        if (AvatarListBox.SelectedItem is not AvatarProfile selected) return;
+        var modelPath = _catalog.ResolveModelPath(selected.Id);
+        if (string.IsNullOrWhiteSpace(modelPath))
+        {
+            StatusText.Text = "找不到已导入的 GLB 文件。";
+            return;
+        }
+
+        var preview = new ThreeDPreviewWindow(modelPath, _catalog.AvatarsDirectory)
+        {
+            Owner = this
+        };
+        preview.Show();
+        preview.Activate();
     }
 
     private static void ValidateImageCanBeDecoded(string imagePath)
@@ -193,7 +274,7 @@ public partial class AvatarManagerWindow : Window
 
         var answer = WpfMessageBox.Show(
             this,
-            $"确定删除本地角色「{selected.Name}」吗？此操作会删除该角色复制到本机的图片文件。",
+            $"确定删除本地角色「{selected.Name}」吗？此操作会删除该角色复制到本机的图片和/或 3D 模型文件。",
             "删除角色",
             WpfMessageBoxButton.YesNo,
             WpfMessageBoxImage.Warning);

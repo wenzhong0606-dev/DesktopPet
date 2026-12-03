@@ -8,7 +8,7 @@ using BichonDesktopPet.Core.Models;
 namespace BichonDesktopPet.Core.Services;
 
 /// <summary>
-/// Stores the local avatar catalog and imported image files.
+/// Stores the local avatar catalog and imported image/GLB files.
 /// Built-in avatar art remains in the application Assets folder; imported files
 /// are copied into LocalAppData and never modify the repository assets.
 /// </summary>
@@ -16,7 +16,8 @@ public sealed class AvatarCatalogService
 {
     public const string DefaultAvatarId = "bichon";
     public const long MaximumImageBytes = 20 * 1024 * 1024;
-    public const int CurrentSchemaVersion = 2;
+    public const long MaximumModelBytes = 100L * 1024 * 1024;
+    public const int CurrentSchemaVersion = 3;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -61,6 +62,8 @@ public sealed class AvatarCatalogService
     }
 
     public string CatalogPath => _catalogPath;
+
+    public string AvatarsDirectory => _avatarsDirectory;
 
     public IReadOnlyList<AvatarProfile> Load()
     {
@@ -131,6 +134,8 @@ public sealed class AvatarCatalogService
         {
             return null;
         }
+
+        if (string.IsNullOrWhiteSpace(profile.ImagePath)) return null;
 
         var root = profile.IsBuiltIn ? _assetsDirectory : _avatarsDirectory;
         var relativePath = profile.ImagePath.Replace('/', Path.DirectorySeparatorChar);
@@ -230,6 +235,92 @@ public sealed class AvatarCatalogService
                 Report("Unable to clean up an incomplete avatar import.", cleanupException);
             }
 
+            throw;
+        }
+    }
+
+    public string? ResolveModelPath(string id)
+    {
+        var profile = GetAvatar(id);
+        if (profile is null || profile.IsBuiltIn || !IsSafeCustomModelPath(profile.Id, profile.ModelPath))
+            return null;
+
+        var fullPath = Path.GetFullPath(Path.Combine(
+            _avatarsDirectory,
+            profile.ModelPath.Replace('/', Path.DirectorySeparatorChar)));
+        if (!IsWithinDirectory(_avatarsDirectory, fullPath))
+        {
+            Report($"Avatar '{profile.Id}' contains an invalid model path.", null);
+            return null;
+        }
+
+        return File.Exists(fullPath) ? fullPath : null;
+    }
+
+    public AvatarProfile ImportModel(string sourcePath, string displayName, string species, string modelLicense)
+    {
+        EnsureLoaded();
+        if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+            throw new FileNotFoundException("找不到所选 GLB 模型文件。", sourcePath);
+        if (sourcePath.StartsWith(@"\\", StringComparison.Ordinal) || sourcePath.StartsWith("//", StringComparison.Ordinal))
+            throw new InvalidDataException("3D 模型只能从本机磁盘导入，不接受网络共享路径。");
+        if (!string.Equals(Path.GetExtension(sourcePath), ".glb", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("目前只支持单文件 GLB 2.0 模型。");
+
+        var sourceInfo = new FileInfo(sourcePath);
+        if (sourceInfo.Length < 28 || sourceInfo.Length > MaximumModelBytes)
+            throw new InvalidDataException("GLB 文件必须在 28 字节到 100 MiB 之间。");
+
+        Span<byte> header = stackalloc byte[12];
+        using (var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            stream.ReadExactly(header);
+        if (System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header[..4]) != 0x46546C67 ||
+            System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header[4..8]) != 2 ||
+            System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header[8..12]) != sourceInfo.Length)
+            throw new InvalidDataException("文件头不是有效的 GLB 2.0 模型。");
+
+        var normalizedName = displayName?.Trim() ?? string.Empty;
+        if (normalizedName.Length is < 1 or > 40)
+            throw new ArgumentException("角色名称长度必须为 1 到 40 个字符。", nameof(displayName));
+        var normalizedSpecies = string.IsNullOrWhiteSpace(species) ? "custom" : species.Trim();
+        if (normalizedSpecies.Length > 24)
+            throw new ArgumentException("角色类型不能超过 24 个字符。", nameof(species));
+        var normalizedLicense = modelLicense?.Trim() ?? string.Empty;
+        if (normalizedLicense.Length > 120)
+            throw new ArgumentException("模型来源/授权说明不能超过 120 个字符。", nameof(modelLicense));
+
+        var id = Guid.NewGuid().ToString("N");
+        var avatarFolder = Path.Combine(_avatarsDirectory, id);
+        Directory.CreateDirectory(avatarFolder);
+        try
+        {
+            var destinationPath = Path.Combine(avatarFolder, "model.glb");
+            File.Copy(sourcePath, destinationPath, overwrite: false);
+            var profile = new AvatarProfile
+            {
+                Id = id,
+                Name = normalizedName,
+                Species = normalizedSpecies,
+                Breed = string.Empty,
+                Persona = PersonaProfileValidator.CreateDefault(),
+                ImagePath = string.Empty,
+                ModelPath = id + "/model.glb",
+                ModelLicense = normalizedLicense,
+                IsBuiltIn = false,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+            _avatars.Add(profile);
+            if (!SaveCatalog())
+            {
+                _avatars.RemoveAll(item => item.Id == id);
+                throw new IOException("无法保存角色清单，请检查本地目录权限和应用日志。");
+            }
+            return Clone(profile);
+        }
+        catch
+        {
+            try { if (Directory.Exists(avatarFolder)) Directory.Delete(avatarFolder, recursive: true); }
+            catch (Exception cleanupException) { Report("Unable to clean up an incomplete GLB avatar import.", cleanupException); }
             throw;
         }
     }
@@ -376,11 +467,15 @@ public sealed class AvatarCatalogService
             if (profile is null ||
                 string.Equals(profile.Id, DefaultAvatarId, StringComparison.OrdinalIgnoreCase) ||
                 profile.IsBuiltIn ||
-                !Guid.TryParseExact(profile.Id, "N", out _) ||
-                !IsSafeCustomImagePath(profile.Id, profile.ImagePath))
+                !Guid.TryParseExact(profile.Id, "N", out _))
             {
                 continue;
             }
+
+            var safeImagePath = IsSafeCustomImagePath(profile.Id, profile.ImagePath) ? profile.ImagePath : string.Empty;
+            var safeModelPath = IsSafeCustomModelPath(profile.Id, profile.ModelPath) ? profile.ModelPath : string.Empty;
+            if (string.IsNullOrWhiteSpace(safeImagePath) && string.IsNullOrWhiteSpace(safeModelPath))
+                continue;
 
             if (normalized.Any(item => string.Equals(item.Id, profile.Id, StringComparison.OrdinalIgnoreCase)))
             {
@@ -412,7 +507,9 @@ public sealed class AvatarCatalogService
                 Species = species,
                 Breed = breed,
                 Persona = PersonaProfileValidator.NormalizeOrDefault(profile.Persona),
-                ImagePath = profile.ImagePath,
+                ImagePath = safeImagePath,
+                ModelPath = safeModelPath,
+                ModelLicense = profile.ModelLicense is { Length: <= 120 } license ? license.Trim() : string.Empty,
                 IsBuiltIn = false,
                 CreatedAtUtc = profile.CreatedAtUtc == default ? DateTime.UtcNow : profile.CreatedAtUtc
             });
@@ -432,6 +529,13 @@ public sealed class AvatarCatalogService
         IsBuiltIn = true,
         CreatedAtUtc = DateTime.UnixEpoch
     };
+
+    private static bool IsSafeCustomModelPath(string id, string modelPath)
+    {
+        if (string.IsNullOrWhiteSpace(modelPath)) return false;
+        var normalized = modelPath.Replace('\\', '/');
+        return string.Equals(normalized, id + "/model.glb", StringComparison.Ordinal);
+    }
 
     private static bool IsSafeCustomImagePath(string id, string imagePath)
     {
@@ -560,6 +664,8 @@ public sealed class AvatarCatalogService
         Breed = profile.Breed,
         Persona = PersonaProfileValidator.NormalizeOrDefault(profile.Persona),
         ImagePath = profile.ImagePath,
+        ModelPath = profile.ModelPath,
+        ModelLicense = profile.ModelLicense,
         IsBuiltIn = profile.IsBuiltIn,
         CreatedAtUtc = profile.CreatedAtUtc
     };

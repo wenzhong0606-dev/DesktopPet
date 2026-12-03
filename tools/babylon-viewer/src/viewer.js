@@ -31,6 +31,7 @@ let scene;
 let camera;
 let currentContainer = null;
 let currentLod = "lod0";
+let importedModelMode = false;
 let activeAnimation = null;
 let paused = false;
 let disposed = false;
@@ -161,24 +162,28 @@ function renderMorphControls(meshes) {
 }
 
 async function loadModel(lod) {
-  if (disposed || !modelFiles[lod]) return;
-  setLoading(true, "正在加载 " + lod.toUpperCase() + " 模型、PBR 纹理、骨骼和动画…");
-  setStatus("正在加载 " + lod.toUpperCase() + "…");
+  if (disposed || !modelFiles[lod]) return false;
+  return loadModelFromSource("./", "runtime/" + modelFiles[lod], lod);
+}
+
+async function loadModelFromSource(rootUrl, fileName, label) {
+  setLoading(true, "正在加载 " + label.toUpperCase() + " 模型、PBR 纹理、骨骼和动画…");
+  setStatus("正在加载 " + label.toUpperCase() + "…");
   lod0Button.disabled = true;
   lod1Button.disabled = true;
 
   let nextContainer = null;
   try {
     nextContainer = await SceneLoader.LoadAssetContainerAsync(
-      "./",
-      "runtime/" + modelFiles[lod],
+      rootUrl,
+      fileName,
       scene,
       undefined,
       ".glb",
     );
     if (disposed) {
       nextContainer.dispose();
-      return;
+      return false;
     }
 
     nextContainer.addAllToScene();
@@ -186,7 +191,7 @@ async function loadModel(lod) {
 
     const previousContainer = currentContainer;
     currentContainer = nextContainer;
-    currentLod = lod;
+    currentLod = label;
     activeAnimation = null;
     paused = false;
     pauseButton.textContent = "暂停动作";
@@ -196,24 +201,47 @@ async function loadModel(lod) {
     const idle = currentContainer.animationGroups.find((group) => group.name.toLowerCase() === "idle");
     const first = idle ?? currentContainer.animationGroups[0];
     if (first) selectAnimation(first.name);
-    else setStatus("模型已加载 · " + lod.toUpperCase() + " · 未发现动画片段");
+    else setStatus("模型已加载 · " + label.toUpperCase() + " · 未发现动画片段");
 
     if (previousContainer) {
       previousContainer.removeAllFromScene();
       previousContainer.dispose();
     }
 
-    lod0Button.classList.toggle("active", lod === "lod0");
-    lod1Button.classList.toggle("active", lod === "lod1");
+    lod0Button.classList.toggle("active", label === "lod0");
+    lod1Button.classList.toggle("active", label === "lod1");
     setLoading(false);
+    return true;
   } catch (error) {
-    if (nextContainer && nextContainer !== currentContainer) nextContainer.dispose();
+    if (nextContainer && nextContainer !== currentContainer) {
+      nextContainer.removeAllFromScene();
+      nextContainer.dispose();
+    }
     setLoading(true, error instanceof Error ? error.message : String(error));
     setStatus("模型加载失败，请查看错误信息。", true);
+    return false;
   } finally {
     lod0Button.disabled = false;
     lod1Button.disabled = false;
   }
+}
+
+async function loadImportedModel(relativePath) {
+  if (!/^[0-9a-f]{32}\/model\.glb$/i.test(relativePath)) {
+    throw new Error("导入模型相对路径不符合本地角色库格式。");
+  }
+
+  const avatarId = relativePath.split("/")[0];
+  importedModelMode = true;
+  lod0Button.hidden = true;
+  lod1Button.hidden = true;
+
+  const loaded = await loadModelFromSource(
+    "https://desktop-pet-avatars.local/" + avatarId + "/",
+    "model.glb",
+    "imported",
+  );
+  if (!loaded) throw new Error("Babylon.js 无法加载该 GLB 模型。");
 }
 
 function updateDiagnostics() {
@@ -320,7 +348,7 @@ async function start() {
         return changed;
       },
       async setLod(lod) {
-        if (!modelFiles[lod]) return false;
+        if (importedModelMode || !modelFiles[lod]) return false;
         await loadModel(lod);
         return currentLod === lod;
       },
@@ -337,7 +365,9 @@ async function start() {
       dispose,
     };
 
-    await loadModel("lod0");
+    const requestedModel = new URLSearchParams(window.location.search).get("model");
+    if (requestedModel) await loadImportedModel(requestedModel);
+    else await loadModel("lod0");
   } catch (error) {
     setLoading(true, error instanceof Error ? error.message : String(error));
     setStatus("WebGL2 / Babylon.js 初始化失败。", true);

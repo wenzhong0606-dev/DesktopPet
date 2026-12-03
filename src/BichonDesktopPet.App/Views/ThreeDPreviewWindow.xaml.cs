@@ -9,10 +9,14 @@ namespace BichonDesktopPet.App.Views;
 
 public partial class ThreeDPreviewWindow : Window
 {
+    private readonly string? _requestedModelPath;
+    private readonly string? _userAvatarsDirectory;
     private bool _rendererDisposed;
 
-    public ThreeDPreviewWindow()
+    public ThreeDPreviewWindow(string? requestedModelPath = null, string? userAvatarsDirectory = null)
     {
+        _requestedModelPath = requestedModelPath;
+        _userAvatarsDirectory = userAvatarsDirectory;
         InitializeComponent();
         Dispatcher.UnhandledException += Dispatcher_UnhandledException;
     }
@@ -26,9 +30,36 @@ public partial class ThreeDPreviewWindow : Window
             if (!runtime.IsAvailable) return;
 
             var assetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "3d");
-            var modelPath = Path.Combine(assetDirectory, "runtime", "desktop_pet_runtime_lod0.glb");
+            var isImportedModel = !string.IsNullOrWhiteSpace(_requestedModelPath);
+            var modelPath = isImportedModel
+                ? Path.GetFullPath(_requestedModelPath!)
+                : Path.Combine(assetDirectory, "runtime", "desktop_pet_runtime_lod0.glb");
             var viewerPath = Path.Combine(assetDirectory, "babylon-preview.html");
             var bundlePath = Path.Combine(assetDirectory, "babylon-viewer.bundle.js");
+            string? importedModelRelativePath = null;
+
+            if (isImportedModel)
+            {
+                if (string.IsNullOrWhiteSpace(_userAvatarsDirectory))
+                    throw new InvalidOperationException("缺少本地角色模型存储目录。");
+                var avatarsRoot = Path.GetFullPath(_userAvatarsDirectory);
+                var rootPrefix = avatarsRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                    + Path.DirectorySeparatorChar;
+                if (!modelPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("模型路径不在本地角色库目录内。");
+
+                var modelDirectory = new DirectoryInfo(Path.GetDirectoryName(modelPath)!);
+                var modelFile = new FileInfo(modelPath);
+                if ((modelDirectory.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                    (modelFile.Attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("不允许通过符号链接或重解析点加载外部模型文件。");
+
+                importedModelRelativePath = Path.GetRelativePath(avatarsRoot, modelPath).Replace('\\', '/');
+                var segments = importedModelRelativePath.Split('/');
+                if (segments.Length != 2 || !Guid.TryParseExact(segments[0], "N", out _) ||
+                    !string.Equals(segments[1], "model.glb", StringComparison.Ordinal))
+                    throw new InvalidDataException("模型相对路径格式无效。");
+            }
 
             var inspection = GlbAssetInspector.InspectFile(modelPath);
             if (!inspection.IsValid)
@@ -57,11 +88,24 @@ public partial class ThreeDPreviewWindow : Window
             core.Settings.IsWebMessageEnabled = false;
             core.SetVirtualHostNameToFolderMapping(
                 "desktop-pet.local", assetDirectory, CoreWebView2HostResourceAccessKind.DenyCors);
+            if (isImportedModel)
+            {
+                core.SetVirtualHostNameToFolderMapping(
+                    "desktop-pet-avatars.local",
+                    _userAvatarsDirectory!,
+                    CoreWebView2HostResourceAccessKind.Allow);
+            }
             core.NavigationCompleted += (_, args) =>
             {
                 if (args.IsSuccess)
                 {
-                    RuntimeStatusText.Text = runtime.Message + " · Babylon.js 页面已加载；请检查 PBR、骨骼、Morph 和动画。";
+                    RuntimeStatusText.Text = runtime.Message + (isImportedModel
+                        ? " · 用户导入模型已加载；请检查材质、骨骼、Morph 和动画。"
+                        : " · Babylon.js 页面已加载；请检查 PBR、骨骼、Morph 和动画。") +
+                        Environment.NewLine + inspection.MetricsSummary +
+                        (inspection.RequiresConfirmation
+                            ? Environment.NewLine + inspection.WarningMessage
+                            : string.Empty);
                 }
                 else
                 {
@@ -76,8 +120,13 @@ public partial class ThreeDPreviewWindow : Window
             };
 
             Renderer.Visibility = Visibility.Visible;
-            core.Navigate("https://desktop-pet.local/babylon-preview.html");
-            RuntimeStatusText.Text = runtime.Message + " · Runtime GLB 结构检查通过，正在加载 Babylon.js 本地渲染器。";
+            var previewUrl = "https://desktop-pet.local/babylon-preview.html";
+            if (importedModelRelativePath is not null)
+                previewUrl += "?model=" + Uri.EscapeDataString(importedModelRelativePath);
+            core.Navigate(previewUrl);
+            RuntimeStatusText.Text = runtime.Message + (isImportedModel
+                ? " · 用户 GLB 结构和资源预算检查通过，正在加载本地预览。"
+                : " · Runtime GLB 结构检查通过，正在加载 Babylon.js 本地渲染器。");
         }
         catch (Exception exception)
         {

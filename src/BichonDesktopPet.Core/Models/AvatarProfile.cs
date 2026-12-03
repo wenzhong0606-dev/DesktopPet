@@ -1,11 +1,11 @@
+using System;
 using System.Text.Json.Serialization;
 
 namespace BichonDesktopPet.Core.Models;
 
 /// <summary>
-/// Metadata for one locally available image-based desktop companion.
-/// ImagePath is relative to the packaged Assets folder for built-in avatars,
-/// or relative to the user's avatars folder for imported avatars.
+/// Metadata for one locally available desktop companion.
+/// ImagePath and ModelPath are optional relative paths to packaged or imported assets.
 /// </summary>
 public sealed class AvatarProfile
 {
@@ -45,6 +45,18 @@ public sealed class AvatarProfile
     };
 
     public string ImagePath { get; set; } = string.Empty;
+
+    /// <summary>Optional self-contained GLB 2.0 model path relative to the avatar storage root.</summary>
+    public string ModelPath { get; set; } = string.Empty;
+
+    /// <summary>Optional user-provided source or license note for the imported model.</summary>
+    public string ModelLicense { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public bool Has3DModel => !string.IsNullOrWhiteSpace(ModelPath);
+
+    [JsonIgnore]
+    public string AssetTypeDisplay => Has3DModel ? "含 3D 模型" : "图片角色";
 
     public bool IsBuiltIn { get; set; }
 

@@ -1,35 +1,104 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace BichonDesktopPet.App.Services;
 
-public sealed record GlbInspectionResult(bool IsValid, string Message, long FileSizeBytes);
+public sealed record GlbInspectionResult(
+    bool IsValid,
+    string Message,
+    long FileSizeBytes,
+    int NodeCount = 0,
+    int MeshCount = 0,
+    int VertexCount = 0,
+    int TriangleCount = 0,
+    int PrimitiveCount = 0,
+    int SkinCount = 0,
+    int JointCount = 0,
+    int AnimationCount = 0,
+    int AnimationChannelCount = 0,
+    int MorphTargetCount = 0,
+    int ImageCount = 0,
+    long EstimatedTextureMemoryBytes = 0,
+    long EstimatedGeometryMemoryBytes = 0,
+    bool RequiresConfirmation = false,
+    string WarningMessage = "")
+{
+    public long EstimatedTotalGraphicsMemoryBytes =>
+        checked(EstimatedTextureMemoryBytes + EstimatedGeometryMemoryBytes);
+
+    public string MetricsSummary =>
+        $"文件 {FileSizeBytes / 1024d / 1024d:F1} MiB · {VertexCount:N0} 顶点 · {TriangleCount:N0} 三角面 · " +
+        $"{JointCount:N0} 骨骼关节 · {AnimationCount:N0} 动画 · {MorphTargetCount:N0} Morph · " +
+        $"纹理估算 {EstimatedTextureMemoryBytes / 1024d / 1024d:F1} MiB · " +
+        $"几何估算 {EstimatedGeometryMemoryBytes / 1024d / 1024d:F1} MiB · " +
+        $"合计 {EstimatedTotalGraphicsMemoryBytes / 1024d / 1024d:F1} MiB";
+}
 
 public static class GlbAssetInspector
 {
     private const uint GlbMagic = 0x46546C67;
     private const uint JsonChunkType = 0x4E4F534A;
     private const uint BinaryChunkType = 0x004E4942;
-    private const long MaximumFileBytes = 20L * 1024 * 1024;
-    private const int MaximumJsonBytes = 4 * 1024 * 1024;
-    private const int MaximumAccessorCount = 512;
-    private const int MaximumBufferViewCount = 512;
+
+    public const long SoftWarningFileBytes = 20L * 1024 * 1024;
+    public const long MaximumFileBytes = 100L * 1024 * 1024;
+    public const long SoftWarningTextureMemoryBytes = 128L * 1024 * 1024;
+    public const long MaximumTextureMemoryBytes = 256L * 1024 * 1024;
+    public const long SoftWarningGeometryMemoryBytes = 128L * 1024 * 1024;
+    public const long MaximumGeometryMemoryBytes = 256L * 1024 * 1024;
+    public const long SoftWarningTotalMemoryBytes = 192L * 1024 * 1024;
+    public const long MaximumTotalMemoryBytes = 384L * 1024 * 1024;
+
+    private const int MaximumJsonBytes = 8 * 1024 * 1024;
+    private const int MaximumNodeCount = 512;
+    private const int MaximumMeshCount = 128;
+    private const int MaximumAccessorCount = 2048;
+    private const int MaximumBufferViewCount = 2048;
+    private const int MaximumMaterialCount = 64;
+    private const int MaximumImageCount = 16;
+    private const int MaximumTextureCount = 16;
+    private const int MaximumImageDimension = 4096;
+    private const int MaximumPrimitiveCount = 256;
+    private const int SoftWarningVertexCount = 500_000;
+    private const int MaximumVertexCount = 1_000_000;
+    private const int SoftWarningTriangleCount = 250_000;
+    private const int MaximumTriangleCount = 500_000;
+    private const int MaximumSkinCount = 8;
+    private const int MaximumJointsPerSkin = 256;
+    private const int MaximumTotalJointCount = 512;
+    private const int MaximumAnimationCount = 32;
+    private const int MaximumAnimationChannelCount = 512;
+    private const int MaximumAnimationKeyframeCount = 500_000;
+    private const int MaximumMorphTargetsPerPrimitive = 32;
+    private const int MaximumTotalMorphTargets = 256;
+
+    private static readonly HashSet<string> UnsupportedExtensions = new(StringComparer.Ordinal)
+    {
+        "KHR_draco_mesh_compression",
+        "EXT_meshopt_compression",
+        "KHR_texture_basisu",
+        "EXT_texture_webp"
+    };
 
     public static GlbInspectionResult InspectFile(string path)
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(path)) return Invalid("模型路径为空。");
-            if (path.StartsWith(@"\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal))
-                return Invalid("3D 预览只允许本地文件，不接受网络共享路径。");
+            if (string.IsNullOrWhiteSpace(path))
+                return Invalid("模型路径为空。");
+            if (path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal))
+                return Invalid("只允许导入本机文件，不接受网络共享路径。");
 
             var fullPath = Path.GetFullPath(path);
             var file = new FileInfo(fullPath);
-            if (!file.Exists) return Invalid("未找到随应用打包的本地 GLB 模型。");
+            if (!file.Exists)
+                return Invalid("未找到 GLB 文件。");
             if (file.Length < 28 || file.Length > MaximumFileBytes)
-                return Invalid("GLB 文件大小不在允许范围内。", file.Length);
+                return Invalid($"GLB 文件必须在 28 字节至 {MaximumFileBytes / 1024 / 1024} MiB 之间。", file.Length);
 
             using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             Span<byte> header = stackalloc byte[12];
@@ -44,92 +113,535 @@ public static class GlbAssetInspector
             Span<byte> chunkHeader = stackalloc byte[8];
             stream.ReadExactly(chunkHeader);
             var jsonLength = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[..4]));
-            var jsonType = BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[4..8]);
-            if (jsonType != JsonChunkType || jsonLength < 2 || jsonLength > MaximumJsonBytes ||
-                jsonLength % 4 != 0 || stream.Position + jsonLength + 8 > stream.Length)
-                return Invalid("GLB JSON 数据块无效或超出限制。", file.Length);
+            if (BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[4..8]) != JsonChunkType ||
+                jsonLength < 2 || jsonLength > MaximumJsonBytes || jsonLength % 4 != 0 ||
+                stream.Position + jsonLength + 8 > stream.Length)
+                return Invalid("GLB JSON 数据块无效或超过 8 MiB。", file.Length);
 
             var jsonBytes = new byte[jsonLength];
             stream.ReadExactly(jsonBytes);
-            using var document = JsonDocument.Parse(jsonBytes, new JsonDocumentOptions { MaxDepth = 32 });
+            using var document = JsonDocument.Parse(jsonBytes, new JsonDocumentOptions { MaxDepth = 64 });
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return Invalid("GLB JSON 根节点无效。");
             if (!root.TryGetProperty("asset", out var asset) ||
-                !asset.TryGetProperty("version", out var version) || version.GetString() != "2.0")
-                return Invalid("模型不是有效的 glTF 2.0 资产。", file.Length);
+                asset.ValueKind != JsonValueKind.Object ||
+                !asset.TryGetProperty("version", out var version) ||
+                version.ValueKind != JsonValueKind.String ||
+                version.GetString() != "2.0")
+                return Invalid("模型不是有效的 glTF 2.0 资产。");
+
             if (!root.TryGetProperty("buffers", out var buffers) ||
                 buffers.ValueKind != JsonValueKind.Array || buffers.GetArrayLength() != 1)
-                return Invalid("只允许一个内嵌 GLB 二进制缓冲区。", file.Length);
+                return Invalid("只允许一个自包含 GLB 二进制缓冲区。");
             var buffer = buffers[0];
-            if (buffer.TryGetProperty("uri", out _))
-                return Invalid("模型引用了外部资源 URI，已拒绝加载。", file.Length);
-            if (root.TryGetProperty("extensionsRequired", out var extensions) &&
-                (extensions.ValueKind != JsonValueKind.Array || extensions.GetArrayLength() > 0))
-                return Invalid("模型声明了当前桌宠加载配置不支持的必需扩展。", file.Length);
-            if (!HasBoundedArray(root, "nodes", 1, 128) ||
-                !HasBoundedArray(root, "meshes", 1, 64) ||
+            if (buffer.ValueKind != JsonValueKind.Object || buffer.TryGetProperty("uri", out _))
+                return Invalid("模型引用了外部资源 URI，已拒绝加载。");
+
+            if (root.TryGetProperty("extensionsRequired", out var requiredExtensions) &&
+                (requiredExtensions.ValueKind != JsonValueKind.Array || requiredExtensions.GetArrayLength() > 0))
+                return Invalid("模型声明了当前本地运行时不支持的必需扩展。");
+            if (root.TryGetProperty("extensionsUsed", out var usedExtensions))
+            {
+                if (usedExtensions.ValueKind != JsonValueKind.Array)
+                    return Invalid("模型扩展声明无效。");
+                foreach (var extension in usedExtensions.EnumerateArray())
+                {
+                    if (extension.ValueKind != JsonValueKind.String)
+                        return Invalid("模型扩展名称无效。");
+                    if (UnsupportedExtensions.Contains(extension.GetString()!))
+                        return Invalid("模型使用了当前本地运行时没有解码器的压缩扩展。");
+                }
+            }
+
+            if (!HasBoundedArray(root, "nodes", 1, MaximumNodeCount) ||
+                !HasBoundedArray(root, "meshes", 1, MaximumMeshCount) ||
                 !HasBoundedArray(root, "accessors", 1, MaximumAccessorCount) ||
                 !HasBoundedArray(root, "bufferViews", 1, MaximumBufferViewCount) ||
-                !HasBoundedArray(root, "materials", 0, 32) ||
-                !HasBoundedArray(root, "animations", 0, 16))
-                return Invalid("模型节点、网格、材质、访问器或缓冲视图数量超出预览限制。", file.Length);
-
-            if (root.TryGetProperty("images", out var images) &&
-                (images.ValueKind != JsonValueKind.Array || images.GetArrayLength() > 8))
-                return Invalid("模型图像数量或声明无效。", file.Length);
+                !HasBoundedArray(root, "materials", 0, MaximumMaterialCount) ||
+                !HasBoundedArray(root, "animations", 0, MaximumAnimationCount) ||
+                !HasBoundedArray(root, "skins", 0, MaximumSkinCount) ||
+                !HasBoundedArray(root, "textures", 0, MaximumTextureCount) ||
+                !HasBoundedArray(root, "images", 0, MaximumImageCount))
+                return Invalid("模型节点、网格、材质、纹理、骨架或访问器数量超出导入限制。");
 
             stream.ReadExactly(chunkHeader);
             var binaryLength = BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[..4]);
-            var binaryType = BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[4..8]);
-            if (binaryType != BinaryChunkType || binaryLength == 0 ||
-                binaryLength % 4 != 0 || stream.Position + binaryLength != stream.Length)
+            if (BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[4..8]) != BinaryChunkType ||
+                binaryLength == 0 || binaryLength % 4 != 0 ||
+                stream.Position + binaryLength != stream.Length)
                 return Invalid("GLB BIN 数据块无效。", file.Length);
-            if (!buffer.TryGetProperty("byteLength", out var declaredLength) ||
-                declaredLength.GetInt64() <= 0 || declaredLength.GetInt64() > binaryLength)
+            var binaryDataOffset = stream.Position;
+
+            if (!buffer.TryGetProperty("byteLength", out var declaredLengthElement) ||
+                !declaredLengthElement.TryGetInt64(out var declaredBufferLength) ||
+                declaredBufferLength <= 0 || declaredBufferLength > binaryLength ||
+                binaryLength - declaredBufferLength > 3)
                 return Invalid("GLB 二进制缓冲区长度声明无效。", file.Length);
 
             var bufferViews = root.GetProperty("bufferViews");
             foreach (var view in bufferViews.EnumerateArray())
             {
-                var bufferIndex = view.TryGetProperty("buffer", out var bufferElement) ? bufferElement.GetInt32() : 0;
-                var byteOffset = view.TryGetProperty("byteOffset", out var offsetElement) ? offsetElement.GetInt64() : 0;
-                if (!view.TryGetProperty("byteLength", out var lengthElement))
-                    return Invalid("GLB 缓冲视图缺少长度声明。", file.Length);
-                var byteLength = lengthElement.GetInt64();
-                if (bufferIndex != 0 || byteOffset < 0 || byteLength <= 0 || byteOffset + byteLength > declaredLength.GetInt64())
-                    return Invalid("GLB 缓冲视图引用越界或外部缓冲区。", file.Length);
+                if (view.ValueKind != JsonValueKind.Object)
+                    return Invalid("GLB 缓冲视图结构无效。");
+                var bufferIndex = view.TryGetProperty("buffer", out var bufferElement) ? GetInt32(bufferElement, -1) : 0;
+                var byteOffset = view.TryGetProperty("byteOffset", out var offsetElement) ? GetInt64(offsetElement, -1) : 0;
+                var byteLength = view.TryGetProperty("byteLength", out var lengthElement) ? GetInt64(lengthElement, -1) : -1;
+                if (bufferIndex != 0 || byteOffset < 0 || byteLength <= 0 ||
+                    byteOffset > declaredBufferLength || byteLength > declaredBufferLength - byteOffset)
+                    return Invalid("GLB 缓冲视图引用越界或外部缓冲区。");
                 if (view.TryGetProperty("byteStride", out var strideElement))
                 {
-                    var stride = strideElement.GetInt32();
+                    var stride = GetInt32(strideElement, -1);
                     if (stride < 4 || stride > 252 || stride % 4 != 0)
-                        return Invalid("GLB 缓冲视图步长无效。", file.Length);
+                        return Invalid("GLB 缓冲视图步长无效。");
                 }
             }
 
-            if (root.TryGetProperty("images", out images))
+            var accessors = root.GetProperty("accessors");
+            foreach (var accessor in accessors.EnumerateArray())
             {
-                foreach (var image in images.EnumerateArray())
+                if (accessor.ValueKind != JsonValueKind.Object ||
+                    !accessor.TryGetProperty("count", out var countElement) ||
+                    !countElement.TryGetInt32(out var accessorCount) ||
+                    accessorCount < 1 || accessorCount > 2_000_000 ||
+                    !accessor.TryGetProperty("componentType", out var componentElement) ||
+                    GetInt32(componentElement, -1) is not (5120 or 5121 or 5122 or 5123 or 5125 or 5126) ||
+                    !accessor.TryGetProperty("type", out var typeElement) ||
+                    typeElement.ValueKind != JsonValueKind.String ||
+                    typeElement.GetString() is not ("SCALAR" or "VEC2" or "VEC3" or "VEC4" or "MAT2" or "MAT3" or "MAT4"))
+                    return Invalid("模型访问器格式无效或数量超出限制。");
+                if (accessor.TryGetProperty("sparse", out _))
+                    return Invalid("当前导入版本暂不支持 Sparse Accessor。");
+
+                var accessorViewIndex = accessor.TryGetProperty("bufferView", out var accessorView)
+                    ? GetInt32(accessorView, -1)
+                    : -1;
+                if (accessorViewIndex < 0 || accessorViewIndex >= bufferViews.GetArrayLength())
+                    return Invalid("模型访问器缺少有效缓冲视图引用。");
+                var componentType = GetInt32(componentElement, -1);
+                var componentBytes = componentType is 5120 or 5121 ? 1 :
+                    componentType is 5122 or 5123 ? 2 : 4;
+                var elementBytes = GetAccessorElementSize(typeElement.GetString()!, componentBytes);
+                var accessorOffset = accessor.TryGetProperty("byteOffset", out var accessorOffsetElement)
+                    ? GetInt32(accessorOffsetElement, -1)
+                    : 0;
+                var view = bufferViews[accessorViewIndex];
+                var stride = view.TryGetProperty("byteStride", out var strideElement)
+                    ? GetInt32(strideElement, -1)
+                    : elementBytes;
+                var viewLength = GetInt64(view.GetProperty("byteLength"), -1);
+                if (accessorOffset < 0 || accessorOffset % componentBytes != 0 ||
+                    stride < elementBytes || stride % componentBytes != 0 || viewLength < 0)
+                    return Invalid("模型访问器偏移或步长无效。");
+                var requiredLength = checked((long)accessorOffset + (long)(accessorCount - 1) * stride + elementBytes);
+                if (requiredLength > viewLength)
+                    return Invalid("模型访问器数据长度超出其缓冲视图范围。");
+            }
+
+            var nodes = root.GetProperty("nodes");
+            var meshes = root.GetProperty("meshes");
+            var materialItems = GetOptionalArray(root, "materials");
+            foreach (var node in nodes.EnumerateArray())
+            {
+                if (node.ValueKind != JsonValueKind.Object)
+                    return Invalid("模型节点结构无效。");
+                if (node.TryGetProperty("mesh", out var meshIndex) &&
+                    (GetInt32(meshIndex, -1) < 0 || GetInt32(meshIndex, -1) >= meshes.GetArrayLength()))
+                    return Invalid("模型节点引用了不存在的网格。");
+                if (node.TryGetProperty("skin", out var skinIndex) &&
+                    (!root.TryGetProperty("skins", out var skinsForNode) ||
+                     GetInt32(skinIndex, -1) < 0 || GetInt32(skinIndex, -1) >= skinsForNode.GetArrayLength()))
+                    return Invalid("模型节点引用了不存在的骨架。");
+                if (node.TryGetProperty("children", out var children))
                 {
-                    if (image.TryGetProperty("uri", out _) ||
-                        !image.TryGetProperty("bufferView", out var imageView) ||
-                        imageView.ValueKind != JsonValueKind.Number ||
-                        imageView.GetInt32() < 0 || imageView.GetInt32() >= bufferViews.GetArrayLength() ||
-                        !image.TryGetProperty("mimeType", out var mimeType) ||
-                        mimeType.GetString() is not ("image/png" or "image/jpeg"))
-                        return Invalid("模型包含外部图像或不支持的嵌入式图像格式。", file.Length);
+                    if (children.ValueKind != JsonValueKind.Array)
+                        return Invalid("模型节点子级列表无效。");
+                    foreach (var child in children.EnumerateArray())
+                    {
+                        var childIndex = GetInt32(child, -1);
+                        if (childIndex < 0 || childIndex >= nodes.GetArrayLength())
+                            return Invalid("模型节点子级索引越界。");
+                    }
                 }
             }
 
-            return new GlbInspectionResult(true, "本地 GLB 结构检查通过（包含内嵌纹理资源）。", file.Length);
+            var primitiveCount = 0;
+            var vertexCount = 0;
+            var triangleCount = 0;
+            var morphTargetCount = 0;
+            long estimatedGeometryBytes = 0;
+            foreach (var mesh in meshes.EnumerateArray())
+            {
+                if (mesh.ValueKind != JsonValueKind.Object ||
+                    !mesh.TryGetProperty("primitives", out var primitives) ||
+                    primitives.ValueKind != JsonValueKind.Array || primitives.GetArrayLength() < 1)
+                    return Invalid("模型网格缺少有效图元。");
+
+                foreach (var primitive in primitives.EnumerateArray())
+                {
+                    primitiveCount++;
+                    if (primitiveCount > MaximumPrimitiveCount)
+                        return Invalid("模型图元数量超过 256 个的导入上限。");
+                    if (primitive.ValueKind != JsonValueKind.Object ||
+                        (primitive.TryGetProperty("mode", out var mode) && GetInt32(mode, -1) != 4))
+                        return Invalid("当前导入版本只支持三角形网格图元。");
+                    if (!primitive.TryGetProperty("attributes", out var attributes) ||
+                        attributes.ValueKind != JsonValueKind.Object ||
+                        !attributes.TryGetProperty("POSITION", out var positionAccessorElement))
+                        return Invalid("模型图元缺少 POSITION 顶点访问器。");
+
+                    foreach (var attribute in attributes.EnumerateObject())
+                    {
+                        var attributeIndex = GetInt32(attribute.Value, -1);
+                        if (attributeIndex < 0 || attributeIndex >= accessors.GetArrayLength())
+                            return Invalid("模型顶点属性引用了不存在的访问器。");
+                    }
+
+                    if (primitive.TryGetProperty("material", out var materialIndex) &&
+                        (GetInt32(materialIndex, -1) < 0 || GetInt32(materialIndex, -1) >= materialItems.Length))
+                        return Invalid("模型图元引用了不存在的材质。");
+
+                    var positionAccessorIndex = GetInt32(positionAccessorElement, -1);
+                    if (positionAccessorIndex < 0 || positionAccessorIndex >= accessors.GetArrayLength())
+                        return Invalid("模型 POSITION 访问器索引越界。");
+                    var positionAccessor = accessors[positionAccessorIndex];
+                    if (positionAccessor.GetProperty("type").GetString() != "VEC3" ||
+                        GetInt32(positionAccessor.GetProperty("componentType"), -1) != 5126)
+                        return Invalid("模型 POSITION 必须使用 FLOAT VEC3 访问器。");
+                    var primitiveVertices = GetInt32(positionAccessor.GetProperty("count"), -1);
+                    if (primitiveVertices < 3)
+                        return Invalid("模型 POSITION 顶点数量无效。");
+
+                    var indexCount = primitiveVertices;
+                    if (primitive.TryGetProperty("indices", out var indicesElement))
+                    {
+                        var indexAccessorIndex = GetInt32(indicesElement, -1);
+                        if (indexAccessorIndex < 0 || indexAccessorIndex >= accessors.GetArrayLength())
+                            return Invalid("模型图元索引访问器越界。");
+                        var indexAccessor = accessors[indexAccessorIndex];
+                        if (indexAccessor.GetProperty("type").GetString() != "SCALAR" ||
+                            GetInt32(indexAccessor.GetProperty("componentType"), -1) is not (5121 or 5123 or 5125))
+                            return Invalid("模型索引访问器格式无效。");
+                        indexCount = GetInt32(indexAccessor.GetProperty("count"), -1);
+                    }
+                    if (indexCount < 3 || indexCount % 3 != 0)
+                        return Invalid("模型三角形索引数量无效。");
+
+                    vertexCount = checked(vertexCount + primitiveVertices);
+                    triangleCount = checked(triangleCount + indexCount / 3);
+                    if (vertexCount > MaximumVertexCount)
+                        return Invalid("模型顶点数量超过 1,000,000 的导入上限。");
+                    if (triangleCount > MaximumTriangleCount)
+                        return Invalid("模型超过 500,000 个三角面的导入上限。");
+
+                    var primitiveMorphTargets = 0;
+                    if (primitive.TryGetProperty("targets", out var targets))
+                    {
+                        if (targets.ValueKind != JsonValueKind.Array ||
+                            targets.GetArrayLength() > MaximumMorphTargetsPerPrimitive)
+                            return Invalid("模型单个图元 Morph Target 数量超过 32 个。");
+                        primitiveMorphTargets = targets.GetArrayLength();
+                        foreach (var target in targets.EnumerateArray())
+                        {
+                            if (target.ValueKind != JsonValueKind.Object)
+                                return Invalid("模型 Morph Target 结构无效。");
+                            foreach (var targetAttribute in target.EnumerateObject())
+                            {
+                                var targetAccessor = GetInt32(targetAttribute.Value, -1);
+                                if (targetAccessor < 0 || targetAccessor >= accessors.GetArrayLength())
+                                    return Invalid("模型 Morph Target 引用了不存在的访问器。");
+                            }
+                        }
+                        morphTargetCount = checked(morphTargetCount + primitiveMorphTargets);
+                        if (morphTargetCount > MaximumTotalMorphTargets)
+                            return Invalid("模型总 Morph Target 数量超过 256 个。");
+                    }
+
+                    estimatedGeometryBytes = checked(
+                        estimatedGeometryBytes +
+                        (long)primitiveVertices * (48L + primitiveMorphTargets * 24L) +
+                        (long)indexCount * sizeof(uint));
+                    if (estimatedGeometryBytes > MaximumGeometryMemoryBytes)
+                        return Invalid("模型估算几何 GPU 缓冲区超过 256 MiB 的导入预算。");
+                }
+            }
+
+            var skinItems = GetOptionalArray(root, "skins");
+            var skinCount = skinItems.Length;
+            var jointCount = 0;
+            foreach (var skin in skinItems)
+            {
+                if (skin.ValueKind != JsonValueKind.Object ||
+                    !skin.TryGetProperty("joints", out var joints) ||
+                    joints.ValueKind != JsonValueKind.Array ||
+                    joints.GetArrayLength() < 1 || joints.GetArrayLength() > MaximumJointsPerSkin)
+                    return Invalid("模型骨架关节数量无效或超过单个骨架 256 个的上限。");
+                jointCount = checked(jointCount + joints.GetArrayLength());
+                if (jointCount > MaximumTotalJointCount)
+                    return Invalid("模型骨架总关节数量超过 512 个的导入上限。");
+                foreach (var joint in joints.EnumerateArray())
+                {
+                    var jointIndex = GetInt32(joint, -1);
+                    if (jointIndex < 0 || jointIndex >= nodes.GetArrayLength())
+                        return Invalid("模型骨架引用了不存在的节点。");
+                }
+                if (skin.TryGetProperty("inverseBindMatrices", out var inverseBindMatrices) &&
+                    (GetInt32(inverseBindMatrices, -1) < 0 ||
+                     GetInt32(inverseBindMatrices, -1) >= accessors.GetArrayLength()))
+                    return Invalid("模型骨架 inverse bind matrices 引用了不存在的访问器。");
+            }
+
+            var animationItems = GetOptionalArray(root, "animations");
+            var animationCount = animationItems.Length;
+            var animationChannelCount = 0;
+            var animationKeyframeCount = 0;
+            foreach (var animation in animationItems)
+            {
+                if (animation.ValueKind != JsonValueKind.Object ||
+                    !animation.TryGetProperty("channels", out var channels) ||
+                    channels.ValueKind != JsonValueKind.Array ||
+                    !animation.TryGetProperty("samplers", out var samplers) ||
+                    samplers.ValueKind != JsonValueKind.Array)
+                    return Invalid("模型动画通道或采样器列表无效。");
+                animationChannelCount = checked(animationChannelCount + channels.GetArrayLength());
+                if (animationChannelCount > MaximumAnimationChannelCount)
+                    return Invalid("模型动画通道超过 512 个的导入上限。");
+                foreach (var channel in channels.EnumerateArray())
+                {
+                    var samplerIndex = channel.TryGetProperty("sampler", out var samplerElement)
+                        ? GetInt32(samplerElement, -1)
+                        : -1;
+                    if (samplerIndex < 0 || samplerIndex >= samplers.GetArrayLength() ||
+                        !channel.TryGetProperty("target", out var target) ||
+                        target.ValueKind != JsonValueKind.Object)
+                        return Invalid("模型动画通道引用无效。");
+                    if (!target.TryGetProperty("node", out var targetNode) ||
+                        GetInt32(targetNode, -1) < 0 || GetInt32(targetNode, -1) >= nodes.GetArrayLength() ||
+                        !target.TryGetProperty("path", out var targetPath) ||
+                        targetPath.ValueKind != JsonValueKind.String ||
+                        targetPath.GetString() is not ("translation" or "rotation" or "scale" or "weights"))
+                        return Invalid("模型动画通道目标节点或路径无效。");
+                    var sampler = samplers[samplerIndex];
+                    var inputIndex = sampler.TryGetProperty("input", out var input) ? GetInt32(input, -1) : -1;
+                    var outputIndex = sampler.TryGetProperty("output", out var output) ? GetInt32(output, -1) : -1;
+                    if (inputIndex < 0 || inputIndex >= accessors.GetArrayLength() ||
+                        outputIndex < 0 || outputIndex >= accessors.GetArrayLength() ||
+                        accessors[inputIndex].GetProperty("type").GetString() != "SCALAR")
+                        return Invalid("模型动画采样器引用了无效访问器。");
+                    animationKeyframeCount = checked(animationKeyframeCount +
+                        GetInt32(accessors[inputIndex].GetProperty("count"), 0));
+                    if (animationKeyframeCount > MaximumAnimationKeyframeCount)
+                        return Invalid("模型动画关键帧总数超过 500,000 的导入上限。");
+                }
+            }
+
+            var imageItems = GetOptionalArray(root, "images");
+            var textureItems = GetOptionalArray(root, "textures");
+            var imageCount = imageItems.Length;
+            foreach (var texture in textureItems)
+            {
+                if (texture.ValueKind != JsonValueKind.Object ||
+                    !texture.TryGetProperty("source", out var source) ||
+                    GetInt32(source, -1) < 0 || GetInt32(source, -1) >= imageCount)
+                    return Invalid("模型纹理引用了不存在的嵌入图像。");
+            }
+
+            long estimatedTextureBytes = 0;
+            foreach (var image in imageItems)
+            {
+                if (image.ValueKind != JsonValueKind.Object ||
+                    image.TryGetProperty("uri", out _) ||
+                    !image.TryGetProperty("bufferView", out var imageViewElement) ||
+                    !image.TryGetProperty("mimeType", out var mimeTypeElement) ||
+                    mimeTypeElement.ValueKind != JsonValueKind.String)
+                    return Invalid("模型图像必须使用 GLB 内嵌资源。");
+                var imageViewIndex = GetInt32(imageViewElement, -1);
+                if (imageViewIndex < 0 || imageViewIndex >= bufferViews.GetArrayLength())
+                    return Invalid("模型图像引用了不存在的缓冲视图。");
+                var imageView = bufferViews[imageViewIndex];
+                var imageOffset = imageView.TryGetProperty("byteOffset", out var imageOffsetElement)
+                    ? GetInt64(imageOffsetElement, -1)
+                    : 0;
+                var imageLength = GetInt64(imageView.GetProperty("byteLength"), 0);
+                if (imageLength < 8 || imageLength > 64L * 1024 * 1024)
+                    return Invalid("模型单张嵌入图像数据长度无效或超过 64 MiB。");
+
+                var mimeType = mimeTypeElement.GetString();
+                if (!TryReadImageDimensions(stream, binaryDataOffset + imageOffset, imageLength, mimeType, out var width, out var height))
+                    return Invalid("模型图像格式或尺寸头无效；仅支持有效的 PNG/JPEG 内嵌纹理。");
+                if (width < 1 || height < 1 || width > MaximumImageDimension || height > MaximumImageDimension)
+                    return Invalid("模型纹理单边尺寸不能超过 4096 像素。");
+
+                var pixelBytes = checked((long)width * height * 4);
+                var withMipmaps = checked((pixelBytes * 4 + 2) / 3);
+                estimatedTextureBytes = checked(estimatedTextureBytes + withMipmaps);
+                if (estimatedTextureBytes > MaximumTextureMemoryBytes)
+                    return Invalid("模型估算纹理解码/GPU 内存超过 256 MiB 的导入预算。");
+            }
+
+            var estimatedTotalMemoryBytes = checked(estimatedTextureBytes + estimatedGeometryBytes);
+            if (estimatedTotalMemoryBytes > MaximumTotalMemoryBytes)
+                return Invalid("模型估算纹理与几何资源总量超过 384 MiB 的导入预算。");
+
+            var warnings = new List<string>();
+            if (file.Length > SoftWarningFileBytes)
+                warnings.Add($"文件体积超过软提示阈值 {SoftWarningFileBytes / 1024 / 1024} MiB");
+            if (vertexCount > SoftWarningVertexCount)
+                warnings.Add($"顶点数量较高（{vertexCount:N0}）");
+            if (triangleCount > SoftWarningTriangleCount)
+                warnings.Add($"三角面数量较高（{triangleCount:N0}）");
+            if (estimatedTextureBytes > SoftWarningTextureMemoryBytes)
+                warnings.Add($"纹理估算内存较高（{estimatedTextureBytes / 1024d / 1024d:F1} MiB）");
+            if (estimatedGeometryBytes > SoftWarningGeometryMemoryBytes)
+                warnings.Add($"几何缓冲区估算内存较高（{estimatedGeometryBytes / 1024d / 1024d:F1} MiB）");
+            if (estimatedTotalMemoryBytes > SoftWarningTotalMemoryBytes)
+                warnings.Add($"纹理与几何资源总估算较高（{estimatedTotalMemoryBytes / 1024d / 1024d:F1} MiB）");
+
+            return new GlbInspectionResult(
+                true,
+                "GLB 2.0 结构与本地资源检查通过。",
+                file.Length,
+                nodes.GetArrayLength(),
+                meshes.GetArrayLength(),
+                vertexCount,
+                triangleCount,
+                primitiveCount,
+                skinCount,
+                jointCount,
+                animationCount,
+                animationChannelCount,
+                morphTargetCount,
+                imageCount,
+                estimatedTextureBytes,
+                estimatedGeometryBytes,
+                warnings.Count > 0,
+                warnings.Count == 0 ? string.Empty : "该模型通过安全校验，但资源规模偏大：\n- " + string.Join("\n- ", warnings));
         }
         catch (Exception)
         {
-            return Invalid("无法读取或解析 GLB 文件。");
+            return Invalid("无法读取或解析 GLB 文件；文件可能损坏或包含无效结构。");
         }
     }
 
-    private static bool HasBoundedArray(JsonElement root, string name, int minimum, int maximum) =>
-        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array &&
-        value.GetArrayLength() >= minimum && value.GetArrayLength() <= maximum;
+    private static bool HasBoundedArray(JsonElement root, string name, int minimum, int maximum)
+    {
+        if (!root.TryGetProperty(name, out var value)) return minimum == 0;
+        return value.ValueKind == JsonValueKind.Array &&
+            value.GetArrayLength() >= minimum && value.GetArrayLength() <= maximum;
+    }
 
-    private static GlbInspectionResult Invalid(string message, long size = 0) => new(false, message, size);
+    private static JsonElement[] GetOptionalArray(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
+            ? value.EnumerateArray().ToArray()
+            : Array.Empty<JsonElement>();
+
+    private static int GetAccessorElementSize(string type, int componentBytes)
+    {
+        var components = type switch
+        {
+            "SCALAR" => 1,
+            "VEC2" => 2,
+            "VEC3" => 3,
+            "VEC4" => 4,
+            "MAT2" => 4,
+            "MAT3" => 9,
+            "MAT4" => 16,
+            _ => 0
+        };
+        if (components == 0) return int.MaxValue;
+        if (type is "MAT2" or "MAT3" or "MAT4")
+        {
+            var dimension = type[3] - '0';
+            var columnBytes = dimension * componentBytes;
+            if (componentBytes < 4) columnBytes = (columnBytes + 3) & ~3;
+            return checked(columnBytes * dimension);
+        }
+        return checked(components * componentBytes);
+    }
+
+    private static int GetInt32(JsonElement value, int fallback) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var result) ? result : fallback;
+
+    private static long GetInt64(JsonElement value, long fallback) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var result) ? result : fallback;
+
+    private static bool TryReadImageDimensions(
+        FileStream stream,
+        long offset,
+        long length,
+        string? mimeType,
+        out int width,
+        out int height)
+    {
+        width = 0;
+        height = 0;
+        stream.Position = offset;
+
+        if (mimeType == "image/png")
+        {
+            if (length < 24) return false;
+            Span<byte> header = stackalloc byte[24];
+            stream.ReadExactly(header);
+            ReadOnlySpan<byte> signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+            if (!header[..8].SequenceEqual(signature) ||
+                BinaryPrimitives.ReadUInt32BigEndian(header[8..12]) != 13 ||
+                !header[12..16].SequenceEqual("IHDR"u8))
+                return false;
+            width = checked((int)BinaryPrimitives.ReadUInt32BigEndian(header[16..20]));
+            height = checked((int)BinaryPrimitives.ReadUInt32BigEndian(header[20..24]));
+            return width > 0 && height > 0;
+        }
+
+        if (mimeType != "image/jpeg" || length < 4) return false;
+        var end = offset + Math.Min(length, 128 * 1024);
+        if (stream.ReadByte() != 0xFF || stream.ReadByte() != 0xD8) return false;
+
+        while (stream.Position < end)
+        {
+            int prefix;
+            do
+            {
+                prefix = stream.ReadByte();
+                if (prefix < 0) return false;
+            } while (prefix != 0xFF);
+
+            int marker;
+            do
+            {
+                marker = stream.ReadByte();
+                if (marker < 0) return false;
+            } while (marker == 0xFF);
+
+            if (marker is 0xD9 or 0xDA) return false;
+            if (marker is 0x01 or >= 0xD0 and <= 0xD8) continue;
+            var lengthHigh = stream.ReadByte();
+            var lengthLow = stream.ReadByte();
+            if (lengthHigh < 0 || lengthLow < 0) return false;
+            var segmentLength = (lengthHigh << 8) | lengthLow;
+            if (segmentLength < 2 || stream.Position + segmentLength - 2 > end) return false;
+
+            if (marker is 0xC0 or 0xC1 or 0xC2 or 0xC3 or 0xC5 or 0xC6 or 0xC7 or
+                0xC9 or 0xCA or 0xCB or 0xCD or 0xCE or 0xCF)
+            {
+                if (segmentLength < 7) return false;
+                if (stream.ReadByte() < 0) return false;
+                var heightHigh = stream.ReadByte();
+                var heightLow = stream.ReadByte();
+                var widthHigh = stream.ReadByte();
+                var widthLow = stream.ReadByte();
+                if (heightLow < 0 || heightHigh < 0 || widthHigh < 0 || widthLow < 0) return false;
+                height = (heightHigh << 8) | heightLow;
+                width = (widthHigh << 8) | widthLow;
+                return width > 0 && height > 0;
+            }
+
+            stream.Seek(segmentLength - 2, SeekOrigin.Current);
+        }
+
+        return false;
+    }
+
+    private static GlbInspectionResult Invalid(string message, long size = 0) =>
+        new(false, message, size);
 }

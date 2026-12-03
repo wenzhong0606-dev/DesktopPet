@@ -1,7 +1,7 @@
 <Window x:Class="BichonDesktopPet.App.Views.AvatarManagerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="角色管理" Width="540" Height="700" MinWidth="460" MinHeight="560"
+        Title="角色管理" Width="580" Height="820" MinWidth="500" MinHeight="660"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResize" ShowInTaskbar="False"
         Background="#FFF7F6F2" FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
@@ -44,7 +44,7 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
     <StackPanel Grid.Row="0" Margin="0,0,0,16">
       <TextBlock Text="角色管理" FontSize="23" FontWeight="SemiBold" Foreground="#FF303630" />
-      <TextBlock Text="在这里管理图片角色。管理名称只用于区分宠物，聊天时使用宠物昵称。"
+      <TextBlock Text="管理本地图片与 3D 角色。GLB 模型先独立预览，通过后续验收才可接入桌宠。"
                  Margin="0,5,0,0" FontSize="11.5" Foreground="#FF858A82" TextWrapping="Wrap" />
     </StackPanel>
     <ListBox x:Name="AvatarListBox" Grid.Row="1" BorderThickness="0" Background="Transparent"
@@ -69,6 +69,7 @@
                 <TextBlock Text="{Binding PrimaryNicknameDisplay}" FontSize="10.5" Foreground="#FF59665B" Margin="0,3,0,0" />
                 <TextBlock Text="{Binding SpeciesDisplayName}" FontSize="10.5" Foreground="#FF858A82" Margin="0,2,0,0" />
                 <TextBlock Text="{Binding Breed}" FontSize="10" Foreground="#FF9A9E96" Margin="0,2,0,0" />
+                <TextBlock Text="{Binding AssetTypeDisplay}" FontSize="10" Foreground="#FF738A78" Margin="0,2,0,0" />
               </StackPanel>
               <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="10" Foreground="#FF858A82">
                 <TextBlock.Style>
@@ -99,9 +100,20 @@
         <ComboBoxItem Content="兔子" Tag="rabbit" /><ComboBoxItem Content="爬行动物" Tag="reptile" />
         <ComboBoxItem Content="人形角色" Tag="humanoid" /><ComboBoxItem Content="自定义" Tag="custom" />
       </ComboBox>
+      <TextBlock Text="仅支持自包含 GLB 2.0；20 MiB 以上提示，100 MiB 为硬上限。纹理和几何资源另行校验。"
+                 FontSize="10" Foreground="#FF858A82" Margin="0,8,0,0" TextWrapping="Wrap" />
+      <TextBlock Text="模型来源 / 授权说明（选填）" FontSize="10.5" Foreground="#FF858A82" Margin="0,9,0,4" />
+      <TextBox x:Name="ModelLicenseTextBox" Height="34" MaxLength="120"
+               ToolTip="例如：自制、CC0、购买授权或作者名称" />
+      <CheckBox x:Name="ModelRightsConfirmedCheckBox" Margin="0,8,0,0"
+                Content="我确认拥有该模型的使用权，或已获得作者授权"
+                FontSize="10.5" Foreground="#FF59665B" />
     </StackPanel>
     <WrapPanel Grid.Row="3" Margin="0,14,0,0">
       <Button Content="导入图片..." Style="{StaticResource ManagerButtonStyle}" Click="Import_Click" />
+      <Button Content="导入 GLB 模型..." Style="{StaticResource ManagerButtonStyle}" Click="ImportModel_Click" />
+      <Button x:Name="Preview3DButton" Content="预览 3D 模型..." Style="{StaticResource ManagerButtonStyle}"
+              Click="Preview3D_Click" IsEnabled="False" />
       <Button x:Name="EditPersonaButton" Content="编辑昵称与个性" Style="{StaticResource ManagerButtonStyle}" Click="EditPersona_Click" />
       <Button x:Name="SetActiveButton" Content="设为当前角色" Style="{StaticResource ManagerPrimaryButtonStyle}" Click="SetActive_Click" />
       <Button x:Name="DeleteButton" Content="删除所选角色" Style="{StaticResource ManagerButtonStyle}" Click="Delete_Click" />
