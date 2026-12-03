@@ -76,13 +76,17 @@
 - [x] 超过 100 MiB 的文件被拒绝。
 - [x] 外部 buffer / image URI、Draco 等不支持的压缩扩展、UNC 路径拒绝用例。
 - [x] 顶点超限、纹理尺寸、纹理资源软提示与 256 MiB 纹理内存硬上限用例。
-- [ ] 三角面、几何内存、骨骼、动画和 Morph 的复杂度边界用例仍待补齐。
+- [x] 三角面数：500,000 精确边界通过，500,001 拒绝。
+- [x] 几何内存：按实际顶点属性 accessor 布局估算，超过 256 MiB 拒绝。
+- [x] 骨骼：单骨架 256 关节、总计 512 关节精确边界通过；257 / 513 超限拒绝。
+- [x] 动画：512 通道、500,000 输入关键帧精确边界通过；513 / 500,001 超限拒绝。
+- [x] Morph：单图元 32、总计 256 精确边界通过；33 / 257 超限拒绝。
 - [ ] Schema v2 图片角色迁移保持数据；现有迁移回归覆盖 schema v1 到当前版本，仍需补充 v2 专项用例。
 - [x] 角色删除清理模型文件。
 - [x] Debug / Release / Publish 资源完整性回归。
 - [x] Babylon.js 用户模型 URL 与本地虚拟主机白名单静态回归。
 
-CI 记录：2026-12-03，Windows CI Run 47051100563 成功（包含按实际 glTF accessor 布局估算几何资源的最新实现）；Debug、Release、Publish 均通过，.NET 测试 425 passed / 0 failed / 0 skipped，Babylon.js 12 项 Node 测试全部通过。
+CI 记录：2026-12-03，Windows CI Run 47058965081 成功；Debug、Release、Publish 均通过，.NET 测试 441 passed / 0 failed / 0 skipped，Babylon.js 构建、静态 GLB 检查及 12 项 Node 测试全部通过。新增复杂度边界测试已纳入本次 CI。
 
 ### Windows 实机
 - [ ] 导入一个小于 20 MiB 的自包含 GLB。
@@ -108,3 +112,11 @@ CI 记录：2026-12-03，Windows CI Run 47051100563 成功（包含按实际 glT
 - 标准 Sparse Accessor 已支持：校验稀疏索引无符号类型、缓冲区偏移/对齐/范围、严格递增与唯一性，以及数值缓冲区长度；稀疏索引数据按有界缓冲读取，避免逐项 I/O。
 - Windows CI Run 47056353219 成功：Debug、Release、Publish 通过；.NET 433 passed / 0 failed / 0 skipped；Babylon.js 构建、静态 GLB 检查及 12 项 Node 测试通过。
 - 本轮仍未完成真实 Windows 用户 GLB 首帧、角色切换、重启、断网、拖动/旋转和长时间运行验收；这些保持为后续现场验收闸门。
+
+
+## 9. M6-3C 复杂度边界自动化（2026-12-03）
+
+- 用户 GLB 的动画通道硬上限保持 512；内置比熊可信打包资源单独使用 768，不放宽用户输入。
+- 新增精确边界与越界用例：三角面、按 accessor 实际布局计算的几何内存、单骨架/总关节数、动画通道/关键帧、单图元/总 Morph Target。
+- Windows CI Run 47058965081：441 passed / 0 failed / 0 skipped；Debug、Release、Publish 和 Babylon.js 12 项 Node 测试全部通过。
+- 这些自动化结果不替代真实 Windows 用户模型外观、WebGL、交互和长时间运行验收。

@@ -190,3 +190,14 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/Web
 - Renderer failure and LOD callbacks are now scoped to their originating renderer instance; stale asynchronous callbacks after avatar switching are ignored.
 - Application shutdown uses the same renderer teardown path as role switching, preventing stale event-handler signatures and keeping disposal behavior consistent.
 - Follow-up Windows CI Run 47058164041 passed: Debug / Release / publish asset validation; .NET 433 passed / 0 failed / 0 skipped.
+
+
+## 19. M6-3C complexity and resource boundary tests（2026-12-03）
+
+- 三角面预算：500,000 精确边界允许，500,001 拒绝。
+- 几何预算：用 999,999 顶点与 17 个实际 accessor 属性构造小于文件硬上限、但估算 GPU 几何内存超过 256 MiB 的模型，验证按真实 accessor 布局拒绝。
+- 骨骼预算：单 skin 256、总 joints 512 允许；单 skin 257 或总 joints 768 拒绝。
+- 动画预算：用户导入 512 channels、500,000 输入关键帧允许；513 channels、500,001 关键帧拒绝。
+- Morph 预算：单 primitive 32、总计 256 允许；33 或总计 257 拒绝。
+- Windows CI Run 47058965081：Debug / Release / Publish 成功；.NET 441 passed / 0 failed / 0 skipped；Babylon.js 构建、GLB 静态检查和 12 项 Node 测试通过。
+- 当前 M6-3C 自动化复杂度边界首轮通过；兼容真实用户模型的材质/骨骼/Morph/动画行为，以及 Windows 实机切换、断网、长时间运行仍待验收。

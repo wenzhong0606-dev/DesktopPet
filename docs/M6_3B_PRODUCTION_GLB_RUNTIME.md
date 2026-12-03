@@ -32,3 +32,10 @@
 - Renderer failure and LOD callbacks now capture their originating renderer instance. Delayed callbacks from a disposed avatar cannot fail or overwrite the status of a newly selected avatar.
 - Application shutdown reuses the same renderer teardown path as avatar switching, ensuring event handlers are detached before WebView2 disposal.
 - Follow-up Windows CI Run 47058164041 passed: Debug, Release and publish asset validation succeeded; .NET 433 passed / 0 failed / 0 skipped.
+
+
+## M6-3C complexity budget regression
+
+- Added exact-limit and over-limit tests for triangle count, accessor-derived geometry memory, per-skin and aggregate joints, animation channels and keyframes, and per-primitive and aggregate Morph Targets.
+- Windows CI Run 47058965081 passed: 441 .NET tests, 0 failures; Debug / Release / Publish and 12 Babylon.js Node tests passed.
+- Real-device GLB visual, WebGL, interaction, offline, and soak validation remain outstanding.
