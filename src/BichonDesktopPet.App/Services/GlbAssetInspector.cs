@@ -260,6 +260,10 @@ public static class GlbAssetInspector
                 {
                     return Invalid("未绑定缓冲视图的访问器不能声明非零字节偏移。");
                 }
+                else if (!accessor.TryGetProperty("sparse", out _))
+                {
+                    return Invalid("未绑定缓冲视图的访问器必须声明 Sparse 数据。");
+                }
 
                 if (accessor.TryGetProperty("sparse", out var sparse) &&
                     !TryValidateSparseAccessor(
@@ -379,6 +383,15 @@ public static class GlbAssetInspector
                     }
                     if (indexCount < 3 || indexCount % 3 != 0)
                         return Invalid("模型三角形索引数量无效。");
+                    if (primitive.TryGetProperty("indices", out var validatedIndicesElement) &&
+                        !TryValidateIndexAccessor(
+                            stream,
+                            binaryDataOffset,
+                            bufferViews,
+                            accessors[GetInt32(validatedIndicesElement, -1)],
+                            primitiveVertices,
+                            out var indexValidationError))
+                        return Invalid(indexValidationError);
 
                     vertexCount = checked(vertexCount + primitiveVertices);
                     triangleCount = checked(triangleCount + indexCount / 3);
@@ -583,6 +596,122 @@ public static class GlbAssetInspector
         {
             return Invalid("无法读取或解析 GLB 文件；文件可能损坏或包含无效结构。");
         }
+    }
+
+    private static bool TryValidateIndexAccessor(
+        FileStream stream,
+        long binaryDataOffset,
+        JsonElement bufferViews,
+        JsonElement accessor,
+        int vertexCount,
+        out string error)
+    {
+        error = "模型索引访问器数据无效。";
+        var componentType = GetInt32(accessor.GetProperty("componentType"), -1);
+        var componentBytes = GetComponentByteSize(componentType);
+        var count = GetInt32(accessor.GetProperty("count"), -1);
+        if (count < 1 || componentType is not (5121 or 5123 or 5125))
+            return false;
+
+        if (accessor.TryGetProperty("bufferView", out var viewElement))
+        {
+            var viewIndex = GetInt32(viewElement, -1);
+            if (viewIndex < 0 || viewIndex >= bufferViews.GetArrayLength())
+                return false;
+            var view = bufferViews[viewIndex];
+            if (view.TryGetProperty("byteStride", out _))
+            {
+                error = "模型索引缓冲视图不能声明 byteStride。";
+                return false;
+            }
+            var viewOffset = view.TryGetProperty("byteOffset", out var viewOffsetElement)
+                ? GetInt64(viewOffsetElement, -1)
+                : 0;
+            var accessorOffset = accessor.TryGetProperty("byteOffset", out var accessorOffsetElement)
+                ? GetInt64(accessorOffsetElement, -1)
+                : 0;
+            if (viewOffset < 0 || accessorOffset < 0)
+                return false;
+            if (!TryValidateIndexValues(
+                stream,
+                checked(binaryDataOffset + viewOffset + accessorOffset),
+                count,
+                componentBytes,
+                vertexCount,
+                out error))
+                return false;
+        }
+
+        if (accessor.TryGetProperty("sparse", out var sparse))
+        {
+            if (!sparse.TryGetProperty("count", out var sparseCountElement) ||
+                !sparseCountElement.TryGetInt32(out var sparseCount) ||
+                !sparse.TryGetProperty("values", out var values) ||
+                !values.TryGetProperty("bufferView", out var valuesViewElement))
+                return false;
+            var valuesViewIndex = GetInt32(valuesViewElement, -1);
+            if (valuesViewIndex < 0 || valuesViewIndex >= bufferViews.GetArrayLength())
+                return false;
+            var valuesView = bufferViews[valuesViewIndex];
+            var valuesViewOffset = valuesView.TryGetProperty("byteOffset", out var valuesViewOffsetElement)
+                ? GetInt64(valuesViewOffsetElement, -1)
+                : 0;
+            var valuesByteOffset = values.TryGetProperty("byteOffset", out var valuesByteOffsetElement)
+                ? GetInt64(valuesByteOffsetElement, -1)
+                : 0;
+            if (valuesViewOffset < 0 || valuesByteOffset < 0)
+                return false;
+            if (!TryValidateIndexValues(
+                stream,
+                checked(binaryDataOffset + valuesViewOffset + valuesByteOffset),
+                sparseCount,
+                componentBytes,
+                vertexCount,
+                out error))
+                return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    private static bool TryValidateIndexValues(
+        FileStream stream,
+        long offset,
+        int count,
+        int componentBytes,
+        int vertexCount,
+        out string error)
+    {
+        error = "模型索引值超出 POSITION 顶点范围。";
+        const int bufferSize = 64 * 1024;
+        var buffer = new byte[bufferSize];
+        var remaining = count;
+        var currentOffset = offset;
+        while (remaining > 0)
+        {
+            var valuesPerChunk = Math.Min(remaining, buffer.Length / componentBytes);
+            var bytesToRead = checked(valuesPerChunk * componentBytes);
+            stream.Position = currentOffset;
+            stream.ReadExactly(buffer.AsSpan(0, bytesToRead));
+            for (var index = 0; index < valuesPerChunk; index++)
+            {
+                var valueBytes = buffer.AsSpan(index * componentBytes, componentBytes);
+                var value = componentBytes switch
+                {
+                    1 => valueBytes[0],
+                    2 => BinaryPrimitives.ReadUInt16LittleEndian(valueBytes),
+                    4 => BinaryPrimitives.ReadUInt32LittleEndian(valueBytes),
+                    _ => uint.MaxValue
+                };
+                if (value >= vertexCount)
+                    return false;
+            }
+            remaining -= valuesPerChunk;
+            currentOffset = checked(currentOffset + bytesToRead);
+        }
+        error = string.Empty;
+        return true;
     }
 
     private static bool TryValidateSparseAccessor(

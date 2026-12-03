@@ -230,6 +230,61 @@ public sealed class GlbAssetInspectorTests
     }
 
     [TestMethod]
+    public void RejectsDenseIndexValuesOutsidePositionAccessor()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteIndexedModelGlb(path, [0, 1, 3], sparse: false);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "索引值超出 POSITION 顶点范围");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void ValidatesSparseIndexAccessorValues()
+    {
+        foreach (var (indices, shouldPass) in new[]
+        {
+            (new uint[] { 0, 1, 2 }, true),
+            (new uint[] { 0, 1, 3 }, false)
+        })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteIndexedModelGlb(path, indices, sparse: true);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.AreEqual(shouldPass, result.IsValid, result.Message);
+                if (!shouldPass)
+                    StringAssert.Contains(result.Message, "索引值超出 POSITION 顶点范围");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
+    public void RejectsAccessorWithoutBufferViewOrSparseData()
+    {
+        const string json = "{"asset":{"version":"2.0"},"buffers":[{"byteLength":36}]," +
+            ""bufferViews":[{"byteLength":36}]," +
+            ""accessors":[{"componentType":5126,"count":3,"type":"VEC3"}]," +
+            ""meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]," +
+            ""nodes":[{"mesh":0}],"materials":[],"animations":[],"skins":[],"textures":[],"images":[]}";
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteGlb(path, json, 36);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "必须声明 Sparse 数据");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
     public void BundledBichonModelIsAValidSelfContainedGlb()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", "3d", "bichon-companion.glb");
@@ -622,6 +677,53 @@ public sealed class GlbAssetInspectorTests
             "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
         WriteGlbWithPayload(path, json, new byte[36]);
     }
+
+    private static void WriteIndexedModelGlb(string path, uint[] indices, bool sparse)
+    {
+        const int positionBytes = 36;
+        var indexBytes = new byte[indices.Length];
+        var binaryLength = 0;
+        string bufferViews;
+        string indexAccessor;
+        if (sparse)
+        {
+            var sparseValuesOffset = (positionBytes + indices.Length + 3) & ~3;
+            binaryLength = sparseValuesOffset + indices.Length;
+            var sparseIndexValues = new byte[indices.Length];
+            for (var index = 0; index < indices.Length; index++)
+            {
+                sparseIndexValues[index] = checked((byte)index);
+                indexBytes[index] = checked((byte)indices[index]);
+            }
+            bufferViews = "[{\"byteLength\":36},{\"byteOffset\":36,\"byteLength\":" + indices.Length +
+                "},{\"byteOffset\":" + sparseValuesOffset + ",\"byteLength\":" + indices.Length + "}]";
+            indexAccessor = "{\"componentType\":5121,\"count\":" + indices.Length + ",\"type\":\"SCALAR\"," +
+                "\"sparse\":{\"count\":" + indices.Length + ",\"indices\":{\"bufferView\":1,\"componentType\":5121}," +
+                "\"values\":{\"bufferView\":2}}}";
+            var binary = new byte[(binaryLength + 3) & ~3];
+            sparseIndexValues.CopyTo(binary, positionBytes);
+            indexBytes.CopyTo(binary, sparseValuesOffset);
+            var json = CreateIndexedModelJson(binary.Length, bufferViews, indexAccessor);
+            WriteGlbWithPayload(path, json, binary);
+            return;
+        }
+
+        binaryLength = positionBytes + indices.Length;
+        bufferViews = "[{\"byteLength\":36},{\"byteOffset\":36,\"byteLength\":" + indices.Length + "}]";
+        indexAccessor = "{\"bufferView\":1,\"componentType\":5121,\"count\":" + indices.Length + ",\"type\":\"SCALAR\"}";
+        var denseBinary = new byte[(binaryLength + 3) & ~3];
+        for (var index = 0; index < indices.Length; index++)
+            denseBinary[positionBytes + index] = checked((byte)indices[index]);
+        var denseJson = CreateIndexedModelJson(denseBinary.Length, bufferViews, indexAccessor);
+        WriteGlbWithPayload(path, denseJson, denseBinary);
+    }
+
+    private static string CreateIndexedModelJson(int binaryLength, string bufferViews, string indexAccessor) =>
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":" + binaryLength + "}]," +
+        "\"bufferViews\":" + bufferViews + "," +
+        "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
+        indexAccessor + "],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]," +
+        "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
 
     private static void WriteSparseAccessorGlb(
         string path,
