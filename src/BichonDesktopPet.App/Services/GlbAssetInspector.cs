@@ -61,6 +61,7 @@ public static class GlbAssetInspector
     private const int MaximumMaterialCount = 64;
     private const int MaximumImageCount = 16;
     private const int MaximumTextureCount = 16;
+    private const int MaximumSamplerCount = 16;
     private const int MaximumImageDimension = 4096;
     private const int MaximumPrimitiveCount = 256;
     private const int SoftWarningVertexCount = 500_000;
@@ -175,6 +176,7 @@ public static class GlbAssetInspector
                 !HasBoundedArray(root, "animations", 0, MaximumAnimationCount) ||
                 !HasBoundedArray(root, "skins", 0, MaximumSkinCount) ||
                 !HasBoundedArray(root, "textures", 0, MaximumTextureCount) ||
+                !HasBoundedArray(root, "samplers", 0, MaximumSamplerCount) ||
                 !HasBoundedArray(root, "images", 0, MaximumImageCount))
                 return Invalid("模型节点、网格、材质、纹理、骨架或访问器数量超出导入限制。");
 
@@ -602,13 +604,58 @@ public static class GlbAssetInspector
 
             var imageItems = GetOptionalArray(root, "images");
             var textureItems = GetOptionalArray(root, "textures");
+            var samplerItems = GetOptionalArray(root, "samplers");
             var imageCount = imageItems.Length;
+            foreach (var sampler in samplerItems)
+            {
+                if (sampler.ValueKind != JsonValueKind.Object)
+                    return Invalid("模型纹理采样器结构无效。");
+                if (sampler.TryGetProperty("magFilter", out var magFilter) &&
+                    GetInt32(magFilter, -1) is not (9728 or 9729))
+                    return Invalid("模型纹理采样器 magFilter 值无效。");
+                if (sampler.TryGetProperty("minFilter", out var minFilter) &&
+                    GetInt32(minFilter, -1) is not (9728 or 9729 or 9984 or 9985 or 9986 or 9987))
+                    return Invalid("模型纹理采样器 minFilter 值无效。");
+                foreach (var wrapName in new[] { "wrapS", "wrapT" })
+                {
+                    if (sampler.TryGetProperty(wrapName, out var wrapMode) &&
+                        GetInt32(wrapMode, -1) is not (33071 or 33648 or 10497))
+                        return Invalid("模型纹理采样器 wrapS/wrapT 值无效。");
+                }
+            }
+
             foreach (var texture in textureItems)
             {
                 if (texture.ValueKind != JsonValueKind.Object ||
                     !texture.TryGetProperty("source", out var source) ||
                     GetInt32(source, -1) < 0 || GetInt32(source, -1) >= imageCount)
                     return Invalid("模型纹理引用了不存在的嵌入图像。");
+                if (texture.TryGetProperty("sampler", out var samplerIndex) &&
+                    (GetInt32(samplerIndex, -1) < 0 || GetInt32(samplerIndex, -1) >= samplerItems.Length))
+                    return Invalid("模型纹理引用了不存在的采样器。");
+            }
+
+            foreach (var material in materialItems)
+            {
+                if (material.ValueKind != JsonValueKind.Object)
+                    return Invalid("模型材质结构无效。");
+                if (material.TryGetProperty("pbrMetallicRoughness", out var pbr))
+                {
+                    if (pbr.ValueKind != JsonValueKind.Object)
+                        return Invalid("模型 PBR 材质结构无效。");
+                    foreach (var textureInfoName in new[] { "baseColorTexture", "metallicRoughnessTexture" })
+                    {
+                        if (pbr.TryGetProperty(textureInfoName, out var textureInfo) &&
+                            !TryValidateTextureInfo(textureInfo, textureItems.Length))
+                            return Invalid("模型 PBR 材质纹理引用无效。");
+                    }
+                }
+                foreach (var textureInfoName in new[] { "normalTexture", "occlusionTexture", "emissiveTexture" })
+                {
+                    if (material.TryGetProperty(textureInfoName, out var textureInfo) &&
+                        !TryValidateTextureInfo(textureInfo, textureItems.Length))
+                        return Invalid("模型材质纹理引用无效。");
+                }
             }
 
             long estimatedTextureBytes = 0;
@@ -916,6 +963,19 @@ public static class GlbAssetInspector
         }
 
         error = string.Empty;
+        return true;
+    }
+
+    private static bool TryValidateTextureInfo(JsonElement textureInfo, int textureCount)
+    {
+        if (textureInfo.ValueKind != JsonValueKind.Object ||
+            !textureInfo.TryGetProperty("index", out var indexElement))
+            return false;
+        var index = GetInt32(indexElement, -1);
+        if (index < 0 || index >= textureCount) return false;
+        if (textureInfo.TryGetProperty("texCoord", out var texCoord) &&
+            GetInt32(texCoord, -1) < 0)
+            return false;
         return true;
     }
 

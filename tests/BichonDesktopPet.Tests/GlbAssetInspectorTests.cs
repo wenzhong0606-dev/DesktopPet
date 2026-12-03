@@ -362,6 +362,75 @@ public sealed class GlbAssetInspectorTests
     }
 
     [TestMethod]
+    public void AcceptsEmbeddedPbrAndMaterialTexturesWithValidSampler()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteTexturedMaterialGlb(
+                path,
+                "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0},\"metallicRoughnessTexture\":{\"index\":0}}," +
+                "\"normalTexture\":{\"index\":0},\"occlusionTexture\":{\"index\":0},\"emissiveTexture\":{\"index\":0}}",
+                "{\"source\":0,\"sampler\":0}",
+                "{\"magFilter\":9729,\"minFilter\":9987,\"wrapS\":10497,\"wrapT\":33071}");
+
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsTrue(result.IsValid, result.Message);
+            Assert.AreEqual(1, result.ImageCount);
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsMaterialTextureReferencesOutsideTextureArray()
+    {
+        foreach (var material in new[]
+        {
+            "{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":1}}}",
+            "{\"pbrMetallicRoughness\":{\"metallicRoughnessTexture\":{\"index\":1}}}",
+            "{\"normalTexture\":{\"index\":1}}",
+            "{\"occlusionTexture\":{\"index\":1}}",
+            "{\"emissiveTexture\":{\"index\":1}}"
+        })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteTexturedMaterialGlb(
+                    path, material, "{\"source\":0}", sampler: null);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.IsFalse(result.IsValid);
+                StringAssert.Contains(result.Message, "材质纹理引用无效");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
+    public void RejectsTextureSamplerReferencesAndInvalidSamplerEnums()
+    {
+        foreach (var (texture, sampler, expectedMessage) in new[]
+        {
+            ("{\"source\":0,\"sampler\":1}", "{\"magFilter\":9729}", "不存在的采样器"),
+            ("{\"source\":0,\"sampler\":0}", "{\"magFilter\":9987}", "magFilter"),
+            ("{\"source\":0,\"sampler\":0}", "{\"minFilter\":1234}", "minFilter"),
+            ("{\"source\":0,\"sampler\":0}", "{\"wrapS\":1234}", "wrapS/wrapT"),
+            ("{\"source\":0,\"sampler\":0}", "{\"wrapT\":1234}", "wrapS/wrapT")
+        })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteTexturedMaterialGlb(path, "{}", texture, sampler);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.IsFalse(result.IsValid);
+                StringAssert.Contains(result.Message, expectedMessage);
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
     public void BundledBichonModelIsAValidSelfContainedGlb()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", "3d", "bichon-companion.glb");
@@ -560,6 +629,29 @@ public sealed class GlbAssetInspectorTests
         "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":" + vertexCount + ",\"type\":\"VEC3\"}]," +
         "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
         "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
+
+    private static void WriteTexturedMaterialGlb(
+        string path,
+        string material,
+        string texture,
+        string? sampler)
+    {
+        const int geometryBytes = 36;
+        const int imageHeaderBytes = 24;
+        var binary = new byte[geometryBytes + imageHeaderBytes];
+        WritePngHeader(binary, geometryBytes, 1, 1);
+        var samplerArray = sampler is null ? string.Empty : ",\"samplers\":[" + sampler + "]";
+        var json = "{\"asset\":{\"version\":\"2.0\"}," +
+            "\"buffers\":[{\"byteLength\":60}]," +
+            "\"bufferViews\":[{\"byteLength\":36},{\"byteOffset\":36,\"byteLength\":24}]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"material\":0}]}]," +
+            "\"nodes\":[{\"mesh\":0}],\"materials\":[" + material + "]," +
+            "\"textures\":[" + texture + "]" + samplerArray + "," +
+            "\"images\":[{\"bufferView\":1,\"mimeType\":\"image/png\"}]," +
+            "\"animations\":[],\"skins\":[]}";
+        WriteGlbWithPayload(path, json, binary);
+    }
 
     private static void WriteGlbWithImages(string path, int imageCount, int width, int height)
     {
