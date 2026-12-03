@@ -48,6 +48,8 @@ public partial class MainWindow : Window
     private readonly PetBehaviorPresentationResolver _behaviorPresentationResolver = new();
     private readonly PetBehaviorAnimationService _behaviorAnimation;
     private readonly DispatcherTimer _behaviorTimer;
+    private readonly DispatcherTimer _mainWindow3DDiagnosticsTimer;
+    private bool _mainWindow3DDiagnosticsInProgress;
     private readonly PetClickGestureRecognizer _clickGestureRecognizer;
     private readonly DispatcherTimer _clickGestureTimer;
     private SettingsWindow? _settingsWindow;
@@ -136,6 +138,11 @@ public partial class MainWindow : Window
             Interval = doubleClickInterval
         };
         _clickGestureTimer.Tick += ClickGestureTimer_Tick;
+        _mainWindow3DDiagnosticsTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromSeconds(60)
+        };
+        _mainWindow3DDiagnosticsTimer.Tick += MainWindow3DDiagnosticsTimer_Tick;
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -349,6 +356,7 @@ public partial class MainWindow : Window
     private void FailMainWindow3D(string reason)
     {
         if (_mainWindow3DFailed) return;
+        _mainWindow3DDiagnosticsTimer.Stop();
         _mainWindow3DFailed = true;
         _mainWindow3DReady = false;
         Character3DSurfaceHost.Opacity = 0;
@@ -403,14 +411,58 @@ public partial class MainWindow : Window
 
     private void SetMainWindow3DActive(bool active)
     {
-        if (_mainWindow3DRenderer is null) return;
+        var renderer = _mainWindow3DRenderer;
+        if (renderer is null)
+        {
+            _mainWindow3DDiagnosticsTimer.Stop();
+            return;
+        }
+
         var isBuiltInBichon = string.Equals(
             _settings.ActiveAvatarId,
             AvatarCatalogService.DefaultAvatarId,
             StringComparison.OrdinalIgnoreCase);
-        _ = _mainWindow3DRenderer.SetActiveAsync(
-            active && isBuiltInBichon && _settings.Use3DModel != false &&
-            IsVisible && WindowState != WindowState.Minimized);
+        var shouldBeActive = active && isBuiltInBichon && _settings.Use3DModel != false &&
+            IsVisible && WindowState != WindowState.Minimized;
+        _ = renderer.SetActiveAsync(shouldBeActive);
+
+        if (shouldBeActive && _mainWindow3DReady && !_allowExit)
+        {
+            _mainWindow3DDiagnosticsTimer.Start();
+        }
+        else
+        {
+            _mainWindow3DDiagnosticsTimer.Stop();
+        }
+    }
+
+    private async void MainWindow3DDiagnosticsTimer_Tick(object? sender, EventArgs e)
+    {
+        var renderer = _mainWindow3DRenderer;
+        if (_mainWindow3DDiagnosticsInProgress || _allowExit || !_mainWindow3DReady ||
+            renderer is null || !IsVisible || WindowState == WindowState.Minimized ||
+            !ShouldShowMainWindow3D())
+        {
+            return;
+        }
+
+        _mainWindow3DDiagnosticsInProgress = true;
+        try
+        {
+            var diagnostics = await renderer.GetDiagnosticsJsonAsync();
+            if (!string.IsNullOrWhiteSpace(diagnostics))
+            {
+                AppLogger.Log("M6-2C periodic runtime/host performance snapshot: " + diagnostics, null);
+            }
+        }
+        catch (Exception exception)
+        {
+            AppLogger.Log("M6-2C periodic runtime/host diagnostics failed.", exception);
+        }
+        finally
+        {
+            _mainWindow3DDiagnosticsInProgress = false;
+        }
     }
 
     private void Window_StateChanged(object? sender, EventArgs e)
@@ -1669,6 +1721,8 @@ public partial class MainWindow : Window
         SaveSettings();
         _behaviorTimer.Stop();
         _behaviorTimer.Tick -= BehaviorTimer_Tick;
+        _mainWindow3DDiagnosticsTimer.Stop();
+        _mainWindow3DDiagnosticsTimer.Tick -= MainWindow3DDiagnosticsTimer_Tick;
         _clickGestureTimer.Stop();
         _clickGestureTimer.Tick -= ClickGestureTimer_Tick;
         _activityRhythmEngine.Reset();

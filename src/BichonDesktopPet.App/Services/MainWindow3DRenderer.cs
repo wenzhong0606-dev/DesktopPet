@@ -26,6 +26,8 @@ public sealed class MainWindow3DRenderer : IDisposable
     private readonly DispatcherTimer _contextRecoveryTimer;
     private DateTimeOffset? _contextLostAtUtc;
     private bool _webGlContextRecoveryPending;
+    private TimeSpan? _lastHostCpuTime;
+    private DateTimeOffset? _lastHostCpuSampleAtUtc;
     private bool _disposed;
     private bool _failureRaised;
 
@@ -243,6 +245,26 @@ public sealed class MainWindow3DRenderer : IDisposable
 
             using var runtimeDocument = JsonDocument.Parse(json);
             using var process = Process.GetCurrentProcess();
+            var hostSampleAtUtc = DateTimeOffset.UtcNow;
+            var hostCpuTime = process.TotalProcessorTime;
+            double? cpuPercentOfMachineCapacity = null;
+            if (_lastHostCpuTime is { } previousCpuTime &&
+                _lastHostCpuSampleAtUtc is { } previousSampleAtUtc)
+            {
+                var elapsed = hostSampleAtUtc - previousSampleAtUtc;
+                var cpuDelta = hostCpuTime - previousCpuTime;
+                if (elapsed > TimeSpan.Zero && cpuDelta >= TimeSpan.Zero)
+                {
+                    cpuPercentOfMachineCapacity = Math.Round(
+                        cpuDelta.TotalMilliseconds /
+                        (elapsed.TotalMilliseconds * Math.Max(1, Environment.ProcessorCount)) * 100,
+                        1);
+                }
+            }
+
+            _lastHostCpuTime = hostCpuTime;
+            _lastHostCpuSampleAtUtc = hostSampleAtUtc;
+
             return JsonSerializer.Serialize(new
             {
                 runtime = runtimeDocument.RootElement,
@@ -250,7 +272,8 @@ public sealed class MainWindow3DRenderer : IDisposable
                 {
                     workingSetBytes = process.WorkingSet64,
                     privateMemoryBytes = process.PrivateMemorySize64,
-                    totalProcessorTimeMs = process.TotalProcessorTime.TotalMilliseconds
+                    totalProcessorTimeMs = hostCpuTime.TotalMilliseconds,
+                    cpuPercentOfMachineCapacity
                 }
             });
         }

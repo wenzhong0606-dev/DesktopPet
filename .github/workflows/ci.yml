@@ -75,6 +75,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check tools/babylon-viewer/src/adaptive-lod-policy.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check tools/babylon-viewer/src/render-loop-policy.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Push-Location "tools/babylon-viewer"
           try {
             npm test

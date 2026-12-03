@@ -12,6 +12,7 @@ import {
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
 import { ADAPTIVE_LOD_POLICY, createAdaptiveLodState, evaluateAdaptiveLod as chooseAdaptiveLod } from "./adaptive-lod-policy.js";
+import { shouldRunRenderLoop } from "./render-loop-policy.js";
 
 const canvas = document.getElementById("viewport");
 const modelFiles = {
@@ -96,7 +97,12 @@ function stopCurrentAnimation() {
 function syncRenderLoop() {
   if (disposed || !engine || !scene) return;
 
-  const shouldRender = hostActive && pageVisible && !webglContextLost;
+  const shouldRender = shouldRunRenderLoop({
+    disposed,
+    hostActive,
+    pageVisible,
+    webglContextLost,
+  });
   if (shouldRender === renderActive) return;
 
   renderActive = shouldRender;
