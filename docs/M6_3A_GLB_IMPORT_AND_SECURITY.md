@@ -75,13 +75,14 @@
 - [x] 20 MiB 以上、100 MiB 以下且资源预算合格的模型触发软提示而非直接拒绝。
 - [x] 超过 100 MiB 的文件被拒绝。
 - [x] 外部 buffer / image URI、Draco 等不支持的压缩扩展、UNC 路径拒绝用例。
-- [ ] 超限顶点、纹理尺寸与纹理估算内存已有自动化覆盖；三角面、几何内存、骨骼、动画和 Morph 的边界用例仍待补齐。
+- [x] 顶点超限、纹理尺寸、纹理资源软提示与 256 MiB 纹理内存硬上限用例。
+- [ ] 三角面、几何内存、骨骼、动画和 Morph 的复杂度边界用例仍待补齐。
 - [ ] Schema v2 图片角色迁移保持数据；现有迁移回归覆盖 schema v1 到当前版本，仍需补充 v2 专项用例。
 - [x] 角色删除清理模型文件。
 - [x] Debug / Release / Publish 资源完整性回归。
 - [x] Babylon.js 用户模型 URL 与本地虚拟主机白名单静态回归。
 
-CI 记录：2026-12-03，Windows CI Run 47050041195 成功；Debug、Release、Publish 均通过，.NET 测试 425 passed / 0 failed / 0 skipped，Babylon.js 12 项 Node 测试全部通过。
+CI 记录：2026-12-03，Windows CI Run 47051100563 成功（包含按实际 glTF accessor 布局估算几何资源的最新实现）；Debug、Release、Publish 均通过，.NET 测试 425 passed / 0 failed / 0 skipped，Babylon.js 12 项 Node 测试全部通过。
 
 ### Windows 实机
 - [ ] 导入一个小于 20 MiB 的自包含 GLB。
