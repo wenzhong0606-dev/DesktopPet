@@ -25,3 +25,10 @@
 - Sparse Accessor 结构已受支持并进行索引范围、顺序、对齐、缓冲视图和长度校验。
 - CI Run 47056353219：Windows Debug / Release / Publish 成功；.NET 433 passed / 0 failed / 0 skipped；Babylon.js 12 项 Node 测试和 GLB 静态检查成功。
 - M6-3A 和 M6-3B 的真实 Windows 运行验收仍待后续完成。
+
+
+## Renderer lifecycle follow-up
+
+- Renderer failure and LOD callbacks now capture their originating renderer instance. Delayed callbacks from a disposed avatar cannot fail or overwrite the status of a newly selected avatar.
+- Application shutdown reuses the same renderer teardown path as avatar switching, ensuring event handlers are detached before WebView2 disposal.
+- Follow-up Windows CI Run 47058164041 passed: Debug, Release and publish asset validation succeeded; .NET 433 passed / 0 failed / 0 skipped.

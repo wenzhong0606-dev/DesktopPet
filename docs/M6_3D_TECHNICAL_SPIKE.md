@@ -183,3 +183,10 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/Web
 - 资源检查器支持标准 Sparse Accessor；用户导入仍限 512 动画通道。应用打包的比熊 LOD 单独使用 768 通道上限，因为实测两个 LOD 均为 680 通道 / 3,814 输入关键帧。
 - Windows CI Run 47056353219：Debug / Release / Publish 通过；.NET 433 passed / 0 failed / 0 skipped；Babylon.js 12 项 Node 测试和 GLB 静态检查通过。
 - M6-3B 的实机验收尚未进行：需在 Windows 设备检查 GLB 导入并设为当前角色、图片/3D 模式切换、角色切换与重启、断网、拖动/旋转、失败回退和长时间运行。下一轮 M6-3C 优先补齐复杂度边界和模型兼容性自动化。
+
+
+## 18. M6-3B renderer lifecycle regression fix（2026-12-03）
+
+- Renderer failure and LOD callbacks are now scoped to their originating renderer instance; stale asynchronous callbacks after avatar switching are ignored.
+- Application shutdown uses the same renderer teardown path as role switching, preventing stale event-handler signatures and keeping disposal behavior consistent.
+- Follow-up Windows CI Run 47058164041 passed: Debug / Release / publish asset validation; .NET 433 passed / 0 failed / 0 skipped.
