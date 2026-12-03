@@ -91,6 +91,23 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Validate WebView2 CompositionControl Windows target framework
+        shell: pwsh
+        run: |
+          $expected = "net10.0-windows10.0.17763.0"
+          $projects = @(
+            "src/BichonDesktopPet.App/BichonDesktopPet.App.csproj",
+            "tests/BichonDesktopPet.Tests/BichonDesktopPet.Tests.csproj"
+          )
+          foreach ($project in $projects) {
+            $actual = (dotnet msbuild $project -getProperty:TargetFramework).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "Could not read TargetFramework from $project" }
+            if ($actual -ne $expected) {
+              throw "$project must target $expected because WebView2CompositionControl requires the Windows SDK projection. Actual: $actual"
+            }
+            Write-Host "$project => $actual"
+          }
+
       - name: Restore
         run: dotnet restore BichonDesktopPet.sln
 
