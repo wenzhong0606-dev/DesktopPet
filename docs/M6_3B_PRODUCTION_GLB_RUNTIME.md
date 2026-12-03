@@ -1,6 +1,6 @@
 # M6-3B 用户 GLB 生产桌宠接入
 
-状态：代码候选；M6-3A 实机验收由用户明确暂缓，非已通过。M6-3B 合并验收前不得标记实机通过。
+状态：M6-3B 代码与 Windows CI 通过（Run 47056353219，.NET 433/433）；M6-3A 实机验收仍按用户决定暂缓，M6-3B 真实 Windows 验收尚未完成。不得把 CI 通过标记为实机通过。
 
 - 角色管理允许 GLB-only 角色设为当前角色，保存 ActiveAvatarId；新选中的 GLB 默认启用 3D，重启保留显示偏好。
 - 生产透明 WebView2 + Babylon 使用本地 GLB；用户模型启动前重新检查文件和资源预算。
@@ -17,3 +17,11 @@
 - PNG/3D 模式切换、隐藏/恢复、拖动、旋转、右键与聊天身份；检查 GLB-only 备用图片身份不变。
 - 损坏或删除模型后启动、渲染进程异常、WebGL 恢复超时；不崩溃、可回退和重试。
 - 断网、内存与显卡负载、长时间运行；M6-3A 未完成边界测试及模型兼容性在 M6-3C 补齐。
+
+
+## CI 与资源策略记录
+
+- 生产内置比熊 LOD 使用 `InspectBundledRuntimeAsset`，动画通道上限 768；用户导入始终使用 `InspectFile`，动画通道上限 512。内置 LOD 实际各有 680 条动画通道和 3,814 个输入关键帧。
+- Sparse Accessor 结构已受支持并进行索引范围、顺序、对齐、缓冲视图和长度校验。
+- CI Run 47056353219：Windows Debug / Release / Publish 成功；.NET 433 passed / 0 failed / 0 skipped；Babylon.js 12 项 Node 测试和 GLB 静态检查成功。
+- M6-3A 和 M6-3B 的真实 Windows 运行验收仍待后续完成。
