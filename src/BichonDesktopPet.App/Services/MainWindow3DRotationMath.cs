@@ -18,7 +18,7 @@ public static class MainWindow3DRotationMath
             throw new ArgumentOutOfRangeException(nameof(deltaDip), "Pointer movement must be finite.");
         }
 
-        return Normalize(currentAlpha - (deltaDip * RadiansPerDip));
+        return Normalize(currentAlpha + (deltaDip * RadiansPerDip));
     }
 
     public static double Normalize(double angle)

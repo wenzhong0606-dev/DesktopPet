@@ -14,14 +14,14 @@ public sealed class MainWindow3DRotationMathTests
     }
 
     [TestMethod]
-    public void HorizontalDragChangesAzimuthAtTheConfiguredSensitivity()
+    public void HorizontalDragMovesTheViewInThePointerDirectionAtTheConfiguredSensitivity()
     {
         var result = MainWindow3DRotationMath.ApplyHorizontalDrag(
             MainWindow3DRotationMath.DefaultCameraAlpha,
             100);
 
         Assert.AreEqual(
-            MainWindow3DRotationMath.Normalize(Math.PI / 2 - 1.2),
+            MainWindow3DRotationMath.Normalize(Math.PI / 2 + 1.2),
             result,
             1e-12);
     }

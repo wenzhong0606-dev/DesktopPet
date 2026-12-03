@@ -269,10 +269,10 @@ async function start() {
     scene.clearColor = new Color4(0, 0, 0, 0);
     scene.autoClear = true;
     scene.autoClearDepthAndStencil = true;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = 1.0;
     scene.imageProcessingConfiguration.toneMappingEnabled = true;
-    scene.imageProcessingConfiguration.exposure = 1;
-    scene.imageProcessingConfiguration.contrast = 1.05;
+    scene.imageProcessingConfiguration.exposure = 1.16;
+    scene.imageProcessingConfiguration.contrast = 1.08;
 
     camera = new ArcRotateCamera(
       "desktop-pet-camera",
@@ -288,13 +288,26 @@ async function start() {
     camera.upperRadiusLimit = 10;
 
     const ambient = new HemisphericLight("desktop-pet-ambient", new Vector3(0, 1, 0), scene);
-    ambient.intensity = 1.1;
-    ambient.diffuse = new Color3(1, 0.97, 0.93);
-    ambient.groundColor = new Color3(0.48, 0.45, 0.46);
+    ambient.intensity = 1.25;
+    ambient.diffuse = new Color3(1, 0.99, 0.97);
+    ambient.groundColor = new Color3(0.64, 0.60, 0.59);
 
-    const key = new DirectionalLight("desktop-pet-key", new Vector3(-0.45, -1, 0.55), scene);
-    key.position = new Vector3(3, 5, -4);
-    key.intensity = 0.85;
+    // The camera looks from +Z. Key and fill lights illuminate the muzzle from that side;
+    // the previous key vector pointed through the model from behind.
+    const key = new DirectionalLight("desktop-pet-key", new Vector3(-0.35, -1, -0.85), scene);
+    key.position = new Vector3(3, 5, 5);
+    key.intensity = 1.55;
+    key.diffuse = new Color3(1, 0.97, 0.92);
+
+    const fill = new DirectionalLight("desktop-pet-fill", new Vector3(0.65, -0.4, -0.75), scene);
+    fill.position = new Vector3(-4, 2, 4);
+    fill.intensity = 0.7;
+    fill.diffuse = new Color3(0.86, 0.91, 1);
+
+    const rim = new DirectionalLight("desktop-pet-rim", new Vector3(0.2, -0.6, 0.8), scene);
+    rim.position = new Vector3(-3, 4, -5);
+    rim.intensity = 0.45;
+    rim.diffuse = new Color3(1, 0.9, 0.8);
 
     resizeObserver = new ResizeObserver(() => {
       engine?.resize();
