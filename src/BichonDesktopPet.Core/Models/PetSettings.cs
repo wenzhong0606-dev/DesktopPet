@@ -17,6 +17,9 @@ public sealed class PetSettings
     public bool SnowEnabled { get; set; } = true;
     public bool DecorativeLightsEnabled { get; set; } = true;
 
+    /// <summary>Nullable display override: null prefers an available 3D model, false forces PNG, true prefers 3D.</summary>
+    public bool? Use3DModel { get; set; }
+
     /// <summary>Music is deliberately disabled by default.</summary>
     public bool MusicEnabled { get; set; }
 

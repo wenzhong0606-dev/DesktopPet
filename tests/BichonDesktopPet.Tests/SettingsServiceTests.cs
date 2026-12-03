@@ -38,6 +38,7 @@ public sealed class SettingsServiceTests
             WindowLeft = 123.5,
             WindowTop = 456.5,
             ActiveAvatarId = "test-avatar",
+            Use3DModel = false,
             AlwaysOnTop = false,
             SnowEnabled = false,
             DecorativeLightsEnabled = true,
@@ -69,6 +70,7 @@ public sealed class SettingsServiceTests
         Assert.AreEqual(expected.WindowLeft, actual.WindowLeft);
         Assert.AreEqual(expected.WindowTop, actual.WindowTop);
         Assert.AreEqual(expected.ActiveAvatarId, actual.ActiveAvatarId);
+        Assert.AreEqual(expected.Use3DModel, actual.Use3DModel);
         Assert.AreEqual(expected.AlwaysOnTop, actual.AlwaysOnTop);
         Assert.AreEqual(expected.SnowEnabled, actual.SnowEnabled);
         Assert.AreEqual(expected.DecorativeLightsEnabled, actual.DecorativeLightsEnabled);
@@ -122,6 +124,7 @@ public sealed class SettingsServiceTests
         Assert.IsTrue(settings.DecorativeLightsEnabled);
         Assert.IsFalse(settings.MusicEnabled);
         Assert.IsTrue(settings.ActivityAwarenessEnabled);
+        Assert.IsNull(settings.Use3DModel);
     }
 
     [TestMethod]

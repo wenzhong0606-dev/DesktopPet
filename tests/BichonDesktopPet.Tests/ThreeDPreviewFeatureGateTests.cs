@@ -7,17 +7,12 @@ namespace BichonDesktopPet.Tests;
 public sealed class ThreeDPreviewFeatureGateTests
 {
     [TestMethod]
-    public void DebugBuildShowsPreviewWithoutEnvironmentVariable()
+    public void TechnicalPreviewIsHiddenByDefaultForEveryBuildConfiguration()
     {
-        Assert.IsTrue(ThreeDPreviewFeatureGate.IsEnabled(null, isDebugBuild: true));
-    }
-
-    [TestMethod]
-    public void ReleaseBuildRequiresExactOptInValue()
-    {
-        Assert.IsFalse(ThreeDPreviewFeatureGate.IsEnabled(null, isDebugBuild: false));
-        Assert.IsFalse(ThreeDPreviewFeatureGate.IsEnabled("true", isDebugBuild: false));
-        Assert.IsFalse(ThreeDPreviewFeatureGate.IsEnabled(" 1", isDebugBuild: false));
-        Assert.IsTrue(ThreeDPreviewFeatureGate.IsEnabled("1", isDebugBuild: false));
+        Assert.IsFalse(ThreeDPreviewFeatureGate.IsEnabled(null));
+        Assert.IsFalse(ThreeDPreviewFeatureGate.IsEnabled(string.Empty));
+        Assert.IsFalse(ThreeDPreviewFeatureGate.IsEnabled("true"));
+        Assert.IsFalse(ThreeDPreviewFeatureGate.IsEnabled("0"));
+        Assert.IsTrue(ThreeDPreviewFeatureGate.IsEnabled("1"));
     }
 }
