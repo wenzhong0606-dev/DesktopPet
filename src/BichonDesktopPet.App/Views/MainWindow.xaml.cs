@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.IO;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -276,7 +275,7 @@ public partial class MainWindow : Window
         if (contextMenu is null) return;
         foreach (var item in contextMenu.Items)
         {
-            if (item is MenuItem menuItem &&
+            if (item is System.Windows.Controls.MenuItem menuItem &&
                 menuItem.Tag is string tag &&
                 (tag == "MainWindowLod0" || tag == "MainWindowLod1"))
             {
