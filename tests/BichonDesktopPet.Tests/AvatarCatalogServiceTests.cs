@@ -230,6 +230,116 @@ public sealed class AvatarCatalogServiceTests
     }
 
     [TestMethod]
+    public void Load_WhenSchemaVersionTwo_MigratesToThreeWithoutLosingPersonaOrImageData()
+    {
+        var avatarId = Guid.NewGuid().ToString("N");
+        var avatarDirectory = Path.Combine(_userDataDirectory, "avatars");
+        var customAvatarDirectory = Path.Combine(avatarDirectory, avatarId);
+        Directory.CreateDirectory(customAvatarDirectory);
+        var imagePath = Path.Combine(customAvatarDirectory, "avatar.png");
+        File.WriteAllBytes(imagePath, Convert.FromBase64String(OnePixelPngBase64));
+
+        var catalogPath = Path.Combine(avatarDirectory, "catalog.json");
+        var createdAt = new DateTime(2026, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+        var legacyCatalog = new
+        {
+            SchemaVersion = 2,
+            Avatars = new[]
+            {
+                new
+                {
+                    Id = AvatarCatalogService.DefaultAvatarId,
+                    Name = "豆包",
+                    Species = "dog",
+                    Breed = "比熊",
+                    Persona = new
+                    {
+                        Nicknames = new[] { "豆包", "小豆" },
+                        SelfReference = "豆包",
+                        UserAddress = "主人",
+                        PersonalityTraits = new[] { "活泼", "亲人" },
+                        SpeechStyle = "playful",
+                        ResponseLength = "medium",
+                        EmojiLevel = "high",
+                        Catchphrases = new[] { "汪！豆包来啦！" }
+                    },
+                    ImagePath = "characters/bichon/base/bichon-idle.png",
+                    IsBuiltIn = true,
+                    CreatedAtUtc = createdAt
+                },
+                new
+                {
+                    Id = avatarId,
+                    Name = "边牧",
+                    Species = "dog",
+                    Breed = "边境牧羊犬",
+                    Persona = new
+                    {
+                        Nicknames = new[] { "小牧", "牧牧" },
+                        SelfReference = "小牧",
+                        UserAddress = "你",
+                        PersonalityTraits = new[] { "聪明", "专注" },
+                        SpeechStyle = "natural",
+                        ResponseLength = "short",
+                        EmojiLevel = "medium",
+                        Catchphrases = new[] { "我们出发吧！" }
+                    },
+                    ImagePath = avatarId + "/avatar.png",
+                    IsBuiltIn = false,
+                    CreatedAtUtc = createdAt
+                }
+            }
+        };
+        File.WriteAllText(catalogPath, JsonSerializer.Serialize(legacyCatalog));
+
+        var settingsPath = Path.Combine(_userDataDirectory, "settings.json");
+        const string settingsJson = "{\"ActiveAvatarId\":\"preserve-v2-selection\"}";
+        Directory.CreateDirectory(_userDataDirectory);
+        File.WriteAllText(settingsPath, settingsJson);
+
+        var service = CreateService();
+        var avatars = service.Load();
+        var migratedDefault = service.GetAvatar(AvatarCatalogService.DefaultAvatarId);
+        var migratedCustom = service.GetAvatar(avatarId);
+
+        Assert.AreEqual(2, avatars.Count);
+        Assert.IsNotNull(migratedDefault);
+        Assert.AreEqual("豆包", migratedDefault.Name);
+        Assert.AreEqual("比熊", migratedDefault.Breed);
+        CollectionAssert.AreEqual(new[] { "豆包", "小豆" }, migratedDefault.Persona.Nicknames);
+        Assert.AreEqual("playful", migratedDefault.Persona.SpeechStyle);
+        Assert.AreEqual(createdAt, migratedDefault.CreatedAtUtc);
+
+        Assert.IsNotNull(migratedCustom);
+        Assert.AreEqual(avatarId, migratedCustom.Id);
+        Assert.AreEqual("边牧", migratedCustom.Name);
+        Assert.AreEqual("dog", migratedCustom.Species);
+        Assert.AreEqual("边境牧羊犬", migratedCustom.Breed);
+        Assert.AreEqual(avatarId + "/avatar.png", migratedCustom.ImagePath);
+        CollectionAssert.AreEqual(new[] { "小牧", "牧牧" }, migratedCustom.Persona.Nicknames);
+        CollectionAssert.AreEqual(new[] { "聪明", "专注" }, migratedCustom.Persona.PersonalityTraits);
+        Assert.AreEqual("小牧", migratedCustom.Persona.SelfReference);
+        Assert.AreEqual("你", migratedCustom.Persona.UserAddress);
+        Assert.AreEqual("natural", migratedCustom.Persona.SpeechStyle);
+        Assert.AreEqual("short", migratedCustom.Persona.ResponseLength);
+        Assert.AreEqual("medium", migratedCustom.Persona.EmojiLevel);
+        CollectionAssert.AreEqual(new[] { "我们出发吧！" }, migratedCustom.Persona.Catchphrases);
+        Assert.AreEqual(createdAt, migratedCustom.CreatedAtUtc);
+        Assert.IsFalse(migratedCustom.Has3DModel);
+        Assert.AreEqual(string.Empty, migratedCustom.ModelLicense);
+        Assert.IsTrue(File.Exists(imagePath));
+        Assert.AreEqual(settingsJson, File.ReadAllText(settingsPath));
+
+        using var document = JsonDocument.Parse(File.ReadAllText(catalogPath));
+        Assert.AreEqual(
+            AvatarCatalogService.CurrentSchemaVersion,
+            document.RootElement.GetProperty("SchemaVersion").GetInt32());
+        Assert.AreEqual(
+            string.Empty,
+            document.RootElement.GetProperty("Avatars")[1].GetProperty("ModelPath").GetString());
+    }
+
+    [TestMethod]
     public void UpdateProfile_PersistsIdentityAndPersonaAcrossReload()
     {
         var service = CreateService();
