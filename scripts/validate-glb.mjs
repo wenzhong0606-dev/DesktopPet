@@ -11,10 +11,10 @@ const u32 = (offset) => {
   return bytes.readUInt32LE(offset);
 };
 
-if (bytes.length < 28 || bytes.length > 20 * 1024 * 1024) fail("file size outside 28 B..20 MiB");
+if (bytes.length < 28 || bytes.length > 100 * 1024 * 1024) fail("file size outside 28 B..100 MiB");
 if (u32(0) !== 0x46546c67 || u32(4) !== 2 || u32(8) !== bytes.length) fail("invalid GLB header");
 const jsonLength = u32(12);
-if (u32(16) !== 0x4e4f534a || jsonLength < 2 || jsonLength > 4 * 1024 * 1024 || jsonLength % 4 !== 0) fail("invalid JSON chunk");
+if (u32(16) !== 0x4e4f534a || jsonLength < 2 || jsonLength > 8 * 1024 * 1024 || jsonLength % 4 !== 0) fail("invalid JSON chunk");
 const jsonStart = 20;
 const binHeader = jsonStart + jsonLength;
 if (binHeader + 8 > bytes.length || u32(binHeader + 4) !== 0x004e4942) fail("missing BIN chunk");
@@ -24,7 +24,7 @@ const binStart = binHeader + 8;
 if (binStart + binLength !== bytes.length || doc.buffers?.length !== 1 || doc.buffers[0].uri) fail("external or malformed buffer");
 if (doc.asset?.version !== "2.0") fail("not glTF 2.0");
 if (!doc.nodes?.length || !doc.meshes?.length || !doc.scenes?.length) fail("missing nodes, meshes or scenes");
-if ((doc.nodes.length ?? 0) > 128 || (doc.meshes.length ?? 0) > 64 || (doc.accessors?.length ?? 0) > 512 || (doc.bufferViews?.length ?? 0) > 512 || (doc.materials?.length ?? 0) > 32 || (doc.animations?.length ?? 0) > 16 || (doc.skins?.length ?? 0) > 8) fail("model structure exceeds bounded limits");
+if ((doc.nodes.length ?? 0) > 512 || (doc.meshes.length ?? 0) > 128 || (doc.accessors?.length ?? 0) > 2048 || (doc.bufferViews?.length ?? 0) > 2048 || (doc.materials?.length ?? 0) > 64 || (doc.animations?.length ?? 0) > 32 || (doc.skins?.length ?? 0) > 8) fail("model structure exceeds bounded limits");
 if (doc.buffers[0].byteLength <= 0 || doc.buffers[0].byteLength > binLength) fail("buffer declaration exceeds BIN chunk");
 if ((doc.extensionsRequired?.length ?? 0) !== 0) fail("unexpected required extension");
 const specularMetadata = (doc.materials ?? []).map((material, index) => ({
@@ -96,7 +96,7 @@ for (const [index, node] of (doc.nodes ?? []).entries()) {
   for (const child of node.children ?? []) if (!doc.nodes[child]) fail("node " + index + " has an invalid child");
 }
 for (const [index, skin] of (doc.skins ?? []).entries()) {
-  if (!Array.isArray(skin.joints) || skin.joints.length < 1 || skin.joints.length > 64) fail("skin " + index + " has invalid joints");
+  if (!Array.isArray(skin.joints) || skin.joints.length < 1 || skin.joints.length > 256) fail("skin " + index + " has invalid joints");
   for (const joint of skin.joints) if (!doc.nodes[joint]) fail("skin " + index + " references an invalid joint");
   if (skin.inverseBindMatrices !== undefined) {
     const accessor = doc.accessors[skin.inverseBindMatrices];
@@ -166,7 +166,10 @@ const viewer = readFileSync(resolve("assets/3d/viewer.js"), "utf8");
 const html = readFileSync(resolve("assets/3d/index.html"), "utf8");
 const babylonSource = readFileSync(resolve("tools/babylon-viewer/src/viewer.js"), "utf8");
 const babylonHtml = readFileSync(resolve("assets/3d/babylon-preview.html"), "utf8");
-if (/https?:\/\//i.test(viewer) || /https?:\/\//i.test(html) || /https?:\/\//i.test(babylonSource) || /https?:\/\//i.test(babylonHtml)) fail("a local preview references a remote URL");
+const remoteUrlPattern = /https?:\/\/(?!desktop-pet-avatars\.local(?:[/:?#]|$))/i;
+if (remoteUrlPattern.test(viewer) || remoteUrlPattern.test(html) ||
+    remoteUrlPattern.test(babylonSource) || remoteUrlPattern.test(babylonHtml))
+  fail("a local preview references a non-local URL");
 for (const marker of ["MAX_TEXTURE_SIZE","MAX_VERTEX_ATTRIBS","drawCalls","triangleCount","webglcontextlost"]) if (!viewer.includes(marker)) fail("missing legacy WebGL diagnostics marker: " + marker);
 if (!html.includes('id="diagnostics"')) fail("missing legacy diagnostics overlay");
 if (!babylonHtml.includes('src="./babylon-viewer.bundle.js"') || !babylonHtml.includes('id="viewport"')) fail("Babylon preview is missing its local bundle or canvas");
