@@ -97,7 +97,9 @@ public sealed class MainWindow3DRenderer : IDisposable
             : new[] { Path.Combine(_importedModelDirectory, "model.glb") };
         foreach (var modelPath in modelPaths)
         {
-            var inspection = GlbAssetInspector.InspectFile(modelPath);
+            var inspection = _importedModelDirectory is null
+                ? GlbAssetInspector.InspectBundledRuntimeAsset(modelPath)
+                : GlbAssetInspector.InspectFile(modelPath);
             if (!inspection.IsValid)
             {
                 _log("M6-3B GLB validation failed: " + inspection.Message, null);

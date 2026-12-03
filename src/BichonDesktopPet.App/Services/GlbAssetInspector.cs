@@ -71,7 +71,10 @@ public static class GlbAssetInspector
     private const int MaximumJointsPerSkin = 256;
     private const int MaximumTotalJointCount = 512;
     private const int MaximumAnimationCount = 32;
+    // The bundled Bichon LODs contain 680 channels (85 channels × 8 clips).
+    // Keep the stricter 512-channel ceiling for untrusted user imports.
     private const int MaximumAnimationChannelCount = 512;
+    private const int MaximumBundledRuntimeAnimationChannelCount = 768;
     private const int MaximumAnimationKeyframeCount = 500_000;
     private const int MaximumMorphTargetsPerPrimitive = 32;
     private const int MaximumTotalMorphTargets = 256;
@@ -84,7 +87,17 @@ public static class GlbAssetInspector
         "EXT_texture_webp"
     };
 
-    public static GlbInspectionResult InspectFile(string path)
+    public static GlbInspectionResult InspectFile(string path) =>
+        InspectFileCore(path, MaximumAnimationChannelCount);
+
+    /// <summary>
+    /// Inspects a model shipped inside the application package. This higher animation-channel
+    /// ceiling is not available to user-supplied GLB files.
+    /// </summary>
+    public static GlbInspectionResult InspectBundledRuntimeAsset(string path) =>
+        InspectFileCore(path, MaximumBundledRuntimeAnimationChannelCount);
+
+    private static GlbInspectionResult InspectFileCore(string path, int maximumAnimationChannelCount)
     {
         try
         {
@@ -453,8 +466,8 @@ public static class GlbAssetInspector
                     samplers.ValueKind != JsonValueKind.Array)
                     return Invalid("模型动画通道或采样器列表无效。");
                 animationChannelCount = checked(animationChannelCount + channels.GetArrayLength());
-                if (animationChannelCount > MaximumAnimationChannelCount)
-                    return Invalid("模型动画通道超过 512 个的导入上限。");
+                if (animationChannelCount > maximumAnimationChannelCount)
+                    return Invalid($"模型动画通道超过 {maximumAnimationChannelCount} 个的检查上限。");
                 foreach (var channel in channels.EnumerateArray())
                 {
                     var samplerIndex = channel.TryGetProperty("sampler", out var samplerElement)

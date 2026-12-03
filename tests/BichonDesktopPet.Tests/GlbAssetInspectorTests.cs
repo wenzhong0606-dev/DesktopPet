@@ -12,12 +12,12 @@ namespace BichonDesktopPet.Tests;
 public sealed class GlbAssetInspectorTests
 {
     [TestMethod]
-    public void BundledProductionLodsPassTheSameRuntimeInspector()
+    public void BundledProductionLodsPassTheBundledRuntimeInspector()
     {
         foreach (var name in new[] { "desktop_pet_runtime_lod0.glb", "desktop_pet_runtime_lod1.glb" })
         {
             var path = Path.Combine(AppContext.BaseDirectory, "Assets", "3d", "runtime", name);
-            var inspection = GlbAssetInspector.InspectFile(path);
+            var inspection = GlbAssetInspector.InspectBundledRuntimeAsset(path);
             Assert.IsTrue(inspection.IsValid, name + ": " + inspection.Message);
         }
     }
@@ -80,6 +80,38 @@ public sealed class GlbAssetInspectorTests
             var result = GlbAssetInspector.InspectFile(path);
             Assert.IsFalse(result.IsValid);
             StringAssert.Contains(result.Message, "不能声明 byteStride");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void UserImportRetainsThe512AnimationChannelHardLimit()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            var channels = new StringBuilder();
+            for (var index = 0; index < 513; index++)
+            {
+                if (index > 0) channels.Append(',');
+                channels.Append("{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}}");
+            }
+
+            const int binaryLength = 84;
+            var json = "{\"asset\":{\"version\":\"2.0\"}," +
+                "\"buffers\":[{\"byteLength\":84}]," +
+                "\"bufferViews\":[{\"byteLength\":36},{\"byteOffset\":36,\"byteLength\":12},{\"byteOffset\":48,\"byteLength\":36}]," +
+                "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
+                "{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"SCALAR\"}," +
+                "{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
+                "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+                "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"skins\":[],\"textures\":[],\"images\":[]," +
+                "\"animations\":[{\"samplers\":[{\"input\":1,\"output\":2}],\"channels\":[" + channels + "]}]}";
+            WriteGlbWithPayload(path, json, new byte[binaryLength]);
+
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "512");
         }
         finally { if (File.Exists(path)) File.Delete(path); }
     }
