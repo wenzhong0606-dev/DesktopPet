@@ -98,9 +98,7 @@ public partial class MainWindow : Window
         ThreeDPreviewMenuItem.Visibility = previewEnabled ? Visibility.Visible : Visibility.Collapsed;
         if (previewEnabled)
         {
-            AppLogger.Log(isDebugBuild
-                ? "M6 3D preview menu enabled for Debug build."
-                : "M6 3D preview menu enabled by environment flag.");
+            AppLogger.Log("M6 3D preview menu enabled by explicit environment flag.");
         }
         _settingsService = new SettingsService(log: AppLogger.Log);
         var userDataDirectory = Path.Combine(
