@@ -118,6 +118,118 @@ public sealed class GlbAssetInspectorTests
     }
 
     [TestMethod]
+    public void RejectsTriangleCountAbove500000()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteTriangleLimitGlb(path);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "500,000");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsGeometryMemoryAbove256MiB()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteLargeGeometryBudgetGlb(path, customAttributeCount: 16, includeImages: false);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "几何 GPU 缓冲区超过 256 MiB");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsCombinedTextureAndGeometryMemoryAbove384MiB()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteLargeGeometryBudgetGlb(path, customAttributeCount: 11, includeImages: true);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "总量超过 384 MiB");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsMoreThan256JointsInOneSkin()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteSkinBudgetGlb(path, skinCount: 1, jointsPerSkin: 257);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "单个骨架 256");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsMoreThan512JointsAcrossSkins()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteSkinBudgetGlb(path, skinCount: 3, jointsPerSkin: 256);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "总关节数量超过 512");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsAnimationKeyframesAbove500000()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteAnimationKeyframeBudgetGlb(path);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "500,000");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsMoreThan32MorphTargetsOnOnePrimitive()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteMorphTargetBudgetGlb(path, primitiveCount: 1, targetsPerPrimitive: 33);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "单个图元 Morph Target 数量超过 32");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsMoreThan256MorphTargetsAcrossPrimitives()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteMorphTargetBudgetGlb(path, primitiveCount: 9, targetsPerPrimitive: 29);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "总 Morph Target 数量超过 256");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
     public void BundledBichonModelIsAValidSelfContainedGlb()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", "3d", "bichon-companion.glb");
@@ -345,6 +457,170 @@ public sealed class GlbAssetInspectorTests
             "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[]," +
             "\"images\":[" + string.Join(",", images) + "]}";
         WriteGlbWithPayload(path, json, binary);
+    }
+
+    private static void WriteTriangleLimitGlb(string path)
+    {
+        const int indexCount = 1_500_003;
+        const int positionBytes = 36;
+        const int indexBytes = indexCount * 4;
+        const int binaryLength = positionBytes + indexBytes;
+        var json = "{\"asset\":{\"version\":\"2.0\"}," +
+            "\"buffers\":[{\"byteLength\":" + binaryLength + "}]," +
+            "\"bufferViews\":[{\"byteLength\":36},{\"byteOffset\":36,\"byteLength\":" + indexBytes + "}]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
+            "{\"bufferView\":1,\"componentType\":5125,\"count\":" + indexCount + ",\"type\":\"SCALAR\"}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]," +
+            "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
+        WriteGlbWithPayload(path, json, new byte[binaryLength]);
+    }
+
+    private static void WriteLargeGeometryBudgetGlb(string path, int customAttributeCount, bool includeImages)
+    {
+        const int vertexCount = 1_000_000;
+        const int positionViewBytes = 16_000_000;
+        const int indexCount = 999_999;
+        const int indexBytes = indexCount * 4;
+        var imageCount = includeImages ? 3 : 0;
+        var imageBytes = imageCount * 24;
+        var binaryLength = checked(positionViewBytes + indexBytes + imageBytes);
+
+        var accessors = new StringBuilder();
+        accessors.Append("{\"bufferView\":0,\"componentType\":5126,\"count\":")
+            .Append(vertexCount).Append(",\"type\":\"VEC3\"");
+        var attributes = new StringBuilder("\"POSITION\":0");
+        for (var index = 0; index < customAttributeCount; index++)
+        {
+            accessors.Append("},{\"bufferView\":0,\"componentType\":5126,\"count\":")
+                .Append(vertexCount).Append(",\"type\":\"VEC4\"");
+            attributes.Append(",\"_CUSTOM_").Append(index).Append("\":").Append(index + 1);
+        }
+        var indexAccessor = customAttributeCount + 1;
+        accessors.Append("},{\"bufferView\":1,\"componentType\":5125,\"count\":")
+            .Append(indexCount).Append(",\"type\":\"SCALAR\"");
+
+        var bufferViews = new StringBuilder("{\"byteLength\":")
+            .Append(positionViewBytes).Append("},{\"byteOffset\":")
+            .Append(positionViewBytes).Append(",\"byteLength\":").Append(indexBytes);
+        var images = new StringBuilder();
+        var textures = new StringBuilder();
+        if (includeImages)
+        {
+            for (var index = 0; index < imageCount; index++)
+            {
+                var viewIndex = index + 2;
+                var offset = positionViewBytes + indexBytes + index * 24;
+                bufferViews.Append("},{\"byteOffset\":").Append(offset).Append(",\"byteLength\":24");
+                if (index > 0) { images.Append(','); textures.Append(','); }
+                images.Append("{\"bufferView\":").Append(viewIndex).Append(",\"mimeType\":\"image/png\"}");
+                textures.Append("{\"source\":").Append(index).Append('}');
+            }
+        }
+
+        var json = "{\"asset\":{\"version\":\"2.0\"}," +
+            "\"buffers\":[{\"byteLength\":" + binaryLength + "}]," +
+            "\"bufferViews\":[" + bufferViews + "}]," +
+            "\"accessors\":[" + accessors + "}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{" + attributes + "},\"indices\":" + indexAccessor + "}]}]," +
+            "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[]," +
+            "\"textures\":[" + textures + "],\"images\":[" + images + "]}";
+        var binary = new byte[binaryLength];
+        if (includeImages)
+        {
+            var imageStart = positionViewBytes + indexBytes;
+            WritePngHeader(binary, imageStart, 4096, 4096);
+            WritePngHeader(binary, imageStart + 24, 4096, 4096);
+            WritePngHeader(binary, imageStart + 48, 3072, 3072);
+        }
+        WriteGlbWithPayload(path, json, binary);
+    }
+
+    private static void WritePngHeader(byte[] binary, int offset, int width, int height)
+    {
+        var png = new byte[24];
+        new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(png, 0);
+        BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(8, 4), 13);
+        Encoding.ASCII.GetBytes("IHDR").CopyTo(png, 12);
+        BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(16, 4), checked((uint)width));
+        BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(20, 4), checked((uint)height));
+        png.CopyTo(binary, offset);
+    }
+
+    private static void WriteSkinBudgetGlb(string path, int skinCount, int jointsPerSkin)
+    {
+        var nodeCount = jointsPerSkin;
+        var nodes = new StringBuilder();
+        for (var index = 0; index < nodeCount; index++)
+        {
+            if (index > 0) nodes.Append(',');
+            nodes.Append(index == 0 ? "{\"mesh\":0}" : "{}");
+        }
+
+        var joints = new StringBuilder();
+        for (var index = 0; index < jointsPerSkin; index++)
+        {
+            if (index > 0) joints.Append(',');
+            joints.Append(index);
+        }
+
+        var skins = new StringBuilder();
+        for (var index = 0; index < skinCount; index++)
+        {
+            if (index > 0) skins.Append(',');
+            skins.Append("{\"joints\":[").Append(joints.ToString()).Append("]}");
+        }
+
+        var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":36}]," +
+            "\"bufferViews\":[{\"byteLength\":36}]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+            "\"nodes\":[" + nodes + "],\"materials\":[],\"animations\":[],\"skins\":[" + skins + "],\"textures\":[],\"images\":[]}";
+        WriteGlbWithPayload(path, json, new byte[36]);
+    }
+
+    private static void WriteAnimationKeyframeBudgetGlb(string path)
+    {
+        const int keyframeCount = 500_001;
+        const int positionBytes = 36;
+        const int inputBytes = keyframeCount * 4;
+        const int outputBytes = keyframeCount * 12;
+        const int binaryLength = positionBytes + inputBytes + outputBytes;
+        var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":" + binaryLength + "}]," +
+            "\"bufferViews\":[{\"byteLength\":36},{\"byteOffset\":36,\"byteLength\":" + inputBytes +
+            "},{\"byteOffset\":" + (positionBytes + inputBytes) + ",\"byteLength\":" + outputBytes + "}]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
+            "{\"bufferView\":1,\"componentType\":5126,\"count\":" + keyframeCount + ",\"type\":\"SCALAR\"}," +
+            "{\"bufferView\":2,\"componentType\":5126,\"count\":" + keyframeCount + ",\"type\":\"VEC3\"}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+            "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"skins\":[],\"textures\":[],\"images\":[]," +
+            "\"animations\":[{\"samplers\":[{\"input\":1,\"output\":2}],\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}}]}]}";
+        WriteGlbWithPayload(path, json, new byte[binaryLength]);
+    }
+
+    private static void WriteMorphTargetBudgetGlb(string path, int primitiveCount, int targetsPerPrimitive)
+    {
+        var targets = new StringBuilder();
+        for (var index = 0; index < targetsPerPrimitive; index++)
+        {
+            if (index > 0) targets.Append(',');
+            targets.Append("{\"POSITION\":1}");
+        }
+
+        var primitive = "{\"attributes\":{\"POSITION\":0},\"targets\":[" + targets + "]}";
+        var primitives = new StringBuilder();
+        for (var index = 0; index < primitiveCount; index++)
+        {
+            if (index > 0) primitives.Append(',');
+            primitives.Append(primitive);
+        }
+
+        var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":36}]," +
+            "\"bufferViews\":[{\"byteLength\":36}]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
+            "{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
+            "\"meshes\":[{\"primitives\":[" + primitives + "]}]," +
+            "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
+        WriteGlbWithPayload(path, json, new byte[36]);
     }
 
     private static void WriteSparseAccessorGlb(
