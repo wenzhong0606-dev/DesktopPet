@@ -211,32 +211,54 @@ public static class GlbAssetInspector
                     typeElement.ValueKind != JsonValueKind.String ||
                     typeElement.GetString() is not ("SCALAR" or "VEC2" or "VEC3" or "VEC4" or "MAT2" or "MAT3" or "MAT4"))
                     return Invalid("模型访问器格式无效或数量超出限制。");
-                if (accessor.TryGetProperty("sparse", out _))
-                    return Invalid("当前导入版本暂不支持 Sparse Accessor。");
-
-                var accessorViewIndex = accessor.TryGetProperty("bufferView", out var accessorView)
-                    ? GetInt32(accessorView, -1)
-                    : -1;
-                if (accessorViewIndex < 0 || accessorViewIndex >= bufferViews.GetArrayLength())
+                var hasBaseBufferView = accessor.TryGetProperty("bufferView", out var accessorView);
+                var accessorViewIndex = hasBaseBufferView ? GetInt32(accessorView, -1) : -1;
+                if (hasBaseBufferView &&
+                    (accessorViewIndex < 0 || accessorViewIndex >= bufferViews.GetArrayLength()))
                     return Invalid("模型访问器缺少有效缓冲视图引用。");
+
                 var componentType = GetInt32(componentElement, -1);
-                var componentBytes = componentType is 5120 or 5121 ? 1 :
-                    componentType is 5122 or 5123 ? 2 : 4;
+                var componentBytes = GetComponentByteSize(componentType);
                 var elementBytes = GetAccessorElementSize(typeElement.GetString()!, componentBytes);
                 var accessorOffset = accessor.TryGetProperty("byteOffset", out var accessorOffsetElement)
-                    ? GetInt32(accessorOffsetElement, -1)
+                    ? GetInt64(accessorOffsetElement, -1)
                     : 0;
-                var view = bufferViews[accessorViewIndex];
-                var stride = view.TryGetProperty("byteStride", out var strideElement)
-                    ? GetInt32(strideElement, -1)
-                    : elementBytes;
-                var viewLength = GetInt64(view.GetProperty("byteLength"), -1);
-                if (accessorOffset < 0 || accessorOffset % componentBytes != 0 ||
-                    stride < elementBytes || stride % componentBytes != 0 || viewLength < 0)
+                if (accessorOffset < 0 || accessorOffset % componentBytes != 0)
                     return Invalid("模型访问器偏移或步长无效。");
-                var requiredLength = checked((long)accessorOffset + (long)(accessorCount - 1) * stride + elementBytes);
-                if (requiredLength > viewLength)
-                    return Invalid("模型访问器数据长度超出其缓冲视图范围。");
+
+                if (hasBaseBufferView)
+                {
+                    var view = bufferViews[accessorViewIndex];
+                    var viewOffset = view.TryGetProperty("byteOffset", out var viewOffsetElement)
+                        ? GetInt64(viewOffsetElement, -1)
+                        : 0;
+                    var stride = view.TryGetProperty("byteStride", out var strideElement)
+                        ? GetInt32(strideElement, -1)
+                        : elementBytes;
+                    var viewLength = GetInt64(view.GetProperty("byteLength"), -1);
+                    if (viewOffset < 0 || (viewOffset + accessorOffset) % componentBytes != 0 ||
+                        stride < elementBytes || stride % componentBytes != 0 || viewLength < 0)
+                        return Invalid("模型访问器偏移或步长无效。");
+                    var requiredLength = checked(accessorOffset + (long)(accessorCount - 1) * stride + elementBytes);
+                    if (requiredLength > viewLength)
+                        return Invalid("模型访问器数据长度超出其缓冲视图范围。");
+                }
+                else if (accessorOffset != 0)
+                {
+                    return Invalid("未绑定缓冲视图的访问器不能声明非零字节偏移。");
+                }
+
+                if (accessor.TryGetProperty("sparse", out var sparse) &&
+                    !TryValidateSparseAccessor(
+                        stream,
+                        binaryDataOffset,
+                        bufferViews,
+                        sparse,
+                        accessorCount,
+                        componentBytes,
+                        elementBytes,
+                        out var sparseError))
+                    return Invalid(sparseError);
             }
 
             var nodes = root.GetProperty("nodes");
@@ -548,6 +570,121 @@ public static class GlbAssetInspector
         {
             return Invalid("无法读取或解析 GLB 文件；文件可能损坏或包含无效结构。");
         }
+    }
+
+    private static bool TryValidateSparseAccessor(
+        FileStream stream,
+        long binaryDataOffset,
+        JsonElement bufferViews,
+        JsonElement sparse,
+        int accessorCount,
+        int componentBytes,
+        int elementBytes,
+        out string error)
+    {
+        error = "模型 Sparse Accessor 结构无效。";
+        if (sparse.ValueKind != JsonValueKind.Object ||
+            !sparse.TryGetProperty("count", out var sparseCountElement) ||
+            !sparseCountElement.TryGetInt32(out var sparseCount) ||
+            sparseCount < 1 || sparseCount > accessorCount ||
+            !sparse.TryGetProperty("indices", out var indices) ||
+            indices.ValueKind != JsonValueKind.Object ||
+            !sparse.TryGetProperty("values", out var values) ||
+            values.ValueKind != JsonValueKind.Object)
+            return false;
+
+        if (!indices.TryGetProperty("bufferView", out var indicesViewElement) ||
+            !indices.TryGetProperty("componentType", out var indicesComponentElement))
+            return false;
+        var indicesViewIndex = GetInt32(indicesViewElement, -1);
+        var indicesComponentType = GetInt32(indicesComponentElement, -1);
+        if (indicesViewIndex < 0 || indicesViewIndex >= bufferViews.GetArrayLength() ||
+            indicesComponentType is not (5121 or 5123 or 5125))
+        {
+            error = "模型 Sparse Accessor 索引缓冲视图或无符号索引类型无效。";
+            return false;
+        }
+
+        var indicesView = bufferViews[indicesViewIndex];
+        if (indicesView.TryGetProperty("byteStride", out _))
+        {
+            error = "Sparse Accessor 索引缓冲视图不能声明 byteStride。";
+            return false;
+        }
+
+        var indicesComponentBytes = GetComponentByteSize(indicesComponentType);
+        var indicesViewOffset = indicesView.TryGetProperty("byteOffset", out var indicesViewOffsetElement)
+            ? GetInt64(indicesViewOffsetElement, -1)
+            : 0;
+        var indicesByteOffset = indices.TryGetProperty("byteOffset", out var indicesByteOffsetElement)
+            ? GetInt64(indicesByteOffsetElement, -1)
+            : 0;
+        var indicesViewLength = GetInt64(indicesView.GetProperty("byteLength"), -1);
+        var indicesRequiredLength = checked(indicesByteOffset + (long)sparseCount * indicesComponentBytes);
+        if (indicesViewOffset < 0 || indicesByteOffset < 0 ||
+            (indicesViewOffset + indicesByteOffset) % indicesComponentBytes != 0 ||
+            indicesRequiredLength > indicesViewLength)
+        {
+            error = "Sparse Accessor 索引数据超出缓冲视图范围或未对齐。";
+            return false;
+        }
+
+        var valuesViewIndex = values.TryGetProperty("bufferView", out var valuesViewElement)
+            ? GetInt32(valuesViewElement, -1)
+            : -1;
+        if (valuesViewIndex < 0 || valuesViewIndex >= bufferViews.GetArrayLength())
+        {
+            error = "Sparse Accessor 数值缓冲视图引用无效。";
+            return false;
+        }
+
+        var valuesView = bufferViews[valuesViewIndex];
+        if (valuesView.TryGetProperty("byteStride", out _))
+        {
+            error = "Sparse Accessor 数值缓冲视图不能声明 byteStride。";
+            return false;
+        }
+
+        var valuesViewOffset = valuesView.TryGetProperty("byteOffset", out var valuesViewOffsetElement)
+            ? GetInt64(valuesViewOffsetElement, -1)
+            : 0;
+        var valuesByteOffset = values.TryGetProperty("byteOffset", out var valuesByteOffsetElement)
+            ? GetInt64(valuesByteOffsetElement, -1)
+            : 0;
+        var valuesViewLength = GetInt64(valuesView.GetProperty("byteLength"), -1);
+        var valuesRequiredLength = checked(valuesByteOffset + (long)sparseCount * elementBytes);
+        if (valuesViewOffset < 0 || valuesByteOffset < 0 ||
+            (valuesViewOffset + valuesByteOffset) % componentBytes != 0 ||
+            valuesRequiredLength > valuesViewLength)
+        {
+            error = "Sparse Accessor 数值数据超出缓冲视图范围或未对齐。";
+            return false;
+        }
+
+        var sparseIndexData = new byte[checked(sparseCount * indicesComponentBytes)];
+        stream.Position = checked(binaryDataOffset + indicesViewOffset + indicesByteOffset);
+        stream.ReadExactly(sparseIndexData);
+        long previousIndex = -1;
+        for (var index = 0; index < sparseCount; index++)
+        {
+            var indexBytes = sparseIndexData.AsSpan(index * indicesComponentBytes, indicesComponentBytes);
+            var sparseIndex = indicesComponentBytes switch
+            {
+                1 => indexBytes[0],
+                2 => BinaryPrimitives.ReadUInt16LittleEndian(indexBytes),
+                4 => BinaryPrimitives.ReadUInt32LittleEndian(indexBytes),
+                _ => uint.MaxValue
+            };
+            if (sparseIndex >= accessorCount || sparseIndex <= previousIndex)
+            {
+                error = "Sparse Accessor 索引必须在访问器范围内严格递增且不能重复。";
+                return false;
+            }
+            previousIndex = sparseIndex;
+        }
+
+        error = string.Empty;
+        return true;
     }
 
     private static bool HasBoundedArray(JsonElement root, string name, int minimum, int maximum)

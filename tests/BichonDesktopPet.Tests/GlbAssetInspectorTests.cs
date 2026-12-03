@@ -23,6 +23,68 @@ public sealed class GlbAssetInspectorTests
     }
 
     [TestMethod]
+    public void AcceptsSparseAccessorWithAllUnsignedIndexWidthsAndNoBaseBufferView()
+    {
+        foreach (var componentType in new[] { 5121, 5123, 5125 })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteSparseAccessorGlb(path, [0, 1, 2], componentType);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.IsTrue(result.IsValid, $"componentType={componentType}: {result.Message}");
+                Assert.AreEqual(3, result.VertexCount);
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
+    public void RejectsSparseAccessorIndicesOutsideAccessorRange()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteSparseAccessorGlb(path, [0, 1, 3], 5121);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "严格递增");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsSparseAccessorDuplicateOrUnsortedIndices()
+    {
+        foreach (var indices in new[] { new uint[] { 0, 1, 1 }, new uint[] { 2, 1, 0 } })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteSparseAccessorGlb(path, indices, 5121);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.IsFalse(result.IsValid);
+                StringAssert.Contains(result.Message, "严格递增");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
+    public void RejectsStridedSparseAccessorIndexBufferView()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteSparseAccessorGlb(path, [0, 1, 2], 5121, indicesByteStride: 4);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "不能声明 byteStride");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
     public void BundledBichonModelIsAValidSelfContainedGlb()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", "3d", "bichon-companion.glb");
@@ -249,6 +311,53 @@ public sealed class GlbAssetInspectorTests
             "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
             "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[]," +
             "\"images\":[" + string.Join(",", images) + "]}";
+        WriteGlbWithPayload(path, json, binary);
+    }
+
+    private static void WriteSparseAccessorGlb(
+        string path,
+        uint[] sparseIndices,
+        int indexComponentType,
+        int? indicesByteStride = null)
+    {
+        var indexComponentBytes = indexComponentType switch
+        {
+            5121 => 1,
+            5123 => 2,
+            5125 => 4,
+            _ => throw new ArgumentOutOfRangeException(nameof(indexComponentType))
+        };
+        var indicesLength = checked(sparseIndices.Length * indexComponentBytes);
+        var valuesOffset = (indicesLength + 3) & ~3;
+        var binary = new byte[valuesOffset + 36];
+        for (var index = 0; index < sparseIndices.Length; index++)
+        {
+            var offset = index * indexComponentBytes;
+            switch (indexComponentBytes)
+            {
+                case 1:
+                    binary[offset] = checked((byte)sparseIndices[index]);
+                    break;
+                case 2:
+                    BinaryPrimitives.WriteUInt16LittleEndian(
+                        binary.AsSpan(offset, 2), checked((ushort)sparseIndices[index]));
+                    break;
+                case 4:
+                    BinaryPrimitives.WriteUInt32LittleEndian(binary.AsSpan(offset, 4), sparseIndices[index]);
+                    break;
+            }
+        }
+
+        var indicesView = "{\\"byteLength\\":" + indicesLength +
+            (indicesByteStride.HasValue ? ",\\"byteStride\\":" + indicesByteStride.Value : string.Empty) + "}";
+        var json = "{\\"asset\\":{\\"version\\":\\"2.0\\"}," +
+            "\\"buffers\\":[{\\"byteLength\\":" + binary.Length + "}]," +
+            "\\"bufferViews\\":[" + indicesView + ",{\\"byteOffset\\":" + valuesOffset + ",\\"byteLength\\":36}]," +
+            "\\"accessors\\":[{\\"componentType\\":5126,\\"count\\":3,\\"type\\":\\"VEC3\\"," +
+            "\\"sparse\\":{\\"count\\":3,\\"indices\\":{\\"bufferView\\":0,\\"componentType\\":" + indexComponentType + "}," +
+            "\\"values\\":{\\"bufferView\\":1}}}]," +
+            "\\"meshes\\":[{\\"primitives\\":[{\\"attributes\\":{\\"POSITION\\":0}}]}]," +
+            "\\"nodes\\":[{\\"mesh\\":0}],\\"materials\\":[],\\"animations\\":[],\\"skins\\":[],\\"textures\\":[],\\"images\\":[]}";
         WriteGlbWithPayload(path, json, binary);
     }
 
