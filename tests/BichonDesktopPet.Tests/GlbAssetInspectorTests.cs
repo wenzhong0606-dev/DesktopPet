@@ -268,11 +268,7 @@ public sealed class GlbAssetInspectorTests
     [TestMethod]
     public void RejectsAccessorWithoutBufferViewOrSparseData()
     {
-        const string json = "{"asset":{"version":"2.0"},"buffers":[{"byteLength":36}]," +
-            ""bufferViews":[{"byteLength":36}]," +
-            ""accessors":[{"componentType":5126,"count":3,"type":"VEC3"}]," +
-            ""meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]," +
-            ""nodes":[{"mesh":0}],"materials":[],"animations":[],"skins":[],"textures":[],"images":[]}";
+        const string json = """{"asset":{"version":"2.0"},"buffers":[{"byteLength":36}],"bufferViews":[{"byteLength":36}],"accessors":[{"componentType":5126,"count":3,"type":"VEC3"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0}],"materials":[],"animations":[],"skins":[],"textures":[],"images":[]}""";
         var path = NewTemporaryPath();
         try
         {
