@@ -1776,15 +1776,7 @@ public partial class MainWindow : Window
         _activityRhythmEngine.Reset();
         _weatherRefreshPending = false;
         _weatherRefreshCancellation?.Cancel();
-        if (_mainWindow3DRenderer is { } renderer)
-        {
-            renderer.RendererFailed -= MainWindow3DRenderer_RendererFailed;
-            renderer.LodChanged -= MainWindow3DRenderer_LodChanged;
-            renderer.LodSwitchFailed -= MainWindow3DRenderer_LodSwitchFailed;
-            renderer.Dispose();
-        }
-        _mainWindow3DRenderer = null;
-        _mainWindow3DReady = false;
+        ResetMainWindow3D();
         _behaviorAnimation.Dispose();
         _snowAnimation.Dispose();
         _audioService.Dispose();
