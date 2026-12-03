@@ -348,16 +348,16 @@ public sealed class GlbAssetInspectorTests
             }
         }
 
-        var indicesView = "{\\"byteLength\\":" + indicesLength +
-            (indicesByteStride.HasValue ? ",\\"byteStride\\":" + indicesByteStride.Value : string.Empty) + "}";
-        var json = "{\\"asset\\":{\\"version\\":\\"2.0\\"}," +
-            "\\"buffers\\":[{\\"byteLength\\":" + binary.Length + "}]," +
-            "\\"bufferViews\\":[" + indicesView + ",{\\"byteOffset\\":" + valuesOffset + ",\\"byteLength\\":36}]," +
-            "\\"accessors\\":[{\\"componentType\\":5126,\\"count\\":3,\\"type\\":\\"VEC3\\"," +
-            "\\"sparse\\":{\\"count\\":3,\\"indices\\":{\\"bufferView\\":0,\\"componentType\\":" + indexComponentType + "}," +
-            "\\"values\\":{\\"bufferView\\":1}}}]," +
-            "\\"meshes\\":[{\\"primitives\\":[{\\"attributes\\":{\\"POSITION\\":0}}]}]," +
-            "\\"nodes\\":[{\\"mesh\\":0}],\\"materials\\":[],\\"animations\\":[],\\"skins\\":[],\\"textures\\":[],\\"images\\":[]}";
+        var indicesView = "{\"byteLength\":" + indicesLength +
+            (indicesByteStride.HasValue ? ",\"byteStride\":" + indicesByteStride.Value : string.Empty) + "}";
+        var json = "{\"asset\":{\"version\":\"2.0\"}," +
+            "\"buffers\":[{\"byteLength\":" + binary.Length + "}]," +
+            "\"bufferViews\":[" + indicesView + ",{\"byteOffset\":" + valuesOffset + ",\"byteLength\":36}]," +
+            "\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"," +
+            "\"sparse\":{\"count\":3,\"indices\":{\"bufferView\":0,\"componentType\":" + indexComponentType + "}," +
+            "\"values\":{\"bufferView\":1}}}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+            "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
         WriteGlbWithPayload(path, json, binary);
     }
 
