@@ -701,14 +701,14 @@ public sealed class GlbAssetInspectorTests
         string? scenes = null,
         int? defaultScene = null)
     {
-        var sceneArray = scenes is null ? string.Empty : ",\"scenes\":[" + scenes + "]";
+        var sceneArray = scenes is null ? string.Empty : ",\"scenes\":" + scenes;
         var defaultSceneField = defaultScene.HasValue ? ",\"scene\":" + defaultScene.Value : string.Empty;
         var json = "{\"asset\":{\"version\":\"2.0\"}," +
             "\"buffers\":[{\"byteLength\":36}]," +
             "\"bufferViews\":[{\"byteLength\":36}]," +
             "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
             "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
-            "\"nodes\":[" + nodes + "]" + sceneArray + defaultSceneField + "," +
+            "\"nodes\":" + nodes + sceneArray + defaultSceneField + "," +
             "\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
         WriteGlbWithPayload(path, json, new byte[36]);
     }
