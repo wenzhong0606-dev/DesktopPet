@@ -205,7 +205,7 @@ async function start() {
       powerPreference: "high-performance",
     }, true);
     engine.setHardwareScalingLevel(1);
-    engine.onContextLostObservable.add(() => notify("webglContextLost"));
+    canvas.addEventListener("webglcontextlost", () => notify("webglContextLost"), { once: true });
 
     scene = new Scene(engine);
     scene.useRightHandedSystem = true;

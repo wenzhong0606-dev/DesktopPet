@@ -200,6 +200,8 @@ public partial class MainWindow : Window
         }
 
         _mainWindow3DInitializationStarted = true;
+        Character3DSurface.Visibility = Visibility.Visible;
+        Character3DSurface.Opacity = 0;
         var assetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "3d");
         var renderer = new MainWindow3DRenderer(Character3DSurface, assetDirectory, AppLogger.Log);
         _mainWindow3DRenderer = renderer;
@@ -214,9 +216,11 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (_allowExit || !IsLoaded)
+            if (_allowExit || !IsLoaded || _mainWindow3DFailed || !ReferenceEquals(_mainWindow3DRenderer, renderer))
             {
+                renderer.RendererFailed -= MainWindow3DRenderer_RendererFailed;
                 renderer.Dispose();
+                if (ReferenceEquals(_mainWindow3DRenderer, renderer)) _mainWindow3DRenderer = null;
                 return;
             }
 
@@ -248,6 +252,7 @@ public partial class MainWindow : Window
         if (_mainWindow3DFailed) return;
         _mainWindow3DFailed = true;
         _mainWindow3DReady = false;
+        Character3DSurface.Opacity = 0;
         Character3DSurface.Visibility = Visibility.Collapsed;
 
         var renderer = _mainWindow3DRenderer;
@@ -272,6 +277,7 @@ public partial class MainWindow : Window
 
         if (_mainWindow3DReady && isBuiltInBichon)
         {
+            Character3DSurface.Opacity = 1;
             Character3DSurface.Visibility = Visibility.Visible;
             PetImage.Visibility = Visibility.Collapsed;
             FallbackPetCanvas.Visibility = Visibility.Collapsed;
@@ -279,7 +285,17 @@ public partial class MainWindow : Window
             return;
         }
 
-        Character3DSurface.Visibility = Visibility.Collapsed;
+        if (_mainWindow3DRenderer is not null && !_mainWindow3DFailed)
+        {
+            // Keep the composition control laid out while it initializes, but do not cover the PNG.
+            Character3DSurface.Opacity = 0;
+            Character3DSurface.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            Character3DSurface.Opacity = 0;
+            Character3DSurface.Visibility = Visibility.Collapsed;
+        }
         PetImage.Visibility = _petImageLoaded ? Visibility.Visible : Visibility.Collapsed;
         FallbackPetCanvas.Visibility = _petImageLoaded ? Visibility.Collapsed : Visibility.Visible;
         SetMainWindow3DActive(false);
@@ -287,7 +303,7 @@ public partial class MainWindow : Window
 
     private void SetMainWindow3DActive(bool active)
     {
-        if (_mainWindow3DRenderer is null || !_mainWindow3DReady) return;
+        if (_mainWindow3DRenderer is null) return;
         var isBuiltInBichon = string.Equals(
             _settings.ActiveAvatarId,
             AvatarCatalogService.DefaultAvatarId,
@@ -1153,6 +1169,7 @@ public partial class MainWindow : Window
         SetActiveCompanion(avatar);
         LoadPetImage();
         ApplyMainWindow3DPresentation();
+        _ = TryInitializeMainWindow3DAsync();
         ApplyBehavior(_behaviorEngine.CurrentState);
         var saved = SaveSettings();
         return (true, saved);
@@ -1199,6 +1216,7 @@ public partial class MainWindow : Window
 
         LoadPetImage();
         ApplyMainWindow3DPresentation();
+        _ = TryInitializeMainWindow3DAsync();
         ApplyBehavior(_behaviorEngine.CurrentState);
         return (true, SaveSettings());
     }

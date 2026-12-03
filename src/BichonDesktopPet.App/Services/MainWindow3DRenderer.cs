@@ -18,6 +18,7 @@ public sealed class MainWindow3DRenderer : IDisposable
     private TaskCompletionSource<bool>? _firstFrame;
     private CoreWebView2? _core;
     private bool _disposed;
+    private bool _failureRaised;
 
     public MainWindow3DRenderer(
         WebView2CompositionControl view,
@@ -188,7 +189,8 @@ public sealed class MainWindow3DRenderer : IDisposable
 
     private void SignalFailure(string reason)
     {
-        if (_disposed) return;
+        if (_disposed || _failureRaised) return;
+        _failureRaised = true;
         _firstFrame?.TrySetException(new InvalidOperationException(reason));
         RendererFailed?.Invoke(reason);
     }
