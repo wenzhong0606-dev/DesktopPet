@@ -69,7 +69,7 @@ public partial class MainWindow : Window
     private WpfPoint _mouseDownPosition;
     private bool _mainWindow3DRotationGesture;
     private double _lastRotationPointerX;
-    private double _mainWindow3DCameraAlpha = MainWindow3DRotationMath.DefaultFrontCameraAlpha;
+    private double _mainWindow3DCameraAlpha = MainWindow3DRotationMath.DefaultCameraAlpha;
 
     public MainWindow()
     {
@@ -982,13 +982,13 @@ public partial class MainWindow : Window
             }
 
             var currentX = e.GetPosition(this).X;
-            var deltaX = currentX - _lastRotationPointerX;
+            var rotationDeltaX = currentX - _lastRotationPointerX;
             _lastRotationPointerX = currentX;
-            if (Math.Abs(deltaX) >= 0.25)
+            if (Math.Abs(rotationDeltaX) >= 0.25)
             {
                 _mainWindow3DCameraAlpha = MainWindow3DRotationMath.ApplyHorizontalDrag(
                     _mainWindow3DCameraAlpha,
-                    deltaX);
+                    rotationDeltaX);
                 var renderer = _mainWindow3DRenderer;
                 if (renderer is not null && _mainWindow3DReady)
                 {
