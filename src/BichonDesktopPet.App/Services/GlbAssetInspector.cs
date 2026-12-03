@@ -62,6 +62,7 @@ public static class GlbAssetInspector
     private const int MaximumImageCount = 16;
     private const int MaximumTextureCount = 16;
     private const int MaximumSamplerCount = 16;
+    private const int MaximumSceneCount = 64;
     private const int MaximumImageDimension = 4096;
     private const int MaximumPrimitiveCount = 256;
     private const int SoftWarningVertexCount = 500_000;
@@ -177,6 +178,7 @@ public static class GlbAssetInspector
                 !HasBoundedArray(root, "skins", 0, MaximumSkinCount) ||
                 !HasBoundedArray(root, "textures", 0, MaximumTextureCount) ||
                 !HasBoundedArray(root, "samplers", 0, MaximumSamplerCount) ||
+                !HasBoundedArray(root, "scenes", 0, MaximumSceneCount) ||
                 !HasBoundedArray(root, "images", 0, MaximumImageCount))
                 return Invalid("模型节点、网格、材质、纹理、骨架或访问器数量超出导入限制。");
 
@@ -309,6 +311,9 @@ public static class GlbAssetInspector
                     }
                 }
             }
+
+            if (!TryValidateNodeHierarchy(root, nodes, out var nodeHierarchyError))
+                return Invalid(nodeHierarchyError);
 
             var primitiveCount = 0;
             var vertexCount = 0;
@@ -960,6 +965,114 @@ public static class GlbAssetInspector
                 return false;
             }
             previousIndex = sparseIndex;
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    private static bool TryValidateNodeHierarchy(JsonElement root, JsonElement nodes, out string error)
+    {
+        error = "模型节点层级结构无效。";
+        var nodeCount = nodes.GetArrayLength();
+        var parentCounts = new int[nodeCount];
+        var childrenByNode = new List<int>[nodeCount];
+
+        for (var nodeIndex = 0; nodeIndex < nodeCount; nodeIndex++)
+        {
+            childrenByNode[nodeIndex] = [];
+            var node = nodes[nodeIndex];
+            if (!node.TryGetProperty("children", out var children)) continue;
+            if (children.ValueKind != JsonValueKind.Array)
+            {
+                error = "模型节点子级列表无效。";
+                return false;
+            }
+
+            var uniqueChildren = new HashSet<int>();
+            foreach (var child in children.EnumerateArray())
+            {
+                var childIndex = GetInt32(child, -1);
+                if (childIndex < 0 || childIndex >= nodeCount)
+                {
+                    error = "模型节点子级索引越界。";
+                    return false;
+                }
+                if (childIndex == nodeIndex || !uniqueChildren.Add(childIndex))
+                {
+                    error = "模型节点不能将自身或重复子节点列入 children。";
+                    return false;
+                }
+                parentCounts[childIndex]++;
+                if (parentCounts[childIndex] > 1)
+                {
+                    error = "glTF 节点不能同时属于多个父节点。";
+                    return false;
+                }
+                childrenByNode[nodeIndex].Add(childIndex);
+            }
+        }
+
+        var remainingParents = (int[])parentCounts.Clone();
+        var ready = new Queue<int>();
+        for (var nodeIndex = 0; nodeIndex < nodeCount; nodeIndex++)
+        {
+            if (remainingParents[nodeIndex] == 0) ready.Enqueue(nodeIndex);
+        }
+
+        var visited = 0;
+        while (ready.Count > 0)
+        {
+            var parent = ready.Dequeue();
+            visited++;
+            foreach (var child in childrenByNode[parent])
+            {
+                remainingParents[child]--;
+                if (remainingParents[child] == 0) ready.Enqueue(child);
+            }
+        }
+        if (visited != nodeCount)
+        {
+            error = "模型节点层级存在循环引用。";
+            return false;
+        }
+
+        var scenes = GetOptionalArray(root, "scenes");
+        foreach (var scene in scenes)
+        {
+            if (scene.ValueKind != JsonValueKind.Object)
+            {
+                error = "模型场景结构无效。";
+                return false;
+            }
+            if (!scene.TryGetProperty("nodes", out var sceneNodes)) continue;
+            if (sceneNodes.ValueKind != JsonValueKind.Array)
+            {
+                error = "模型场景根节点列表无效。";
+                return false;
+            }
+
+            var uniqueRoots = new HashSet<int>();
+            foreach (var sceneNode in sceneNodes.EnumerateArray())
+            {
+                var sceneNodeIndex = GetInt32(sceneNode, -1);
+                if (sceneNodeIndex < 0 || sceneNodeIndex >= nodeCount ||
+                    !uniqueRoots.Add(sceneNodeIndex) || parentCounts[sceneNodeIndex] != 0)
+                {
+                    error = "模型场景必须引用唯一且没有父节点的有效根节点。";
+                    return false;
+                }
+            }
+        }
+
+        if (root.TryGetProperty("scene", out var defaultSceneElement))
+        {
+            var defaultSceneIndex = GetInt32(defaultSceneElement, -1);
+            if (defaultSceneIndex < 0 || defaultSceneIndex >= scenes.Length)
+            {
+                error = "模型默认场景索引无效。";
+                return false;
+            }
         }
 
         error = string.Empty;

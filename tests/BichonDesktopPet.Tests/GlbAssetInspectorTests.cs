@@ -362,6 +362,71 @@ public sealed class GlbAssetInspectorTests
     }
 
     [TestMethod]
+    public void AcceptsAcyclicNodeHierarchyAndValidDefaultScene()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteNodeGraphGlb(
+                path,
+                "[{\"mesh\":0,\"children\":[1]},{\"name\":\"child\"}]",
+                "[{\"nodes\":[0]}]",
+                defaultScene: 0);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsTrue(result.IsValid, result.Message);
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsSelfChildrenDuplicateChildrenMultipleParentsAndCycles()
+    {
+        foreach (var nodes in new[]
+        {
+            ("[{\"mesh\":0,\"children\":[0]}]", "自身"),
+            ("[{\"mesh\":0,\"children\":[1,1]},{\"name\":\"child\"}]", "重复子节点"),
+            ("[{\"mesh\":0,\"children\":[2]},{\"children\":[2]},{\"name\":\"shared\"}]", "多个父节点"),
+            ("[{\"mesh\":0,\"children\":[1]},{\"children\":[0]}]", "循环引用")
+        })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteNodeGraphGlb(path, nodes.Item1);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.IsFalse(result.IsValid);
+                StringAssert.Contains(result.Message, nodes.Item2);
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
+    public void RejectsSceneRootsThatAreChildrenAndInvalidDefaultSceneIndex()
+    {
+        foreach (var (scenes, defaultScene, expectedMessage) in new[]
+        {
+            ("[{\"nodes\":[1]}]", (int?)0, "没有父节点的有效根节点"),
+            ("[{\"nodes\":[0]}]", (int?)1, "默认场景索引无效")
+        })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteNodeGraphGlb(
+                    path,
+                    "[{\"mesh\":0,\"children\":[1]},{\"name\":\"child\"}]",
+                    scenes,
+                    defaultScene);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.IsFalse(result.IsValid);
+                StringAssert.Contains(result.Message, expectedMessage);
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
     public void AcceptsEmbeddedPbrAndMaterialTexturesWithValidSampler()
     {
         var path = NewTemporaryPath();
@@ -629,6 +694,24 @@ public sealed class GlbAssetInspectorTests
         "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":" + vertexCount + ",\"type\":\"VEC3\"}]," +
         "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
         "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
+
+    private static void WriteNodeGraphGlb(
+        string path,
+        string nodes,
+        string? scenes = null,
+        int? defaultScene = null)
+    {
+        var sceneArray = scenes is null ? string.Empty : ",\"scenes\":[" + scenes + "]";
+        var defaultSceneField = defaultScene.HasValue ? ",\"scene\":" + defaultScene.Value : string.Empty;
+        var json = "{\"asset\":{\"version\":\"2.0\"}," +
+            "\"buffers\":[{\"byteLength\":36}]," +
+            "\"bufferViews\":[{\"byteLength\":36}]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+            "\"nodes\":[" + nodes + "]" + sceneArray + defaultSceneField + "," +
+            "\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
+        WriteGlbWithPayload(path, json, new byte[36]);
+    }
 
     private static void WriteTexturedMaterialGlb(
         string path,
