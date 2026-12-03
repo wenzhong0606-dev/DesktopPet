@@ -81,7 +81,7 @@
 - [x] Debug / Release / Publish 资源完整性回归。
 - [x] Babylon.js 用户模型 URL 与本地虚拟主机白名单静态回归。
 
-CI 记录：2026-12-03，Windows CI Run 47049089759 成功；Debug、Release、Publish 均通过，.NET 测试 421 passed / 0 failed / 0 skipped，Babylon.js 12 项 Node 测试全部通过。
+CI 记录：2026-12-03，Windows CI Run 47050041195 成功；Debug、Release、Publish 均通过，.NET 测试 425 passed / 0 failed / 0 skipped，Babylon.js 12 项 Node 测试全部通过。
 
 ### Windows 实机
 - [ ] 导入一个小于 20 MiB 的自包含 GLB。

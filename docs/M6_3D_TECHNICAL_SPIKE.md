@@ -160,7 +160,7 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/Web
 
 - M6-3A 代码提交：5ec6a23b8f0183adb0429e766e1f737f8087cc36。
 - CI 构建期间发现原 GLB 静态扫描器将本机虚拟主机 desktop-pet-avatars.local 误判为远程 URL；已在 validator 中改为明确的本地虚拟主机 allowlist，并同步将通用 GLB 文件上限/JSON chunk 上限改为 100 MiB / 8 MiB。
-- 最终 Windows CI Run 47049089759 成功：Babylon.js 构建与 12 项 Node 测试通过；GLB 静态检查通过；Debug / Release / Publish 通过；.NET 421 passed / 0 failed / 0 skipped。
+- 最终 Windows CI Run 47050041195 成功：Babylon.js 构建与 12 项 Node 测试通过；GLB 静态检查通过；Debug / Release / Publish 通过；.NET 425 passed / 0 failed / 0 skipped。
 - CI 只证明构建、自动化测试和打包资源完整性；用户导入的真实模型材质、骨骼、Morph、动画、断网加载、显卡内存和长时间运行仍待本机实机验收。
 - 当前主分支最终功能代码与校验修复已推送；M6-3A 不接入生产透明 MainWindow，M6-3B 暂不启动，等待实机验收反馈。
 
