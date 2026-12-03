@@ -313,17 +313,34 @@ public static class GlbAssetInspector
                     if (primitiveVertices < 3)
                         return Invalid("模型 POSITION 顶点数量无效。");
 
+                    long attributeBytesPerVertex = 0;
+                    foreach (var attribute in attributes.EnumerateObject())
+                    {
+                        var attributeAccessor = accessors[GetInt32(attribute.Value, -1)];
+                        if (GetInt32(attributeAccessor.GetProperty("count"), -1) != primitiveVertices)
+                            return Invalid("模型顶点属性的元素数量与 POSITION 不一致。");
+                        var attributeComponentBytes = GetComponentByteSize(
+                            GetInt32(attributeAccessor.GetProperty("componentType"), -1));
+                        attributeBytesPerVertex = checked(attributeBytesPerVertex +
+                            GetAccessorElementSize(
+                                attributeAccessor.GetProperty("type").GetString()!,
+                                attributeComponentBytes));
+                    }
+
                     var indexCount = primitiveVertices;
+                    var indexBytesPerElement = 0;
                     if (primitive.TryGetProperty("indices", out var indicesElement))
                     {
                         var indexAccessorIndex = GetInt32(indicesElement, -1);
                         if (indexAccessorIndex < 0 || indexAccessorIndex >= accessors.GetArrayLength())
                             return Invalid("模型图元索引访问器越界。");
                         var indexAccessor = accessors[indexAccessorIndex];
+                        var indexComponentType = GetInt32(indexAccessor.GetProperty("componentType"), -1);
                         if (indexAccessor.GetProperty("type").GetString() != "SCALAR" ||
-                            GetInt32(indexAccessor.GetProperty("componentType"), -1) is not (5121 or 5123 or 5125))
+                            indexComponentType is not (5121 or 5123 or 5125))
                             return Invalid("模型索引访问器格式无效。");
                         indexCount = GetInt32(indexAccessor.GetProperty("count"), -1);
+                        indexBytesPerElement = GetComponentByteSize(indexComponentType);
                     }
                     if (indexCount < 3 || indexCount % 3 != 0)
                         return Invalid("模型三角形索引数量无效。");
@@ -336,6 +353,7 @@ public static class GlbAssetInspector
                         return Invalid("模型超过 500,000 个三角面的导入上限。");
 
                     var primitiveMorphTargets = 0;
+                    long morphBytesPerVertex = 0;
                     if (primitive.TryGetProperty("targets", out var targets))
                     {
                         if (targets.ValueKind != JsonValueKind.Array ||
@@ -348,9 +366,16 @@ public static class GlbAssetInspector
                                 return Invalid("模型 Morph Target 结构无效。");
                             foreach (var targetAttribute in target.EnumerateObject())
                             {
-                                var targetAccessor = GetInt32(targetAttribute.Value, -1);
-                                if (targetAccessor < 0 || targetAccessor >= accessors.GetArrayLength())
+                                var targetAccessorIndex = GetInt32(targetAttribute.Value, -1);
+                                if (targetAccessorIndex < 0 || targetAccessorIndex >= accessors.GetArrayLength())
                                     return Invalid("模型 Morph Target 引用了不存在的访问器。");
+                                var targetAccessor = accessors[targetAccessorIndex];
+                                if (GetInt32(targetAccessor.GetProperty("count"), -1) != primitiveVertices)
+                                    return Invalid("模型 Morph Target 的元素数量与 POSITION 不一致。");
+                                morphBytesPerVertex = checked(morphBytesPerVertex +
+                                    GetAccessorElementSize(
+                                        targetAccessor.GetProperty("type").GetString()!,
+                                        GetComponentByteSize(GetInt32(targetAccessor.GetProperty("componentType"), -1))));
                             }
                         }
                         morphTargetCount = checked(morphTargetCount + primitiveMorphTargets);
@@ -358,10 +383,11 @@ public static class GlbAssetInspector
                             return Invalid("模型总 Morph Target 数量超过 256 个。");
                     }
 
-                    estimatedGeometryBytes = checked(
-                        estimatedGeometryBytes +
-                        (long)primitiveVertices * (48L + primitiveMorphTargets * 24L) +
-                        (long)indexCount * sizeof(uint));
+                    var primitiveGeometryBytes = checked(
+                        (long)primitiveVertices * (attributeBytesPerVertex + morphBytesPerVertex) +
+                        (long)indexCount * indexBytesPerElement);
+                    primitiveGeometryBytes = checked((primitiveGeometryBytes * 5 + 3) / 4);
+                    estimatedGeometryBytes = checked(estimatedGeometryBytes + primitiveGeometryBytes);
                     if (estimatedGeometryBytes > MaximumGeometryMemoryBytes)
                         return Invalid("模型估算几何 GPU 缓冲区超过 256 MiB 的导入预算。");
                 }
@@ -535,6 +561,12 @@ public static class GlbAssetInspector
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Array
             ? value.EnumerateArray().ToArray()
             : Array.Empty<JsonElement>();
+
+    private static int GetComponentByteSize(int componentType) =>
+        componentType is 5120 or 5121 ? 1 :
+        componentType is 5122 or 5123 ? 2 :
+        componentType is 5125 or 5126 ? 4 :
+        throw new InvalidDataException("Unsupported glTF component type.");
 
     private static int GetAccessorElementSize(string type, int componentBytes)
     {
