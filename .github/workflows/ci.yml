@@ -73,6 +73,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check tools/babylon-viewer/src/desktop-pet-runtime.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check tools/babylon-viewer/src/adaptive-lod-policy.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location "tools/babylon-viewer"
+          try {
+            npm test
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          finally {
+            Pop-Location
+          }
           node --check tools/babylon-viewer/build.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check assets/3d/babylon-viewer.bundle.js

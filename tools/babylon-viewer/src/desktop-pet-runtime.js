@@ -11,6 +11,7 @@ import {
   Vector3,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
+import { ADAPTIVE_LOD_POLICY, createAdaptiveLodState, evaluateAdaptiveLod as chooseAdaptiveLod } from "./adaptive-lod-policy.js";
 
 const canvas = document.getElementById("viewport");
 const modelFiles = {
@@ -34,6 +35,10 @@ let webglContextLost = false;
 let firstFrameSent = false;
 let modelLoadRequestId = 0;
 let modelLoadMs = null;
+let autoLodEnabled = true;
+let adaptiveLodSwitchPending = false;
+let adaptiveLodTimer = null;
+const adaptiveLodState = createAdaptiveLodState();
 const runtimeStartedAt = performance.now();
 
 function notify(type, payload = {}) {
@@ -192,8 +197,39 @@ async function loadModel(lod) {
   }
 }
 
+async function evaluateAdaptiveLod() {
+  if (disposed || !renderActive || !currentContainer || !autoLodEnabled || adaptiveLodSwitchPending) return;
+
+  const targetLod = chooseAdaptiveLod(
+    adaptiveLodState,
+    currentLod,
+    engine?.getFps() ?? 0,
+    performance.now(),
+    autoLodEnabled,
+  );
+  if (!targetLod) return;
+
+  adaptiveLodSwitchPending = true;
+  try {
+    await loadModel(targetLod);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    notify("lodSwitchFailed", { lod: targetLod, message: "自适应 LOD 切换失败：" + message });
+  } finally {
+    adaptiveLodSwitchPending = false;
+  }
+}
+
 async function setLod(lod) {
   if (!modelFiles[lod]) return false;
+
+  // A user-selected LOD takes precedence over automatic quality adaptation for this runtime session.
+  autoLodEnabled = false;
+  if (adaptiveLodTimer !== null) {
+    clearInterval(adaptiveLodTimer);
+    adaptiveLodTimer = null;
+  }
+
   if (lod === currentLod && currentContainer) {
     // A same-LOD request also cancels any newer pending switch.
     modelLoadRequestId++;
@@ -229,6 +265,10 @@ function dispose() {
   disposed = true;
   resizeObserver?.disconnect();
   resizeObserver = null;
+  if (adaptiveLodTimer !== null) {
+    clearInterval(adaptiveLodTimer);
+    adaptiveLodTimer = null;
+  }
   if (engine) engine.stopRenderLoop(renderFrame);
   renderActive = false;
   stopCurrentAnimation();
@@ -262,6 +302,8 @@ window.desktopPetRuntime = {
       pageVisible,
       renderActive,
       webglContextLost,
+      autoLodEnabled,
+      adaptiveLodSwitchPending,
       jsHeapUsedBytes: Number.isFinite(memory?.usedJSHeapSize) ? memory.usedJSHeapSize : null,
       meshCount: meshes.length,
       totalVertices: meshes.reduce((total, mesh) => total + mesh.getTotalVertices(), 0),
@@ -364,7 +406,12 @@ async function start() {
     syncRenderLoop();
     const requestedLod = new URLSearchParams(window.location.search).get("lod");
     const initialLod = requestedLod === "lod1" ? "lod1" : "lod0";
-    await loadModel(initialLod);
+    const loaded = await loadModel(initialLod);
+    if (loaded && autoLodEnabled) {
+      adaptiveLodTimer = window.setInterval(() => {
+        void evaluateAdaptiveLod();
+      }, ADAPTIVE_LOD_POLICY.sampleIntervalMs);
+    }
   } catch (error) {
     fail(error);
   }

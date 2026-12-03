@@ -236,7 +236,23 @@ public sealed class MainWindow3DRenderer : IDisposable
             var encodedResult = await _view.ExecuteScriptAsync(
                 "JSON.stringify(window.desktopPetRuntime?.getDiagnostics?.() ?? null);");
             var json = JsonSerializer.Deserialize<string>(encodedResult);
-            return string.Equals(json, "null", StringComparison.Ordinal) ? null : json;
+            if (string.IsNullOrWhiteSpace(json) || string.Equals(json, "null", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            using var runtimeDocument = JsonDocument.Parse(json);
+            using var process = Process.GetCurrentProcess();
+            return JsonSerializer.Serialize(new
+            {
+                runtime = runtimeDocument.RootElement,
+                host = new
+                {
+                    workingSetBytes = process.WorkingSet64,
+                    privateMemoryBytes = process.PrivateMemorySize64,
+                    totalProcessorTimeMs = process.TotalProcessorTime.TotalMilliseconds
+                }
+            });
         }
         catch (Exception exception)
         {

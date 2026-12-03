@@ -242,7 +242,12 @@ public partial class MainWindow : Window
 
             _mainWindow3DReady = true;
             ApplyMainWindow3DPresentation();
-            AppLogger.Log("M6-2A Babylon.js renderer produced its first frame in the transparent MainWindow host.");
+            var initialDiagnostics = await renderer.GetDiagnosticsJsonAsync();
+            if (!string.IsNullOrWhiteSpace(initialDiagnostics))
+            {
+                AppLogger.Log("M6-2C initial runtime/host diagnostics: " + initialDiagnostics, null);
+            }
+            AppLogger.Log("M6-2C Babylon.js renderer produced its first frame in the transparent MainWindow host.");
         }
         catch (Exception exception)
         {
