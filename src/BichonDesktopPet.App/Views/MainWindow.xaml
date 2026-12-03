@@ -125,15 +125,22 @@
              IsHitTestVisible="False"
              Visibility="Collapsed" />
 
-      <wv2:WebView2CompositionControl x:Name="Character3DSurface"
-                                      Canvas.Left="10"
-                                      Canvas.Top="0"
-                                      Width="260"
-                                      Height="333"
-                                      Background="Transparent"
-                                      Visibility="Collapsed"
-                                      IsHitTestVisible="False"
-                                      UseLayoutRounding="False" />
+      <Grid x:Name="Character3DSurfaceHost"
+            Canvas.Left="10"
+            Canvas.Top="0"
+            Width="260"
+            Height="333"
+            Background="Transparent"
+            Visibility="Collapsed"
+            Opacity="0"
+            IsHitTestVisible="False">
+        <wv2:WebView2CompositionControl x:Name="Character3DSurface"
+                                        Width="260"
+                                        Height="333"
+                                        Background="Transparent"
+                                        IsHitTestVisible="False"
+                                        UseLayoutRounding="False" />
+      </Grid>
 
       <Border Canvas.Left="67"
               Canvas.Top="338"

@@ -200,8 +200,8 @@ public partial class MainWindow : Window
         }
 
         _mainWindow3DInitializationStarted = true;
-        Character3DSurface.Visibility = Visibility.Visible;
-        Character3DSurface.Opacity = 0;
+        Character3DSurfaceHost.Visibility = Visibility.Visible;
+        Character3DSurfaceHost.Opacity = 0;
         var assetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "3d");
         var renderer = new MainWindow3DRenderer(Character3DSurface, assetDirectory, AppLogger.Log);
         _mainWindow3DRenderer = renderer;
@@ -252,8 +252,8 @@ public partial class MainWindow : Window
         if (_mainWindow3DFailed) return;
         _mainWindow3DFailed = true;
         _mainWindow3DReady = false;
-        Character3DSurface.Opacity = 0;
-        Character3DSurface.Visibility = Visibility.Collapsed;
+        Character3DSurfaceHost.Opacity = 0;
+        Character3DSurfaceHost.Visibility = Visibility.Collapsed;
 
         var renderer = _mainWindow3DRenderer;
         _mainWindow3DRenderer = null;
@@ -277,8 +277,8 @@ public partial class MainWindow : Window
 
         if (_mainWindow3DReady && isBuiltInBichon)
         {
-            Character3DSurface.Opacity = 1;
-            Character3DSurface.Visibility = Visibility.Visible;
+            Character3DSurfaceHost.Opacity = 1;
+            Character3DSurfaceHost.Visibility = Visibility.Visible;
             PetImage.Visibility = Visibility.Collapsed;
             FallbackPetCanvas.Visibility = Visibility.Collapsed;
             SetMainWindow3DActive(IsVisible && WindowState != WindowState.Minimized);
@@ -288,13 +288,13 @@ public partial class MainWindow : Window
         if (_mainWindow3DRenderer is not null && !_mainWindow3DFailed)
         {
             // Keep the composition control laid out while it initializes, but do not cover the PNG.
-            Character3DSurface.Opacity = 0;
-            Character3DSurface.Visibility = Visibility.Visible;
+            Character3DSurfaceHost.Opacity = 0;
+            Character3DSurfaceHost.Visibility = Visibility.Visible;
         }
         else
         {
-            Character3DSurface.Opacity = 0;
-            Character3DSurface.Visibility = Visibility.Collapsed;
+            Character3DSurfaceHost.Opacity = 0;
+            Character3DSurfaceHost.Visibility = Visibility.Collapsed;
         }
         PetImage.Visibility = _petImageLoaded ? Visibility.Visible : Visibility.Collapsed;
         FallbackPetCanvas.Visibility = _petImageLoaded ? Visibility.Collapsed : Visibility.Visible;
