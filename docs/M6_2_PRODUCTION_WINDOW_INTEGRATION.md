@@ -1,6 +1,6 @@
 # M6-2 正式桌宠窗口 3D 角色集成方案
 
-状态：设计基线；尚未修改生产窗口代码  
+状态：M6-2A 透明窗口探针代码已实现并通过 CI；等待用户 Windows 本机验收  
 目标分支：main（遵循仓库现有策略，不创建分支）  
 上游基线：main 当前 HEAD 4b3bc96eeb554f25f0036b265b901fdf9c8a444f  
 范围：把已上传的运行时 GLB 接入现有 280×360 DIP 透明桌宠窗口，保留 PNG 故障回退
@@ -334,6 +334,34 @@ CI 通过不能代替透明窗口、WebView2 CompositionControl、WebGL 和真�
 
 ## 13. 当前仓库基线注意事项
 
-截至本设计编写时，main HEAD 为 4b3bc96eeb554f25f0036b265b901fdf9c8a444f（build(m6): bundle local Babylon.js runtime）。最近一次已完成成功 CI Run #535 对应其父提交 07338a2906882add229be4262812e57c2c33190b；尚未看到针对当前 HEAD 的完成 CI。因此 M6-2A 开始前应先确认当前 HEAD 的 CI 结果，不能把 Run #535 误记为当前 HEAD 已验收。
+截至 2026-12-03，M6-2A 实施提交为 07d31e1ad5856ce3f6b6e09cc32e5de80361bede。GitHub Actions Run #539 已对该提交完成 JavaScript/GLB 检查、.NET 10 Release 编译及全量测试，结果成功。该 CI 不验证用户机器上的透明合成、WebView2 CompositionControl 帧率或真实显卡性能；这些仍需本机验收。
 
-本文件只建立 M6-2 设计基线；本次不修改 MainWindow、不替换 PNG、不把 3D 设为默认。
+## 14. M6-2A 实施记录（2026-12-03）
+
+已提交到 main：
+- MainWindow3DFeatureGate：只接受环境变量 BICHON_M6_3D_MAIN_WINDOW=1，Debug/Release 均不会默认启用。
+- MainWindow3DRenderer：使用 WebView2CompositionControl、透明 DefaultBackgroundColor、本地虚拟主机映射、版本化 WebMessage、首帧等待、导航白名单、GLB 预检和故障事件。
+- Character3DSurfaceHost：普通 WPF Grid 承载 CompositionControl；初始化期间由 Grid 的 Opacity 隐藏，不尝试写入 CompositionControl 的只读 Opacity。
+- desktop-pet-runtime.html 与 desktop-pet-runtime.js：生产 render-only 页面，透明 HTML/WebGL 背景，固定正交相机，本地 GLB 和 Idle 动画。
+- 构建流程同时生成预览器 Bundle 与正式桌宠 Runtime Bundle；CI 检查并提交正式 Bundle。
+- 主窗口仅在内置 bichon 角色上启用 3D；自定义图片角色仍使用原 PNG。
+- PNG 始终先显示；收到首帧成功消息后才切换。WebView2、GLB、导航、渲染进程或 WebGL 失败均回退 PNG/矢量图。
+- 隐藏到托盘或最小化时暂停 render loop；恢复时重新启用。退出时释放渲染器。
+- 本阶段不改 Core 行为状态机，不做服装系统，也不默认开启 3D。
+
+本机试运行（PowerShell，在仓库根目录）：
+
+\`\`\`powershell
+$env:BICHON_M6_3D_MAIN_WINDOW = "1"
+dotnet run --project .\src\BichonDesktopPet.App\BichonDesktopPet.App.csproj -c Release
+\`\`\`
+
+关闭实验模式可在当前 PowerShell 会话执行：
+
+\`\`\`powershell
+Remove-Item Env:BICHON_M6_3D_MAIN_WINDOW -ErrorAction SilentlyContinue
+\`\`\`
+
+本机验收必须检查：透明区域能透出桌面、无黑/白矩形、毛发边缘无明显色块、WPF 装饰层与雪花正常、点击/双击/拖动正常、托盘隐藏/恢复正常、3D 首帧前 PNG 持续显示、故障时 PNG 回退、断网可加载。请记录实际设备/GPU/DPI、稳定帧率和 30 分钟运行情况。
+
+当前结论：M6-2A 代码与 CI 通过；WebView2 CompositionControl 在真实透明桌宠窗口中的透明度和性能尚未被用户本机确认。未完成本机验收前，不允许把 3D 设为默认，也不进入 M6-2B 的正式替换冻结。
