@@ -230,6 +230,87 @@ public sealed class GlbAssetInspectorTests
     }
 
     [TestMethod]
+    public void ValidatesInverseBindMatrixAccessorLayout()
+    {
+        foreach (var (type, count, shouldPass) in new[]
+        {
+            ("MAT4", 1, true),
+            ("VEC4", 1, false),
+            ("MAT4", 2, false)
+        })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteSkinInverseBindMatricesGlb(path, type, count);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.AreEqual(shouldPass, result.IsValid, result.Message);
+                if (!shouldPass)
+                    StringAssert.Contains(result.Message, "FLOAT MAT4");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
+    public void RejectsSkinNodeWithoutMeshAndInvalidSkeletonRoot()
+    {
+        foreach (var (nodeHasMesh, skeletonIndex) in new[] { (false, 1), (true, 8) })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteSkinNodeGlb(path, nodeHasMesh, skeletonIndex);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.IsFalse(result.IsValid);
+                StringAssert.Contains(result.Message, nodeHasMesh ? "骨架根节点" : "带骨架的模型节点");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
+    public void RejectsInvalidMorphTargetAttributeSemanticsAndTypes()
+    {
+        foreach (var (semantic, type) in new[] { ("POSITION", "VEC4"), ("_CUSTOM0", "VEC3") })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteMorphTargetBudgetGlb(path, primitiveCount: 1, targetsPerPrimitive: 1,
+                    targetSemantic: semantic, targetType: type);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.IsFalse(result.IsValid);
+                StringAssert.Contains(result.Message, "Morph Target 仅支持 FLOAT VEC3");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
+    public void ValidatesAnimationOutputTypeInterpolationAndCubicSplineCount()
+    {
+        foreach (var (outputType, interpolation, outputCount, shouldPass) in new[]
+        {
+            ("VEC3", "LINEAR", 2, true),
+            ("VEC4", "LINEAR", 2, false),
+            ("VEC3", "BEZIER", 2, false),
+            ("VEC3", "CUBICSPLINE", 2, false),
+            ("VEC3", "CUBICSPLINE", 6, true)
+        })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteAnimationCompatibilityGlb(path, outputType, interpolation, outputCount);
+                var result = GlbAssetInspector.InspectFile(path);
+                Assert.AreEqual(shouldPass, result.IsValid, result.Message);
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
     public void RejectsDenseIndexValuesOutsidePositionAccessor()
     {
         var path = NewTemporaryPath();
@@ -648,13 +729,77 @@ public sealed class GlbAssetInspectorTests
         WriteGlbWithPayload(path, json, new byte[binaryLength]);
     }
 
-    private static void WriteMorphTargetBudgetGlb(string path, int primitiveCount, int targetsPerPrimitive)
+    private static void WriteSkinInverseBindMatricesGlb(string path, string inverseType, int inverseCount)
+    {
+        const int positionBytes = 36;
+        var inverseBytes = checked(inverseCount * 64);
+        var binaryLength = positionBytes + inverseBytes;
+        var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":" + binaryLength + "}]," +
+            "\"bufferViews\":[{\"byteLength\":36},{\"byteOffset\":36,\"byteLength\":" + inverseBytes + "}]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
+            "{\"bufferView\":1,\"componentType\":5126,\"count\":" + inverseCount + ",\"type\":\"" + inverseType + "\"}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+            "\"nodes\":[{\"mesh\":0,\"skin\":0},{\"name\":\"Joint\"}],\"materials\":[],\"animations\":[]," +
+            "\"skins\":[{\"joints\":[1],\"skeleton\":1,\"inverseBindMatrices\":1}],\"textures\":[],\"images\":[]}";
+        WriteGlb(path, json, binaryLength);
+    }
+
+    private static void WriteSkinNodeGlb(string path, bool nodeHasMesh, int skeletonIndex)
+    {
+        var firstNode = nodeHasMesh ? "{\"mesh\":0,\"skin\":0}" : "{\"skin\":0}";
+        var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":36}]," +
+            "\"bufferViews\":[{\"byteLength\":36}]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+            "\"nodes\":[" + firstNode + ",{}],\"materials\":[],\"animations\":[]," +
+            "\"skins\":[{\"joints\":[1],\"skeleton\":" + skeletonIndex + "}],\"textures\":[],\"images\":[]}";
+        WriteGlb(path, json, 36);
+    }
+
+    private static void WriteAnimationCompatibilityGlb(
+        string path,
+        string outputType,
+        string interpolation,
+        int outputCount)
+    {
+        const int keyframeCount = 2;
+        var outputComponents = outputType switch
+        {
+            "VEC3" => 3,
+            "VEC4" => 4,
+            _ => throw new ArgumentOutOfRangeException(nameof(outputType))
+        };
+        const int positionBytes = 36;
+        const int inputBytes = keyframeCount * sizeof(float);
+        var outputBytes = checked(outputCount * outputComponents * sizeof(float));
+        var inputOffset = positionBytes;
+        var outputOffset = inputOffset + inputBytes;
+        var binaryLength = outputOffset + outputBytes;
+        var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":" + binaryLength + "}]," +
+            "\"bufferViews\":[{\"byteLength\":36},{\"byteOffset\":" + inputOffset + ",\"byteLength\":" + inputBytes + "}," +
+            "{\"byteOffset\":" + outputOffset + ",\"byteLength\":" + outputBytes + "}]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
+            "{\"bufferView\":1,\"componentType\":5126,\"count\":" + keyframeCount + ",\"type\":\"SCALAR\"}," +
+            "{\"bufferView\":2,\"componentType\":5126,\"count\":" + outputCount + ",\"type\":\"" + outputType + "\"}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+            "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"skins\":[],\"textures\":[],\"images\":[]," +
+            "\"animations\":[{\"samplers\":[{\"input\":1,\"output\":2,\"interpolation\":\"" + interpolation + "\"}]," +
+            "\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}}]}]}";
+        WriteGlb(path, json, binaryLength);
+    }
+
+    private static void WriteMorphTargetBudgetGlb(
+        string path,
+        int primitiveCount,
+        int targetsPerPrimitive,
+        string targetSemantic = "POSITION",
+        string targetType = "VEC3")
     {
         var targets = new StringBuilder();
         for (var index = 0; index < targetsPerPrimitive; index++)
         {
             if (index > 0) targets.Append(',');
-            targets.Append("{\"POSITION\":1}");
+            targets.Append("{\"").Append(targetSemantic).Append("\":1}");
         }
 
         var primitive = "{\"attributes\":{\"POSITION\":0},\"targets\":[" + targets + "]}";
@@ -668,7 +813,7 @@ public sealed class GlbAssetInspectorTests
         var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":36}]," +
             "\"bufferViews\":[{\"byteLength\":36}]," +
             "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
-            "{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
+            "{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"" + targetType + "\"}]," +
             "\"meshes\":[{\"primitives\":[" + primitives + "]}]," +
             "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
         WriteGlbWithPayload(path, json, new byte[36]);

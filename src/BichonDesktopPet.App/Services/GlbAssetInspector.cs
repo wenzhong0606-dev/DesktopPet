@@ -288,10 +288,13 @@ public static class GlbAssetInspector
                 if (node.TryGetProperty("mesh", out var meshIndex) &&
                     (GetInt32(meshIndex, -1) < 0 || GetInt32(meshIndex, -1) >= meshes.GetArrayLength()))
                     return Invalid("模型节点引用了不存在的网格。");
-                if (node.TryGetProperty("skin", out var skinIndex) &&
-                    (!root.TryGetProperty("skins", out var skinsForNode) ||
-                     GetInt32(skinIndex, -1) < 0 || GetInt32(skinIndex, -1) >= skinsForNode.GetArrayLength()))
-                    return Invalid("模型节点引用了不存在的骨架。");
+                if (node.TryGetProperty("skin", out var skinIndex))
+                {
+                    if (!node.TryGetProperty("mesh", out _) ||
+                        !root.TryGetProperty("skins", out var skinsForNode) ||
+                        GetInt32(skinIndex, -1) < 0 || GetInt32(skinIndex, -1) >= skinsForNode.GetArrayLength())
+                        return Invalid("带骨架的模型节点必须引用有效网格和骨架。");
+                }
                 if (node.TryGetProperty("children", out var children))
                 {
                     if (children.ValueKind != JsonValueKind.Array)
@@ -309,6 +312,8 @@ public static class GlbAssetInspector
             var vertexCount = 0;
             var triangleCount = 0;
             var morphTargetCount = 0;
+            var meshMorphTargetCounts = new int[meshes.GetArrayLength()];
+            var meshIndexForMorphs = 0;
             long estimatedGeometryBytes = 0;
             foreach (var mesh in meshes.EnumerateArray())
             {
@@ -317,8 +322,17 @@ public static class GlbAssetInspector
                     primitives.ValueKind != JsonValueKind.Array || primitives.GetArrayLength() < 1)
                     return Invalid("模型网格缺少有效图元。");
 
+                var meshMorphTargetCount = -1;
                 foreach (var primitive in primitives.EnumerateArray())
                 {
+                    var currentMorphTargetCount =
+                        primitive.TryGetProperty("targets", out var primitiveTargetsForMesh) &&
+                        primitiveTargetsForMesh.ValueKind == JsonValueKind.Array
+                            ? primitiveTargetsForMesh.GetArrayLength()
+                            : 0;
+                    if (meshMorphTargetCount >= 0 && meshMorphTargetCount != currentMorphTargetCount)
+                        return Invalid("同一网格的所有图元必须声明相同数量的 Morph Target。");
+                    meshMorphTargetCount = currentMorphTargetCount;
                     primitiveCount++;
                     if (primitiveCount > MaximumPrimitiveCount)
                         return Invalid("模型图元数量超过 256 个的导入上限。");
@@ -418,6 +432,10 @@ public static class GlbAssetInspector
                                 if (targetAccessorIndex < 0 || targetAccessorIndex >= accessors.GetArrayLength())
                                     return Invalid("模型 Morph Target 引用了不存在的访问器。");
                                 var targetAccessor = accessors[targetAccessorIndex];
+                                if (targetAttribute.Name is not ("POSITION" or "NORMAL" or "TANGENT") ||
+                                    targetAccessor.GetProperty("type").GetString() != "VEC3" ||
+                                    GetInt32(targetAccessor.GetProperty("componentType"), -1) != 5126)
+                                    return Invalid("Morph Target 仅支持 FLOAT VEC3 的 POSITION、NORMAL 或 TANGENT 属性。");
                                 if (GetInt32(targetAccessor.GetProperty("count"), -1) != primitiveVertices)
                                     return Invalid("模型 Morph Target 的元素数量与 POSITION 不一致。");
                                 morphBytesPerVertex = checked(morphBytesPerVertex +
@@ -439,6 +457,25 @@ public static class GlbAssetInspector
                     if (estimatedGeometryBytes > MaximumGeometryMemoryBytes)
                         return Invalid("模型估算几何 GPU 缓冲区超过 256 MiB 的导入预算。");
                 }
+
+                meshMorphTargetCounts[meshIndexForMorphs] = Math.Max(0, meshMorphTargetCount);
+                if (mesh.TryGetProperty("weights", out var meshWeights) &&
+                    (meshWeights.ValueKind != JsonValueKind.Array ||
+                     meshWeights.GetArrayLength() != meshMorphTargetCounts[meshIndexForMorphs]))
+                    return Invalid("网格默认权重数量必须与 Morph Target 数量一致。");
+                meshIndexForMorphs++;
+            }
+
+            foreach (var node in nodes.EnumerateArray())
+            {
+                if (!node.TryGetProperty("weights", out var nodeWeights)) continue;
+                if (!node.TryGetProperty("mesh", out var nodeMeshElement))
+                    return Invalid("声明 Morph 权重的节点必须引用网格。");
+                var nodeMeshIndex = GetInt32(nodeMeshElement, -1);
+                if (nodeMeshIndex < 0 || nodeMeshIndex >= meshMorphTargetCounts.Length ||
+                    nodeWeights.ValueKind != JsonValueKind.Array ||
+                    nodeWeights.GetArrayLength() != meshMorphTargetCounts[nodeMeshIndex])
+                    return Invalid("节点权重数量必须与其网格 Morph Target 数量一致。");
             }
 
             var skinItems = GetOptionalArray(root, "skins");
@@ -454,16 +491,27 @@ public static class GlbAssetInspector
                 jointCount = checked(jointCount + joints.GetArrayLength());
                 if (jointCount > MaximumTotalJointCount)
                     return Invalid("模型骨架总关节数量超过 512 个的导入上限。");
+                var uniqueJoints = new HashSet<int>();
                 foreach (var joint in joints.EnumerateArray())
                 {
                     var jointIndex = GetInt32(joint, -1);
-                    if (jointIndex < 0 || jointIndex >= nodes.GetArrayLength())
-                        return Invalid("模型骨架引用了不存在的节点。");
+                    if (jointIndex < 0 || jointIndex >= nodes.GetArrayLength() || !uniqueJoints.Add(jointIndex))
+                        return Invalid("模型骨架引用了无效或重复的关节节点。");
                 }
-                if (skin.TryGetProperty("inverseBindMatrices", out var inverseBindMatrices) &&
-                    (GetInt32(inverseBindMatrices, -1) < 0 ||
-                     GetInt32(inverseBindMatrices, -1) >= accessors.GetArrayLength()))
-                    return Invalid("模型骨架 inverse bind matrices 引用了不存在的访问器。");
+                if (skin.TryGetProperty("skeleton", out var skeletonElement) &&
+                    (GetInt32(skeletonElement, -1) < 0 || GetInt32(skeletonElement, -1) >= nodes.GetArrayLength()))
+                    return Invalid("模型骨架根节点引用无效。");
+                if (skin.TryGetProperty("inverseBindMatrices", out var inverseBindMatrices))
+                {
+                    var inverseAccessorIndex = GetInt32(inverseBindMatrices, -1);
+                    if (inverseAccessorIndex < 0 || inverseAccessorIndex >= accessors.GetArrayLength())
+                        return Invalid("模型骨架 inverse bind matrices 引用了不存在的访问器。");
+                    var inverseAccessor = accessors[inverseAccessorIndex];
+                    if (inverseAccessor.GetProperty("type").GetString() != "MAT4" ||
+                        GetInt32(inverseAccessor.GetProperty("componentType"), -1) != 5126 ||
+                        GetInt32(inverseAccessor.GetProperty("count"), -1) != joints.GetArrayLength())
+                        return Invalid("inverse bind matrices 必须是与关节数量一致的 FLOAT MAT4 访问器。");
+                }
             }
 
             var animationItems = GetOptionalArray(root, "animations");
@@ -497,14 +545,56 @@ public static class GlbAssetInspector
                         targetPath.GetString() is not ("translation" or "rotation" or "scale" or "weights"))
                         return Invalid("模型动画通道目标节点或路径无效。");
                     var sampler = samplers[samplerIndex];
+                    if (sampler.ValueKind != JsonValueKind.Object)
+                        return Invalid("模型动画采样器结构无效。");
                     var inputIndex = sampler.TryGetProperty("input", out var input) ? GetInt32(input, -1) : -1;
                     var outputIndex = sampler.TryGetProperty("output", out var output) ? GetInt32(output, -1) : -1;
                     if (inputIndex < 0 || inputIndex >= accessors.GetArrayLength() ||
-                        outputIndex < 0 || outputIndex >= accessors.GetArrayLength() ||
-                        accessors[inputIndex].GetProperty("type").GetString() != "SCALAR")
+                        outputIndex < 0 || outputIndex >= accessors.GetArrayLength())
                         return Invalid("模型动画采样器引用了无效访问器。");
-                    animationKeyframeCount = checked(animationKeyframeCount +
-                        GetInt32(accessors[inputIndex].GetProperty("count"), 0));
+
+                    var inputAccessor = accessors[inputIndex];
+                    var outputAccessor = accessors[outputIndex];
+                    if (inputAccessor.GetProperty("type").GetString() != "SCALAR" ||
+                        GetInt32(inputAccessor.GetProperty("componentType"), -1) != 5126 ||
+                        GetInt32(outputAccessor.GetProperty("componentType"), -1) != 5126)
+                        return Invalid("动画输入必须为 FLOAT SCALAR，输出必须使用 FLOAT 访问器。");
+
+                    var interpolation = sampler.TryGetProperty("interpolation", out var interpolationElement)
+                        ? interpolationElement.GetString()
+                        : "LINEAR";
+                    if (interpolation is not ("LINEAR" or "STEP" or "CUBICSPLINE"))
+                        return Invalid("模型动画插值模式无效。");
+                    var interpolationMultiplier = interpolation == "CUBICSPLINE" ? 3 : 1;
+                    var targetPathName = targetPath.GetString()!;
+                    var expectedOutputType = targetPathName switch
+                    {
+                        "translation" or "scale" => "VEC3",
+                        "rotation" => "VEC4",
+                        "weights" => "SCALAR",
+                        _ => string.Empty
+                    };
+                    if (outputAccessor.GetProperty("type").GetString() != expectedOutputType)
+                        return Invalid("动画输出 accessor 类型与目标路径不匹配。");
+
+                    var inputKeyframeCount = GetInt32(inputAccessor.GetProperty("count"), 0);
+                    var expectedOutputCount = checked(inputKeyframeCount * interpolationMultiplier);
+                    if (targetPathName == "weights")
+                    {
+                        var targetNodeIndex = GetInt32(targetNode, -1);
+                        var targetNodeElement = nodes[targetNodeIndex];
+                        if (!targetNodeElement.TryGetProperty("mesh", out var targetMeshElement))
+                            return Invalid("weights 动画目标节点必须引用包含 Morph Target 的网格。");
+                        var targetMeshIndex = GetInt32(targetMeshElement, -1);
+                        if (targetMeshIndex < 0 || targetMeshIndex >= meshMorphTargetCounts.Length ||
+                            meshMorphTargetCounts[targetMeshIndex] < 1)
+                            return Invalid("weights 动画目标网格缺少 Morph Target。");
+                        expectedOutputCount = checked(expectedOutputCount * meshMorphTargetCounts[targetMeshIndex]);
+                    }
+                    if (GetInt32(outputAccessor.GetProperty("count"), -1) != expectedOutputCount)
+                        return Invalid("动画输出 accessor 元素数量与输入关键帧、插值模式或 Morph 权重数量不匹配。");
+
+                    animationKeyframeCount = checked(animationKeyframeCount + inputKeyframeCount);
                     if (animationKeyframeCount > MaximumAnimationKeyframeCount)
                         return Invalid("模型动画关键帧总数超过 500,000 的导入上限。");
                 }
