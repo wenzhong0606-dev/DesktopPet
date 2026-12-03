@@ -49,7 +49,8 @@
 - [x] 2C-05（持续采样）：3D 前台运行时每 60 秒采集 FPS、工作集、私有内存、累计 CPU 时间和进程 CPU 百分比。
 - [ ] 2C-05（GPU）：评估是否需要引入 Windows 原生 GPU 性能计数器；当前不报告未经验证的 GPU 利用率或显存数据。
 - [ ] 2C-06：完成多 DPI、多显示器、显示器热插拔、休眠/唤醒和长时间运行测试。
-- [ ] 2C-07：验证 Debug、Release、干净 Windows 环境与安装包的依赖和资源一致性。
+- [x] 2C-07（CI）：分别构建 Debug / Release，并验证两种输出目录和 framework-dependent publish 目录均包含完整 3D Runtime、Bundle、LOD0/LOD1 与主模型资源。
+- [ ] 2C-07（实机）：在干净 Windows 环境验证 WebView2 Runtime、首次启动和实际安装包。
 
 ## 3. 故障处理策略
 
@@ -73,6 +74,8 @@
 - [x] Runtime 可见性状态转换测试。
 - [x] LOD 自适应策略阈值、滞回、冷却时间和手动覆盖测试。
 - [ ] 初始化失败与回退状态测试。
+- [x] Debug / Release 构建及运行资源完整性检查。
+- [x] Framework-dependent publish 资源完整性检查。
 - [ ] Runtime bundle 与源码构建一致性检查。
 
 ### Windows 实机

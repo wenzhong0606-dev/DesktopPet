@@ -123,8 +123,51 @@ jobs:
       - name: Restore
         run: dotnet restore BichonDesktopPet.sln
 
-      - name: Build
+      - name: Build Debug
+        run: dotnet build BichonDesktopPet.sln --configuration Debug --no-restore
+
+      - name: Build Release
         run: dotnet build BichonDesktopPet.sln --configuration Release --no-restore
+
+      - name: Validate Debug, Release and publish runtime assets
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $framework = "net10.0-windows10.0.17763.0"
+          $required = @(
+            "desktop-pet-runtime.html",
+            "desktop-pet-runtime.bundle.js",
+            "runtime/desktop_pet_runtime_lod0.glb",
+            "runtime/desktop_pet_runtime_lod1.glb",
+            "bichon-companion.glb"
+          )
+
+          foreach ($configuration in @("Debug", "Release")) {
+            $assetRoot = Join-Path "src/BichonDesktopPet.App/bin/$configuration/$framework/Assets/3d" ""
+            foreach ($relativePath in $required) {
+              $candidate = Join-Path $assetRoot $relativePath
+              if (!(Test-Path $candidate -PathType Leaf)) {
+                throw "$configuration output is missing required 3D asset: $candidate"
+              }
+            }
+            Write-Host "$configuration output contains all required 3D assets."
+          }
+
+          $publishDirectory = "artifacts/m6-2c-publish"
+          if (Test-Path $publishDirectory) {
+            Remove-Item $publishDirectory -Recurse -Force
+          }
+          dotnet publish src/BichonDesktopPet.App/BichonDesktopPet.App.csproj --configuration Release --no-restore --output $publishDirectory
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $publishAssetRoot = Join-Path $publishDirectory "Assets/3d"
+          foreach ($relativePath in $required) {
+            $candidate = Join-Path $publishAssetRoot $relativePath
+            if (!(Test-Path $candidate -PathType Leaf)) {
+              throw "Publish output is missing required 3D asset: $candidate"
+            }
+          }
+          Write-Host "Framework-dependent publish output contains all required 3D assets."
 
       - name: Test
         run: dotnet test BichonDesktopPet.sln --configuration Release --no-build
