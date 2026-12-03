@@ -13,6 +13,7 @@ import {
 import "@babylonjs/loaders/glTF";
 import { ADAPTIVE_LOD_POLICY, createAdaptiveLodState, evaluateAdaptiveLod as chooseAdaptiveLod } from "./adaptive-lod-policy.js";
 import { shouldRunRenderLoop } from "./render-loop-policy.js";
+import { collectRuntimeDiagnostics } from "./runtime-diagnostics.js";
 
 const canvas = document.getElementById("viewport");
 const modelFiles = {
@@ -300,27 +301,23 @@ window.desktopPetRuntime = {
   setCameraAlpha,
   dispose,
   getDiagnostics() {
-    const meshes = currentContainer?.meshes ?? [];
-    const memory = performance.memory;
-    return {
-      lod: currentLod,
+    return collectRuntimeDiagnostics({
+      engine,
+      scene,
+      container: currentContainer,
+      currentLod,
       cameraAlpha,
-      fps: engine?.getFps() ?? 0,
-      hardwareScalingLevel: engine?.getHardwareScalingLevel() ?? null,
       modelLoadMs,
-      runtimeUptimeMs: Math.round(performance.now() - runtimeStartedAt),
+      runtimeStartedAt,
+      now: performance.now(),
       hostActive,
       pageVisible,
       renderActive,
       webglContextLost,
       autoLodEnabled,
       adaptiveLodSwitchPending,
-      jsHeapUsedBytes: Number.isFinite(memory?.usedJSHeapSize) ? memory.usedJSHeapSize : null,
-      meshCount: meshes.length,
-      totalVertices: meshes.reduce((total, mesh) => total + mesh.getTotalVertices(), 0),
-      triangleCount: meshes.reduce((total, mesh) => total + Math.floor(mesh.getTotalIndices() / 3), 0),
-      animations: currentContainer?.animationGroups.map((group) => group.name) ?? [],
-    };
+      memory: performance.memory,
+    });
   },
 };
 

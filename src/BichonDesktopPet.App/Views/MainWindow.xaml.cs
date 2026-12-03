@@ -266,7 +266,7 @@ public partial class MainWindow : Window
             ApplyMainWindow3DPresentation();
             var diagnostics = await renderer.GetDiagnosticsJsonAsync();
             if (ReferenceEquals(_mainWindow3DRenderer, renderer) && !string.IsNullOrWhiteSpace(diagnostics))
-                AppLogger.Log("M6-3B initial runtime/host diagnostics: " + diagnostics, null);
+                AppLogger.LogPerformanceSnapshot("M6-3B initial runtime/host diagnostics: " + diagnostics);
         }
         catch (Exception exception)
         {
@@ -480,7 +480,7 @@ public partial class MainWindow : Window
             var diagnostics = await renderer.GetDiagnosticsJsonAsync();
             if (!string.IsNullOrWhiteSpace(diagnostics))
             {
-                AppLogger.Log("M6-2C periodic runtime/host performance snapshot: " + diagnostics, null);
+                AppLogger.LogPerformanceSnapshot("M6-4 periodic runtime/host performance snapshot: " + diagnostics);
             }
         }
         catch (Exception exception)
@@ -1729,7 +1729,7 @@ public partial class MainWindow : Window
         var diagnostics = await renderer.GetDiagnosticsJsonAsync();
         if (!string.IsNullOrWhiteSpace(diagnostics))
         {
-            AppLogger.Log("M6-2B runtime diagnostics: " + diagnostics, null);
+            AppLogger.LogPerformanceSnapshot("M6-4 runtime diagnostics: " + diagnostics);
         }
     }
 

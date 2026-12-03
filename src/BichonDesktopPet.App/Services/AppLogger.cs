@@ -17,6 +17,36 @@ public static class AppLogger
         "logs",
         "app.log");
 
+
+    private static string PerformanceLogPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "BichonDesktopPet",
+        "logs",
+        "3d-performance.log");
+
+    public static void LogPerformanceSnapshot(string message)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(PerformanceLogPath);
+            if (!string.IsNullOrWhiteSpace(directory))
+                Directory.CreateDirectory(directory);
+
+            lock (SyncRoot)
+            {
+                if (File.Exists(PerformanceLogPath) && new FileInfo(PerformanceLogPath).Length > 5L * 1024 * 1024)
+                    File.Move(PerformanceLogPath, PerformanceLogPath + ".1", overwrite: true);
+                File.AppendAllText(
+                    PerformanceLogPath,
+                    $"{DateTimeOffset.Now:O} [PERF] {message}{Environment.NewLine}");
+            }
+        }
+        catch
+        {
+            // Performance diagnostics are best-effort and must never affect desktop-pet stability.
+        }
+    }
+
     public static void Log(string message, Exception? exception = null)
     {
         try
