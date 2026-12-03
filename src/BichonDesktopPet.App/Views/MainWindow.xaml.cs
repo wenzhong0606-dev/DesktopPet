@@ -59,6 +59,9 @@ public partial class MainWindow : Window
     private readonly bool _mainWindow3DAssetsAvailable;
     private readonly bool _mainWindow3DEnabled;
     private MainWindow3DRenderer? _mainWindow3DRenderer;
+    private Action<string>? _mainWindow3DRendererFailedHandler;
+    private Action<string>? _mainWindow3DRendererLodChangedHandler;
+    private Action<string, string>? _mainWindow3DRendererLodSwitchFailedHandler;
     private bool _mainWindow3DInitializationStarted;
     private bool _mainWindow3DReady;
     private bool _mainWindow3DFailed;
@@ -241,9 +244,13 @@ public partial class MainWindow : Window
             Character3DSurfaceHost.Opacity = 0;
             renderer = new MainWindow3DRenderer(surface, assetDirectory, AppLogger.Log, initialLod, importedModelDirectory);
             _mainWindow3DRenderer = renderer;
-            renderer.RendererFailed += MainWindow3DRenderer_RendererFailed;
-            renderer.LodChanged += MainWindow3DRenderer_LodChanged;
-            renderer.LodSwitchFailed += MainWindow3DRenderer_LodSwitchFailed;
+            _mainWindow3DRendererFailedHandler = reason => MainWindow3DRenderer_RendererFailed(renderer, reason);
+            _mainWindow3DRendererLodChangedHandler = lod => MainWindow3DRenderer_LodChanged(renderer, lod);
+            _mainWindow3DRendererLodSwitchFailedHandler =
+                (lod, reason) => MainWindow3DRenderer_LodSwitchFailed(renderer, lod, reason);
+            renderer.RendererFailed += _mainWindow3DRendererFailedHandler;
+            renderer.LodChanged += _mainWindow3DRendererLodChangedHandler;
+            renderer.LodSwitchFailed += _mainWindow3DRendererLodSwitchFailedHandler;
 
             var ready = await renderer.InitializeAsync();
             if (_allowExit || !IsLoaded || !ReferenceEquals(_mainWindow3DRenderer, renderer))
@@ -285,12 +292,18 @@ public partial class MainWindow : Window
         _mainWindow3DRenderer = null;
         if (renderer is not null)
         {
-            renderer.RendererFailed -= MainWindow3DRenderer_RendererFailed;
-            renderer.LodChanged -= MainWindow3DRenderer_LodChanged;
-            renderer.LodSwitchFailed -= MainWindow3DRenderer_LodSwitchFailed;
+            if (_mainWindow3DRendererFailedHandler is not null)
+                renderer.RendererFailed -= _mainWindow3DRendererFailedHandler;
+            if (_mainWindow3DRendererLodChangedHandler is not null)
+                renderer.LodChanged -= _mainWindow3DRendererLodChangedHandler;
+            if (_mainWindow3DRendererLodSwitchFailedHandler is not null)
+                renderer.LodSwitchFailed -= _mainWindow3DRendererLodSwitchFailedHandler;
             renderer.Dispose();
         }
-        else
+        _mainWindow3DRendererFailedHandler = null;
+        _mainWindow3DRendererLodChangedHandler = null;
+        _mainWindow3DRendererLodSwitchFailedHandler = null;
+        if (renderer is null)
         {
             foreach (var child in Character3DSurfaceHost.Children)
                 if (child is Microsoft.Web.WebView2.Wpf.WebView2CompositionControl surface)
@@ -299,32 +312,38 @@ public partial class MainWindow : Window
         Character3DSurfaceHost.Children.Clear();
     }
 
-    private void MainWindow3DRenderer_RendererFailed(string reason)
+    private void MainWindow3DRenderer_RendererFailed(MainWindow3DRenderer source, string reason)
     {
-        if (Dispatcher.CheckAccess())
+        void FailIfCurrentRenderer()
         {
-            FailMainWindow3D(reason);
+            if (ReferenceEquals(_mainWindow3DRenderer, source))
+                FailMainWindow3D(reason);
         }
-        else
-        {
-            var failedRenderer = _mainWindow3DRenderer;
-            _ = Dispatcher.BeginInvoke(() =>
-            {
-                if (ReferenceEquals(_mainWindow3DRenderer, failedRenderer)) FailMainWindow3D(reason);
-            });
-        }
+
+        if (Dispatcher.CheckAccess()) FailIfCurrentRenderer();
+        else _ = Dispatcher.BeginInvoke((Action)FailIfCurrentRenderer);
     }
 
-    private void MainWindow3DRenderer_LodChanged(string lod)
+    private void MainWindow3DRenderer_LodChanged(MainWindow3DRenderer source, string lod)
     {
-        void UpdateStatus() => StatusText.Text = "模型质量：" + lod.ToUpperInvariant();
+        void UpdateStatus()
+        {
+            if (ReferenceEquals(_mainWindow3DRenderer, source))
+                StatusText.Text = "模型质量：" + lod.ToUpperInvariant();
+        }
+
         if (Dispatcher.CheckAccess()) UpdateStatus();
         else _ = Dispatcher.BeginInvoke((Action)UpdateStatus);
     }
 
-    private void MainWindow3DRenderer_LodSwitchFailed(string lod, string reason)
+    private void MainWindow3DRenderer_LodSwitchFailed(MainWindow3DRenderer source, string lod, string reason)
     {
-        void UpdateStatus() => StatusText.Text = "LOD 切换失败（" + lod.ToUpperInvariant() + "），已保留当前模型";
+        void UpdateStatus()
+        {
+            if (ReferenceEquals(_mainWindow3DRenderer, source))
+                StatusText.Text = "LOD 切换失败（" + lod.ToUpperInvariant() + "），已保留当前模型";
+        }
+
         if (Dispatcher.CheckAccess()) UpdateStatus();
         else _ = Dispatcher.BeginInvoke((Action)UpdateStatus);
     }

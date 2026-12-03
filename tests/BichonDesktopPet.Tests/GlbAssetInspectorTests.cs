@@ -19,6 +19,7 @@ public sealed class GlbAssetInspectorTests
             var path = Path.Combine(AppContext.BaseDirectory, "Assets", "3d", "runtime", name);
             var inspection = GlbAssetInspector.InspectBundledRuntimeAsset(path);
             Assert.IsTrue(inspection.IsValid, name + ": " + inspection.Message);
+            Assert.AreEqual(680, inspection.AnimationChannelCount, name + " animation channel count changed.");
         }
     }
 
@@ -91,7 +92,7 @@ public sealed class GlbAssetInspectorTests
         try
         {
             var channels = new StringBuilder();
-            for (var index = 0; index < 513; index++)
+            for (var index = 0; index < 680; index++)
             {
                 if (index > 0) channels.Append(',');
                 channels.Append("{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"translation\"}}");
