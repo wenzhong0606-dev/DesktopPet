@@ -251,3 +251,17 @@ M5 is frozen at code-candidate level only. Cloud ASR/TTS remain disabled by defa
 The accepted product roadmap defines M6 as a single-character 3D technical validation, not a memory or proactive-care rewrite. M6 starts with an isolated offline-first preview window and a local GLB. The existing transparent 280×360 DIP PNG window remains the production fallback and is not replaced until WebView2 composition, transparency, hit-testing, integrated-GPU performance and runtime deployment are proven on Windows.
 
 See [M6 3D technical spike plan](M6_3D_TECHNICAL_SPIKE.md). M6-0 is documentation and repository inspection. M6-1A adds a separate opaque preview window and fail-closed Runtime probe. M6-1B adds an original local GLB sample, a limited WebGL2 viewer, a C# GLB inspector and automated asset checks. The preview remains developer-only; there is no production MainWindow 3D integration. M6-1B CI Run 46578507340 passed 401/401 and the user confirmed local Windows acceptance. M6-1C-A adds local-only WebGL2 performance and capability diagnostics; complete glTF loader comparison remains pending.
+
+
+## 15. M6-3 / M6-4 current implementation status（2026-12-03）
+
+| Increment | Code / CI status | Acceptance boundary |
+|---|---|---|
+| M6-3A | Local GLB import, resource budgets and isolated preview implemented; latest regression CI Run 47069201861 passed 455 .NET / 14 Node tests | User explicitly deferred real Windows import/preview/offline/soak acceptance; still pending |
+| M6-3B | Production transparent MainWindow GLB runtime, GLB-only role selection, PNG fallback/retry and lifecycle cleanup implemented | Real Windows role switching, restart, transparency, drag/rotation, offline and failure-recovery acceptance still pending |
+| M6-3C | Complexity and compatibility tests cover geometry, skin, animation, Morph, Sparse Accessor, Schema v2 migration, material textures/samplers and node graph | Automated CI passed; does not prove real-world model visual compatibility |
+| M6-4 | Local performance diagnostics and 60-second snapshots implemented; local log rotates at 5 MiB | AMD/Intel target-device measurements and 30-minute soak not yet run |
+
+The latest Windows CI Run 47069201861 passed Debug / Release / Publish, 455 .NET tests, 14 Babylon.js Node tests, and static GLB/runtime asset checks with 0 warnings / 0 errors. See [M6_3A_GLB_IMPORT_AND_SECURITY.md](M6_3A_GLB_IMPORT_AND_SECURITY.md), [M6_3B_PRODUCTION_GLB_RUNTIME.md](M6_3B_PRODUCTION_GLB_RUNTIME.md), [M6_3D_TECHNICAL_SPIKE.md](M6_3D_TECHNICAL_SPIKE.md) and [M6_4_PERFORMANCE_ACCEPTANCE.md](M6_4_PERFORMANCE_ACCEPTANCE.md).
+
+No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical gate is M6-4 reference-device performance and soak measurement, followed by consolidated real Windows acceptance.

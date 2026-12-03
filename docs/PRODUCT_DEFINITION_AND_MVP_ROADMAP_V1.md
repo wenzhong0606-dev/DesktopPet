@@ -450,3 +450,10 @@ This section supersedes earlier historical status tables where they conflict.
 M6 remains the single-character 3D technical validation defined in section 5. It does not mean general memory/care enhancements. The current WPF PNG desktop-pet window remains the production path until the isolated 3D preview proves local GLB loading, offline operation, WebView2/WPF composition, transparency, input, lifecycle and AMD/Intel integrated-GPU performance. See [M6_3D_TECHNICAL_SPIKE.md](M6_3D_TECHNICAL_SPIKE.md).
 
 No third-party model or runtime may be fetched from a remote CDN at application runtime. Any WebView2/Babylon dependency must be pinned, license-reviewed, locally packaged, and have a tested offline runtime recovery path. The M6 spike must not enable network access or replace the existing window before its exit criteria pass.
+
+
+## 15. Current implementation status override（2026-12-03）
+
+M6-3A local GLB import/resource checks, M6-3B production GLB integration and M6-3C complexity/compatibility automation are implemented. Windows CI Run 47069201861 passed Debug / Release / Publish, 455 .NET tests and 14 Babylon.js Node tests with 0 warnings / 0 errors. This is code/CI status only: the user explicitly deferred M6-3A / M6-3B real Windows acceptance, so transparency, actual user-model rendering, role switching, offline operation, recovery and soak remain unverified.
+
+M6-4 local performance snapshots are implemented. The runtime records FPS, WebGL capability limits and model workload; the host records CPU, working set and private memory to a local-only log. AMD/Intel reference-device performance, GPU memory observation and 30-minute stability testing remain outstanding. See [M6_4_PERFORMANCE_ACCEPTANCE.md](M6_4_PERFORMANCE_ACCEPTANCE.md).

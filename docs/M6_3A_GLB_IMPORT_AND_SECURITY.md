@@ -26,6 +26,8 @@
 | 单张纹理尺寸 | — | 4096 × 4096 |
 | 内嵌图像数量 | — | 16 |
 | GLB 纹理数量 | — | 16 |
+| Sampler 数量 | — | 16 |
+| Scene 数量 | — | 64 |
 | 材质数量 | — | 64 |
 | 节点数量 | — | 512 |
 | Mesh 数量 | — | 128 |
@@ -47,7 +49,7 @@
 
 - **正常：** 结构和硬预算均通过，且没有软提示，直接导入。
 - **资源偏大：** 结构和硬预算通过，但超过文件大小、顶点、三角面或估算内存提示阈值；必须显示具体指标并取得用户确认。
-- **拒绝：** 文件头/chunk/JSON 无效、外部资源 URI、网络共享路径、不支持的压缩扩展、Sparse Accessor 索引越界/重复/未排序/缓冲视图越界、结构引用越界或超过任一硬预算。
+- **拒绝：** 文件头/chunk/JSON 无效、外部资源 URI、网络共享路径、不支持的压缩扩展、Sparse Accessor 索引越界/重复/未排序/缓冲视图越界、非法节点图/场景、材质纹理/采样器引用错误、结构引用越界或超过任一硬预算。
 - 用户确认软提示后，导入服务会再次复制 staging 文件并重新执行全部检查；确认不会绕过安全硬限制。
 
 ## 4. 本地存储与隔离预览
@@ -81,12 +83,14 @@
 - [x] 骨骼：单骨架 256 关节、总计 512 关节精确边界通过；257 / 513 超限拒绝。
 - [x] 动画：512 通道、500,000 输入关键帧精确边界通过；513 / 500,001 超限拒绝。
 - [x] Morph：单图元 32、总计 256 精确边界通过；33 / 257 超限拒绝。
-- [ ] Schema v2 图片角色迁移保持数据；现有迁移回归覆盖 schema v1 到当前版本，仍需补充 v2 专项用例。
+- [x] 节点图：拒绝自引用、重复子节点、多父节点和循环引用；验证 scene 根节点及默认 scene 索引。
+- [x] 材质/纹理：验证 PBR、法线、遮蔽、自发光纹理引用；验证 sampler 索引及 mag/min filter、wrapS/wrapT 枚举。
+- [x] Schema v2 → v3 图片角色迁移：保留 ID、图片文件/路径、品种、昵称、人设、创建时间和 settings.json 当前角色选择。
 - [x] 角色删除清理模型文件。
 - [x] Debug / Release / Publish 资源完整性回归。
 - [x] Babylon.js 用户模型 URL 与本地虚拟主机白名单静态回归。
 
-CI 记录：2026-12-03，Windows CI Run 47058965081 成功；Debug、Release、Publish 均通过，.NET 测试 441 passed / 0 failed / 0 skipped，Babylon.js 构建、静态 GLB 检查及 12 项 Node 测试全部通过。新增复杂度边界测试已纳入本次 CI。
+CI 记录：2026-12-03，Windows CI Run 47069201861 成功；Debug、Release、Publish 均通过，.NET 测试 455 passed / 0 failed / 0 skipped，Babylon.js 构建、静态 GLB 检查及 14 项 Node 测试全部通过。新增 Schema v2 迁移、材质/纹理采样器和节点图校验已纳入本次 CI。
 
 ### Windows 实机
 - [ ] 导入一个小于 20 MiB 的自包含 GLB。
@@ -120,3 +124,12 @@ CI 记录：2026-12-03，Windows CI Run 47058965081 成功；Debug、Release、P
 - 新增精确边界与越界用例：三角面、按 accessor 实际布局计算的几何内存、单骨架/总关节数、动画通道/关键帧、单图元/总 Morph Target。
 - Windows CI Run 47058965081：441 passed / 0 failed / 0 skipped；Debug、Release、Publish 和 Babylon.js 12 项 Node 测试全部通过。
 - 这些自动化结果不替代真实 Windows 用户模型外观、WebGL、交互和长时间运行验收。
+
+
+## 10. M6-3C 兼容性回归收尾（2026-12-03）
+
+- Schema v2 图片角色迁移专项测试已补齐，迁移到 schema v3 时保留旧角色身份、人设和图片文件，不改写 settings.json。
+- 资源检查器新增材质 PBR / normal / occlusion / emissive textureInfo 索引、纹理 sampler 索引与过滤/环绕枚举检查。
+- 新增节点层级和 scene 校验：拒绝 self-child、重复 child、多父节点、循环引用、非法 scene root 和无效默认 scene。
+- Windows CI Run 47069201861：Debug / Release / Publish 成功；.NET 455/455；Babylon.js 14/14 Node 测试；0 warnings / 0 errors。
+- M6-3A / M6-3B 的真实 Windows GLB 外观、透明窗口、角色切换、离线和长时间运行验收仍按用户决定暂缓，未标记通过。

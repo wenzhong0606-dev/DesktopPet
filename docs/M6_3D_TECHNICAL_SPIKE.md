@@ -1,7 +1,7 @@
 # M6 3D 技术验证计划与架构决策
 
 日期：2026-12-01
-当前阶段：M6-1A / M6-1B 已通过 CI，M6-1B 用户本机验收通过；M6-3A 用户 GLB 导入代码与 CI 通过但实机验收由用户暂缓；M6-3B 生产 GLB 接入代码与 Windows CI Run 47056353219 通过（433/433），实机验收待完成；下一切片 M6-3C 补齐兼容性与复杂度边界测试。
+当前阶段：M6-1B 用户本机验收通过；M6-3A / M6-3B 代码与自动化回归通过，但真实 Windows 验收由用户暂缓；M6-3C 复杂度/兼容性回归通过 CI；M6-4 本地性能诊断采集已实现，真实 AMD/Intel 设备性能与 30 分钟 soak 尚待测量。
 基线：main `5fda8056`；CI Run `46550603431`（393 passed / 0 failed / 0 skipped）
 
 ## 1. 目标与边界
@@ -79,7 +79,8 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 | M6-2 | 透明、置顶、拖动、鼠标命中测试 | 与现有 280×360 DIP 桌宠行为兼容 |
 | M6-3A | 用户 GLB 导入、隔离预览与本地资源预算 | 结构/资源预算校验、持久化和旧图片角色回归；实机验收独立记录 |
 | M6-3B | 用户 GLB 接入生产透明桌宠 | 本地加载、角色切换、PNG 回退、失败重试；真实 Windows 验收仍需完成 |
-| M6-3C | GLB 兼容性、复杂度边界与稳定性测试 | 补齐三角面/几何/骨骼/动画/Morph 边界，真实模型和长期运行验收 |
+| M6-3C | GLB 兼容性、复杂度边界与稳定性测试 | 三角面/几何/骨骼/动画/Morph、Schema v2 迁移、材质纹理与节点图边界自动化通过；真实模型和长期运行仍待实机验收 |
+| M6-4 | AMD/Intel 集成显卡性能与长时间运行 | 本地性能快照已实现；目标设备硬件/驱动、FPS、CPU、工作集、GPU 行为和 30 分钟 soak 仍待现场记录 |
 | M6-4 | AMD/Intel 集成显卡性能与长时间运行 | 记录硬件、驱动、FPS、CPU、工作集、GPU 内存和趋势；设定实际预算 |
 | M6-5 | 综合回归与技术选型审查 | 决定继续 Babylon/WebView2、转原生方案或保留图片模式 |
 
@@ -201,3 +202,21 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/Web
 - Morph 预算：单 primitive 32、总计 256 允许；33 或总计 257 拒绝。
 - Windows CI Run 47058965081：Debug / Release / Publish 成功；.NET 441 passed / 0 failed / 0 skipped；Babylon.js 构建、GLB 静态检查和 12 项 Node 测试通过。
 - 当前 M6-3C 自动化复杂度边界首轮通过；兼容真实用户模型的材质/骨骼/Morph/动画行为，以及 Windows 实机切换、断网、长时间运行仍待验收。
+
+
+## 20. M6-3C compatibility regression closure（2026-12-03）
+
+- Added a dedicated schema v2 → v3 catalog migration test covering avatar IDs, image files/paths, breed, persona fields, creation time and unchanged settings selection.
+- Added GLB PBR/material textureInfo reference validation, sampler index validation, legal min/mag filter and wrap-mode validation.
+- Added node graph validation for self-child, duplicate child, multiple parents, cycles, scene roots and default-scene index.
+- Windows CI Run 47069201861: 455 .NET tests passed; 14 Babylon.js Node tests passed; Debug / Release / Publish and static asset checks passed with 0 warnings / 0 errors.
+- No real Windows acceptance is implied by CI.
+
+
+## 21. M6-4 local performance diagnostics（2026-12-03）
+
+- Production runtime snapshots now include WebGL version/capability limits, FPS, model-load time, runtime uptime, active/render state, mesh/active-mesh/material/texture counts, vertices, triangles, optional JS heap usage and animation names.
+- Host snapshots include process CPU percentage normalized to machine capacity, working set and private memory.
+- Snapshots are written locally to `%LOCALAPPDATA%\BichonDesktopPet\logs\3d-performance.log` every 60 seconds while the 3D desktop pet is visible and active; the file rotates at 5 MiB with one backup.
+- No telemetry, remote request, unmasked GPU renderer string or GPU-memory estimate is collected. Exact GPU memory behavior must be observed locally through Windows tooling.
+- CI Run 47069201861 passed: 455 .NET tests and 14 Node tests; real target-device measurements and 30-minute soak remain pending.
