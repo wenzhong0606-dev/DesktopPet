@@ -166,9 +166,10 @@ const viewer = readFileSync(resolve("assets/3d/viewer.js"), "utf8");
 const html = readFileSync(resolve("assets/3d/index.html"), "utf8");
 const babylonSource = readFileSync(resolve("tools/babylon-viewer/src/viewer.js"), "utf8");
 const babylonHtml = readFileSync(resolve("assets/3d/babylon-preview.html"), "utf8");
-const remoteUrlPattern = /https?:\/\/(?!desktop-pet-avatars\.local(?:[/:?#]|$))/i;
-if (remoteUrlPattern.test(viewer) || remoteUrlPattern.test(html) ||
-    remoteUrlPattern.test(babylonSource) || remoteUrlPattern.test(babylonHtml))
+const containsNonLocalUrl = (source) =>
+  [...source.matchAll(/https?:\/\/([^"'\x60\s/?:#)]+)/gi)]
+    .some((match) => match[1].toLowerCase() !== "desktop-pet-avatars.local");
+if ([viewer, html, babylonSource, babylonHtml].some(containsNonLocalUrl))
   fail("a local preview references a non-local URL");
 for (const marker of ["MAX_TEXTURE_SIZE","MAX_VERTEX_ATTRIBS","drawCalls","triangleCount","webglcontextlost"]) if (!viewer.includes(marker)) fail("missing legacy WebGL diagnostics marker: " + marker);
 if (!html.includes('id="diagnostics"')) fail("missing legacy diagnostics overlay");
