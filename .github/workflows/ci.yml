@@ -47,13 +47,14 @@ jobs:
           }
 
           if (!(Test-Path "assets/3d/babylon-viewer.bundle.js")) { throw "Babylon bundle was not generated." }
+          if (!(Test-Path "assets/3d/desktop-pet-runtime.bundle.js")) { throw "Desktop pet runtime bundle was not generated." }
           node scripts/normalize-glb-specular.mjs assets/3d/runtime/desktop_pet_runtime_lod0.glb assets/3d/runtime/desktop_pet_runtime_lod1.glb
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           if ($env:GITHUB_EVENT_NAME -eq "push" -and $env:GITHUB_REF -eq "refs/heads/main") {
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add tools/babylon-viewer/package-lock.json assets/3d/babylon-viewer.bundle.js assets/3d/licenses assets/3d/runtime/desktop_pet_runtime_lod0.glb assets/3d/runtime/desktop_pet_runtime_lod1.glb
+            git add tools/babylon-viewer/package-lock.json assets/3d/babylon-viewer.bundle.js assets/3d/desktop-pet-runtime.bundle.js assets/3d/licenses assets/3d/runtime/desktop_pet_runtime_lod0.glb assets/3d/runtime/desktop_pet_runtime_lod1.glb
             $staged = git diff --cached --name-only
             if ($staged) {
               git commit -m "build(m6): bundle local Babylon.js runtime"
@@ -70,9 +71,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check tools/babylon-viewer/src/viewer.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check tools/babylon-viewer/src/desktop-pet-runtime.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check tools/babylon-viewer/build.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check assets/3d/babylon-viewer.bundle.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check assets/3d/desktop-pet-runtime.bundle.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/validate-glb.mjs assets/3d/bichon-companion.glb
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

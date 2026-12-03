@@ -5,11 +5,10 @@ import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const output = resolve(root, "../../assets/3d/babylon-viewer.bundle.js");
+const runtimeOutput = resolve(root, "../../assets/3d/desktop-pet-runtime.bundle.js");
 mkdirSync(dirname(output), { recursive: true });
 
-await build({
-  entryPoints: [resolve(root, "src/viewer.js")],
-  outfile: output,
+const commonBuildOptions = {
   bundle: true,
   minify: true,
   format: "iife",
@@ -18,6 +17,18 @@ await build({
   legalComments: "inline",
   sourcemap: false,
   treeShaking: true,
+};
+
+await build({
+  ...commonBuildOptions,
+  entryPoints: [resolve(root, "src/viewer.js")],
+  outfile: output,
+});
+
+await build({
+  ...commonBuildOptions,
+  entryPoints: [resolve(root, "src/desktop-pet-runtime.js")],
+  outfile: runtimeOutput,
 });
 
 const licenses = [
@@ -35,3 +46,4 @@ for (const [packageName, label] of licenses) {
 }
 
 console.log("Babylon viewer bundle created: " + output);
+console.log("Desktop pet runtime bundle created: " + runtimeOutput);

@@ -54,6 +54,11 @@ public partial class MainWindow : Window
     private AvatarManagerWindow? _avatarManagerWindow;
     private ChatWindow? _chatWindow;
     private ThreeDPreviewWindow? _threeDPreviewWindow;
+    private readonly bool _mainWindow3DEnabled;
+    private MainWindow3DRenderer? _mainWindow3DRenderer;
+    private bool _mainWindow3DInitializationStarted;
+    private bool _mainWindow3DReady;
+    private bool _mainWindow3DFailed;
     private PetSettings _settings = new();
     private CompanionIdentity? _activeCompanion;
     private bool _chatHistoryReady;
@@ -66,6 +71,12 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _mainWindow3DEnabled = MainWindow3DFeatureGate.IsEnabled(
+            Environment.GetEnvironmentVariable(MainWindow3DFeatureGate.EnvironmentVariable));
+        if (_mainWindow3DEnabled)
+        {
+            AppLogger.Log("M6-2A transparent MainWindow 3D renderer enabled by explicit environment opt-in.");
+        }
 #if DEBUG
         const bool isDebugBuild = true;
 #else
@@ -104,6 +115,7 @@ public partial class MainWindow : Window
             Interval = TimeSpan.FromSeconds(1)
         };
         _behaviorTimer.Tick += BehaviorTimer_Tick;
+        StateChanged += Window_StateChanged;
 
         var doubleClickInterval = TimeSpan.FromMilliseconds(
             Math.Max(1, System.Windows.Forms.SystemInformation.DoubleClickTime));
@@ -148,6 +160,7 @@ public partial class MainWindow : Window
         }
 
         LoadPetImage();
+        _ = TryInitializeMainWindow3DAsync();
         _snowAnimation.SetEnabled(_settings.SnowEnabled);
         SetLightsEnabled(_settings.DecorativeLightsEnabled);
 
@@ -176,6 +189,115 @@ public partial class MainWindow : Window
         {
             _ = RefreshWeatherAsync(forceLocationRefresh: false);
         }
+    }
+
+    private async Task TryInitializeMainWindow3DAsync()
+    {
+        if (!_mainWindow3DEnabled || _mainWindow3DInitializationStarted ||
+            !string.Equals(_settings.ActiveAvatarId, AvatarCatalogService.DefaultAvatarId, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _mainWindow3DInitializationStarted = true;
+        var assetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "3d");
+        var renderer = new MainWindow3DRenderer(Character3DSurface, assetDirectory, AppLogger.Log);
+        _mainWindow3DRenderer = renderer;
+        renderer.RendererFailed += MainWindow3DRenderer_RendererFailed;
+
+        try
+        {
+            var ready = await renderer.InitializeAsync();
+            if (!ready)
+            {
+                FailMainWindow3D("3D 渲染器未能完成首帧初始化。");
+                return;
+            }
+
+            if (_allowExit || !IsLoaded)
+            {
+                renderer.Dispose();
+                return;
+            }
+
+            _mainWindow3DReady = true;
+            ApplyMainWindow3DPresentation();
+            AppLogger.Log("M6-2A Babylon.js renderer produced its first frame in the transparent MainWindow host.");
+        }
+        catch (Exception exception)
+        {
+            AppLogger.Log("M6-2A MainWindow 3D initialization failed; PNG fallback remains active.", exception);
+            FailMainWindow3D("3D 渲染初始化异常。");
+        }
+    }
+
+    private void MainWindow3DRenderer_RendererFailed(string reason)
+    {
+        if (Dispatcher.CheckAccess())
+        {
+            FailMainWindow3D(reason);
+        }
+        else
+        {
+            _ = Dispatcher.BeginInvoke(() => FailMainWindow3D(reason));
+        }
+    }
+
+    private void FailMainWindow3D(string reason)
+    {
+        if (_mainWindow3DFailed) return;
+        _mainWindow3DFailed = true;
+        _mainWindow3DReady = false;
+        Character3DSurface.Visibility = Visibility.Collapsed;
+
+        var renderer = _mainWindow3DRenderer;
+        _mainWindow3DRenderer = null;
+        if (renderer is not null)
+        {
+            renderer.RendererFailed -= MainWindow3DRenderer_RendererFailed;
+            renderer.Dispose();
+        }
+
+        PetImage.Visibility = _petImageLoaded ? Visibility.Visible : Visibility.Collapsed;
+        FallbackPetCanvas.Visibility = _petImageLoaded ? Visibility.Collapsed : Visibility.Visible;
+        AppLogger.Log("M6-2A renderer switched back to the existing image/vector fallback: " + reason);
+    }
+
+    private void ApplyMainWindow3DPresentation()
+    {
+        var isBuiltInBichon = string.Equals(
+            _settings.ActiveAvatarId,
+            AvatarCatalogService.DefaultAvatarId,
+            StringComparison.OrdinalIgnoreCase);
+
+        if (_mainWindow3DReady && isBuiltInBichon)
+        {
+            Character3DSurface.Visibility = Visibility.Visible;
+            PetImage.Visibility = Visibility.Collapsed;
+            FallbackPetCanvas.Visibility = Visibility.Collapsed;
+            SetMainWindow3DActive(IsVisible && WindowState != WindowState.Minimized);
+            return;
+        }
+
+        Character3DSurface.Visibility = Visibility.Collapsed;
+        PetImage.Visibility = _petImageLoaded ? Visibility.Visible : Visibility.Collapsed;
+        FallbackPetCanvas.Visibility = _petImageLoaded ? Visibility.Collapsed : Visibility.Visible;
+        SetMainWindow3DActive(false);
+    }
+
+    private void SetMainWindow3DActive(bool active)
+    {
+        if (_mainWindow3DRenderer is null || !_mainWindow3DReady) return;
+        var isBuiltInBichon = string.Equals(
+            _settings.ActiveAvatarId,
+            AvatarCatalogService.DefaultAvatarId,
+            StringComparison.OrdinalIgnoreCase);
+        _ = _mainWindow3DRenderer.SetActiveAsync(active && isBuiltInBichon && IsVisible && WindowState != WindowState.Minimized);
+    }
+
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        SetMainWindow3DActive(IsVisible && WindowState != WindowState.Minimized);
     }
 
     private void InitializeCompanionIdentities()
@@ -846,6 +968,7 @@ public partial class MainWindow : Window
 
         WindowState = WindowState.Normal;
         Activate();
+        SetMainWindow3DActive(true);
     }
 
     public void HideToTray()
@@ -856,6 +979,7 @@ public partial class MainWindow : Window
         }
 
         FlushPendingPetClick();
+        SetMainWindow3DActive(false);
         _settingsWindow?.Close();
         _avatarManagerWindow?.Close();
         _chatWindow?.Close();
@@ -1028,6 +1152,7 @@ public partial class MainWindow : Window
         _settings.ActiveAvatarId = avatar.Id;
         SetActiveCompanion(avatar);
         LoadPetImage();
+        ApplyMainWindow3DPresentation();
         ApplyBehavior(_behaviorEngine.CurrentState);
         var saved = SaveSettings();
         return (true, saved);
@@ -1073,6 +1198,7 @@ public partial class MainWindow : Window
         }
 
         LoadPetImage();
+        ApplyMainWindow3DPresentation();
         ApplyBehavior(_behaviorEngine.CurrentState);
         return (true, SaveSettings());
     }
@@ -1311,6 +1437,9 @@ public partial class MainWindow : Window
         _activityRhythmEngine.Reset();
         _weatherRefreshPending = false;
         _weatherRefreshCancellation?.Cancel();
+        _mainWindow3DRenderer?.Dispose();
+        _mainWindow3DRenderer = null;
+        _mainWindow3DReady = false;
         _behaviorAnimation.Dispose();
         _snowAnimation.Dispose();
         _audioService.Dispose();

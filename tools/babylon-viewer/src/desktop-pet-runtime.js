@@ -1,0 +1,263 @@
+import {
+  ArcRotateCamera,
+  Camera,
+  Color3,
+  Color4,
+  DirectionalLight,
+  Engine,
+  HemisphericLight,
+  Scene,
+  SceneLoader,
+  Vector3,
+} from "@babylonjs/core";
+import "@babylonjs/loaders/glTF";
+
+const canvas = document.getElementById("viewport");
+const modelFiles = {
+  lod0: "desktop_pet_runtime_lod0.glb",
+  lod1: "desktop_pet_runtime_lod1.glb",
+};
+
+let engine = null;
+let scene = null;
+let camera = null;
+let currentContainer = null;
+let currentLod = "lod0";
+let activeAnimation = null;
+let resizeObserver = null;
+let disposed = false;
+let active = true;
+let firstFrameSent = false;
+
+function notify(type, payload = {}) {
+  try {
+    window.chrome?.webview?.postMessage({ protocolVersion: 1, type, ...payload });
+  } catch {
+    // The page can also be opened in a regular browser for local diagnostics.
+  }
+}
+
+function fail(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  notify("rendererError", { message });
+}
+
+function fitCamera(meshes) {
+  let minimum = new Vector3(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
+  let maximum = new Vector3(Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY);
+  let found = false;
+
+  for (const mesh of meshes) {
+    if (mesh.getTotalVertices() < 1 || !mesh.getBoundingInfo()) continue;
+    mesh.computeWorldMatrix(true);
+    const bounds = mesh.getBoundingInfo().boundingBox;
+    minimum = Vector3.Minimize(minimum, bounds.minimumWorld);
+    maximum = Vector3.Maximize(maximum, bounds.maximumWorld);
+    found = true;
+  }
+
+  if (!found) throw new Error("GLB 已加载，但没有可渲染网格。");
+
+  const size = maximum.subtract(minimum);
+  const aspect = Math.max(0.5, canvas.clientWidth / Math.max(1, canvas.clientHeight));
+  const verticalExtent = Math.max(size.y * 1.16, (size.x / aspect) * 1.16, size.z * 1.16);
+  const halfHeight = Math.max(0.25, verticalExtent / 2);
+
+  camera.setTarget(minimum.add(maximum).scale(0.5));
+  camera.radius = Math.max(2, size.length() * 2.4);
+  camera.alpha = -Math.PI / 2;
+  camera.beta = Math.PI / 2.25;
+  camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
+  camera.orthoTop = halfHeight;
+  camera.orthoBottom = -halfHeight;
+  camera.orthoLeft = -halfHeight * aspect;
+  camera.orthoRight = halfHeight * aspect;
+}
+
+function stopCurrentAnimation() {
+  if (activeAnimation) {
+    activeAnimation.stop();
+    activeAnimation = null;
+  }
+}
+
+function startRenderLoop() {
+  if (disposed || !active || !engine || !scene) return;
+  engine.stopRenderLoop(renderFrame);
+  engine.runRenderLoop(renderFrame);
+}
+
+function renderFrame() {
+  if (disposed || !active || !scene) return;
+  scene.render();
+}
+
+async function loadModel(lod) {
+  if (disposed || !modelFiles[lod]) throw new Error("请求了未知的角色 LOD。");
+  let nextContainer = null;
+  try {
+    nextContainer = await SceneLoader.LoadAssetContainerAsync(
+      "./",
+      "runtime/" + modelFiles[lod],
+      scene,
+      undefined,
+      ".glb",
+    );
+    if (disposed) {
+      nextContainer.dispose();
+      return;
+    }
+
+    nextContainer.addAllToScene();
+    fitCamera(nextContainer.meshes);
+    const previousContainer = currentContainer;
+    currentContainer = nextContainer;
+    currentLod = lod;
+
+    stopCurrentAnimation();
+    const idle = currentContainer.animationGroups.find((group) => group.name.toLowerCase() === "idle");
+    const first = idle ?? currentContainer.animationGroups[0];
+    if (first) {
+      first.start(true);
+      activeAnimation = first;
+    }
+
+    if (previousContainer) {
+      previousContainer.removeAllFromScene();
+      previousContainer.dispose();
+    }
+
+    notify("modelLoaded", {
+      lod: currentLod,
+      animationNames: currentContainer.animationGroups.map((group) => group.name),
+      meshCount: currentContainer.meshes.length,
+    });
+
+    scene.render();
+    if (!firstFrameSent) {
+      firstFrameSent = true;
+      requestAnimationFrame(() => {
+        if (disposed) return;
+        scene.render();
+        notify("firstFrameRendered", { lod: currentLod });
+      });
+    }
+  } catch (error) {
+    if (nextContainer && nextContainer !== currentContainer) nextContainer.dispose();
+    throw error;
+  }
+}
+
+function setActive(value) {
+  active = Boolean(value);
+  if (!engine) return;
+  if (active) {
+    startRenderLoop();
+    scene?.render();
+  } else {
+    engine.stopRenderLoop(renderFrame);
+  }
+}
+
+function dispose() {
+  if (disposed) return;
+  disposed = true;
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  if (engine) engine.stopRenderLoop(renderFrame);
+  stopCurrentAnimation();
+  if (currentContainer) {
+    currentContainer.removeAllFromScene();
+    currentContainer.dispose();
+    currentContainer = null;
+  }
+  scene?.dispose();
+  engine?.dispose();
+  scene = null;
+  engine = null;
+}
+
+window.desktopPetRuntime = {
+  setActive,
+  dispose,
+  getDiagnostics() {
+    return {
+      lod: currentLod,
+      fps: engine?.getFps() ?? 0,
+      animations: currentContainer?.animationGroups.map((group) => group.name) ?? [],
+    };
+  },
+};
+
+window.addEventListener("pagehide", dispose, { once: true });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") setActive(false);
+});
+
+async function start() {
+  try {
+    engine = new Engine(canvas, true, {
+      alpha: true,
+      antialias: true,
+      premultipliedAlpha: true,
+      preserveDrawingBuffer: false,
+      stencil: true,
+      powerPreference: "high-performance",
+    }, true);
+    engine.setHardwareScalingLevel(1);
+    engine.onContextLostObservable.add(() => notify("webglContextLost"));
+
+    scene = new Scene(engine);
+    scene.useRightHandedSystem = true;
+    scene.clearColor = new Color4(0, 0, 0, 0);
+    scene.autoClear = true;
+    scene.autoClearDepthAndStencil = true;
+    scene.environmentIntensity = 0.85;
+    scene.imageProcessingConfiguration.toneMappingEnabled = true;
+    scene.imageProcessingConfiguration.exposure = 1;
+    scene.imageProcessingConfiguration.contrast = 1.05;
+
+    camera = new ArcRotateCamera(
+      "desktop-pet-camera",
+      -Math.PI / 2,
+      Math.PI / 2.25,
+      4,
+      new Vector3(0, 1, 0),
+      scene,
+    );
+    camera.inertia = 0;
+    camera.panningSensibility = 0;
+    camera.lowerRadiusLimit = 1;
+    camera.upperRadiusLimit = 10;
+
+    const ambient = new HemisphericLight("desktop-pet-ambient", new Vector3(0, 1, 0), scene);
+    ambient.intensity = 1.1;
+    ambient.diffuse = new Color3(1, 0.97, 0.93);
+    ambient.groundColor = new Color3(0.48, 0.45, 0.46);
+
+    const key = new DirectionalLight("desktop-pet-key", new Vector3(-0.45, -1, 0.55), scene);
+    key.position = new Vector3(3, 5, -4);
+    key.intensity = 0.85;
+
+    resizeObserver = new ResizeObserver(() => {
+      engine?.resize();
+      if (currentContainer) fitCamera(currentContainer.meshes);
+    });
+    resizeObserver.observe(canvas);
+
+    notify("rendererReady", { engine: "Babylon.js", alpha: true });
+    startRenderLoop();
+    await loadModel("lod0");
+  } catch (error) {
+    fail(error);
+  }
+}
+
+window.addEventListener("error", (event) => {
+  fail(event.error ?? event.message ?? "未知 JavaScript 错误");
+});
+window.addEventListener("unhandledrejection", (event) => {
+  fail(event.reason ?? "未处理的异步异常");
+});
+
+start();
