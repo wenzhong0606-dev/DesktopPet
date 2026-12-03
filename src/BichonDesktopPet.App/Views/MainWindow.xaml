@@ -30,6 +30,7 @@
         <MenuItem x:Name="ThreeDPreviewMenuItem" Header="M6 3D 技术预览（实验）" Click="ThreeDPreview_Click" Visibility="Collapsed" />
         <MenuItem Header="正式窗口 3D：LOD0" Tag="MainWindowLod0" Click="MainWindowLod0_Click" Visibility="Collapsed" />
         <MenuItem Header="正式窗口 3D：LOD1" Tag="MainWindowLod1" Click="MainWindowLod1_Click" Visibility="Collapsed" />
+        <MenuItem Header="操作提示：Shift + 左键拖动旋转" Tag="MainWindow3DRotationHint" IsEnabled="False" Visibility="Collapsed" />
         <Separator />
         <MenuItem Header="显示 / 隐藏雪花" Click="ToggleSnow_Click" />
         <MenuItem Header="显示 / 隐藏装饰灯" Click="ToggleLights_Click" />

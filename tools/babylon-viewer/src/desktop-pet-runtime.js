@@ -21,6 +21,7 @@ const modelFiles = {
 let engine = null;
 let scene = null;
 let camera = null;
+let cameraAlpha = Math.PI / 2;
 let currentContainer = null;
 let currentLod = null;
 let activeAnimation = null;
@@ -66,7 +67,7 @@ function fitCamera(meshes) {
 
   camera.setTarget(minimum.add(maximum).scale(0.5));
   camera.radius = Math.max(2, size.length() * 2.4);
-  camera.alpha = -Math.PI / 2;
+  camera.alpha = cameraAlpha;
   camera.beta = Math.PI / 2.25;
   camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
   camera.orthoTop = halfHeight;
@@ -188,6 +189,16 @@ async function setLod(lod) {
   }
 }
 
+function setCameraAlpha(value) {
+  if (!Number.isFinite(value)) return false;
+  cameraAlpha = Math.atan2(Math.sin(value), Math.cos(value));
+  if (camera) {
+    camera.alpha = cameraAlpha;
+    scene?.render();
+  }
+  return true;
+}
+
 function setActive(value) {
   active = Boolean(value);
   if (!engine) return;
@@ -220,11 +231,13 @@ function dispose() {
 window.desktopPetRuntime = {
   setActive,
   setLod,
+  setCameraAlpha,
   dispose,
   getDiagnostics() {
     const meshes = currentContainer?.meshes ?? [];
     return {
       lod: currentLod,
+      cameraAlpha,
       fps: engine?.getFps() ?? 0,
       meshCount: meshes.length,
       triangleCount: meshes.reduce((total, mesh) => total + Math.floor(mesh.getTotalIndices() / 3), 0),
@@ -263,7 +276,7 @@ async function start() {
 
     camera = new ArcRotateCamera(
       "desktop-pet-camera",
-      -Math.PI / 2,
+      cameraAlpha,
       Math.PI / 2.25,
       4,
       new Vector3(0, 1, 0),

@@ -180,6 +180,23 @@ public sealed class MainWindow3DRenderer : IDisposable
         }
     }
 
+    public async Task SetCameraAlphaAsync(double alpha)
+    {
+        var normalizedAlpha = MainWindow3DRotationMath.Normalize(alpha);
+        if (_disposed || _core is null) return;
+
+        try
+        {
+            var encodedAlpha = JsonSerializer.Serialize(normalizedAlpha);
+            await _view.ExecuteScriptAsync(
+                "window.desktopPetRuntime && window.desktopPetRuntime.setCameraAlpha(" + encodedAlpha + ");");
+        }
+        catch (Exception exception)
+        {
+            _log("M6-2B could not update the 3D viewing angle.", exception);
+        }
+    }
+
     public async Task<string?> GetDiagnosticsJsonAsync()
     {
         if (_disposed || _core is null) return null;

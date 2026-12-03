@@ -67,6 +67,9 @@ public partial class MainWindow : Window
     private bool _dragCandidate;
     private bool _wasDragged;
     private WpfPoint _mouseDownPosition;
+    private bool _mainWindow3DRotationGesture;
+    private double _lastRotationPointerX;
+    private double _mainWindow3DCameraAlpha = MainWindow3DRotationMath.DefaultFrontCameraAlpha;
 
     public MainWindow()
     {
@@ -277,7 +280,7 @@ public partial class MainWindow : Window
         {
             if (item is System.Windows.Controls.MenuItem menuItem &&
                 menuItem.Tag is string tag &&
-                (tag == "MainWindowLod0" || tag == "MainWindowLod1"))
+                (tag == "MainWindowLod0" || tag == "MainWindowLod1" || tag == "MainWindow3DRotationHint"))
             {
                 menuItem.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -929,13 +932,74 @@ public partial class MainWindow : Window
 
     private void Window_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (TryBeginMainWindow3DRotation(e)) return;
+
         _wasDragged = false;
         _mouseDownPosition = e.GetPosition(this);
         _dragCandidate = true;
     }
 
+    private bool TryBeginMainWindow3DRotation(MouseButtonEventArgs e)
+    {
+        if (!_mainWindow3DReady ||
+            _mainWindow3DRenderer is null ||
+            !Character3DSurfaceHost.IsVisible ||
+            (Keyboard.Modifiers & ModifierKeys.Shift) != ModifierKeys.Shift)
+        {
+            return false;
+        }
+
+        var position = e.GetPosition(Character3DSurfaceHost);
+        if (position.X < 0 || position.Y < 0 ||
+            position.X > Character3DSurfaceHost.ActualWidth ||
+            position.Y > Character3DSurfaceHost.ActualHeight)
+        {
+            return false;
+        }
+
+        _mainWindow3DRotationGesture = true;
+        _dragCandidate = false;
+        _lastRotationPointerX = e.GetPosition(this).X;
+        if (!Mouse.Capture(this, CaptureMode.SubTree))
+        {
+            _mainWindow3DRotationGesture = false;
+            return false;
+        }
+
+        StatusText.Text = "拖动旋转小狗";
+        e.Handled = true;
+        return true;
+    }
+
     private void Window_PreviewMouseMove(object sender, WpfMouseEventArgs e)
     {
+        if (_mainWindow3DRotationGesture)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed)
+            {
+                EndMainWindow3DRotationGesture();
+                return;
+            }
+
+            var currentX = e.GetPosition(this).X;
+            var deltaX = currentX - _lastRotationPointerX;
+            _lastRotationPointerX = currentX;
+            if (Math.Abs(deltaX) >= 0.25)
+            {
+                _mainWindow3DCameraAlpha = MainWindow3DRotationMath.ApplyHorizontalDrag(
+                    _mainWindow3DCameraAlpha,
+                    deltaX);
+                var renderer = _mainWindow3DRenderer;
+                if (renderer is not null && _mainWindow3DReady)
+                {
+                    _ = renderer.SetCameraAlphaAsync(_mainWindow3DCameraAlpha);
+                }
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (!_dragCandidate || e.LeftButton != MouseButtonState.Pressed)
         {
             return;
@@ -963,8 +1027,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private void EndMainWindow3DRotationGesture()
+    {
+        _mainWindow3DRotationGesture = false;
+        if (Mouse.Captured == this) Mouse.Capture(null);
+    }
+
     private void Window_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (_mainWindow3DRotationGesture)
+        {
+            EndMainWindow3DRotationGesture();
+            _dragCandidate = false;
+            StatusText.Text = "模型朝向已调整";
+            e.Handled = true;
+            return;
+        }
+
         _dragCandidate = false;
     }
 
