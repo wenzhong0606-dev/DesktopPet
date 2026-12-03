@@ -18,6 +18,8 @@ public sealed class MainWindow3DRenderer : IDisposable
     private readonly string _assetDirectory;
     private readonly Action<string, Exception?> _log;
     private readonly string _initialLod;
+    private readonly string? _importedModelDirectory;
+    private readonly string _modelSession = Guid.NewGuid().ToString("N");
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private TaskCompletionSource<bool>? _firstFrame;
     private TaskCompletionSource<bool>? _lodSwitchCompletion;
@@ -35,7 +37,8 @@ public sealed class MainWindow3DRenderer : IDisposable
         WebView2CompositionControl view,
         string assetDirectory,
         Action<string, Exception?> log,
-        string initialLod = "lod0")
+        string initialLod = "lod0",
+        string? importedModelDirectory = null)
     {
         _view = view ?? throw new ArgumentNullException(nameof(view));
         _assetDirectory = Path.GetFullPath(assetDirectory ?? throw new ArgumentNullException(nameof(assetDirectory)));
@@ -45,6 +48,7 @@ public sealed class MainWindow3DRenderer : IDisposable
             throw new ArgumentOutOfRangeException(nameof(initialLod), "Only lod0 and lod1 are supported.");
         }
         _initialLod = initialLod;
+        _importedModelDirectory = importedModelDirectory;
         _contextRecoveryTimer = new DispatcherTimer
         {
             Interval = MainWindow3DRecoveryPolicy.ContextRestoreTimeout
@@ -88,22 +92,20 @@ public sealed class MainWindow3DRenderer : IDisposable
         }
 
         var assetValidationStopwatch = Stopwatch.StartNew();
-        foreach (var modelPath in new[] { lod0Path, lod1Path })
+        var modelPaths = _importedModelDirectory is null
+            ? new[] { lod0Path, lod1Path }
+            : new[] { Path.Combine(_importedModelDirectory, "model.glb") };
+        foreach (var modelPath in modelPaths)
         {
             var inspection = GlbAssetInspector.InspectFile(modelPath);
             if (!inspection.IsValid)
             {
-                _log("M6-2C GLB validation failed for '" + Path.GetFileName(modelPath) + "': " + inspection.Message, null);
+                _log("M6-3B GLB validation failed: " + inspection.Message, null);
                 return false;
             }
+            _log("M6-3B local model inspected: " + inspection.MetricsSummary, null);
         }
-        assetValidationStopwatch.Stop();
-        var lod0Bytes = new FileInfo(lod0Path).Length;
-        var lod1Bytes = new FileInfo(lod1Path).Length;
-        _log(
-            "M6-2C local assets validated in " + assetValidationStopwatch.ElapsedMilliseconds +
-            " ms (LOD0=" + lod0Bytes + " bytes, LOD1=" + lod1Bytes + " bytes).",
-            null);
+        _log("M6-3B local assets validated in " + assetValidationStopwatch.ElapsedMilliseconds + " ms.", null);
 
         _firstFrame = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
@@ -127,13 +129,20 @@ public sealed class MainWindow3DRenderer : IDisposable
                 HostName,
                 _assetDirectory,
                 CoreWebView2HostResourceAccessKind.DenyCors);
+            if (_importedModelDirectory is not null)
+                _core.SetVirtualHostNameToFolderMapping(
+                    ImportedRuntimeModel.HostName, _importedModelDirectory, CoreWebView2HostResourceAccessKind.Allow);
+            _core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            _core.WebResourceRequested += Core_WebResourceRequested;
+            _core.NewWindowRequested += Core_NewWindowRequested;
             _core.NavigationStarting += Core_NavigationStarting;
             _core.NavigationCompleted += Core_NavigationCompleted;
             _core.WebMessageReceived += Core_WebMessageReceived;
             _core.ProcessFailed += Core_ProcessFailed;
 
             var firstFrameStopwatch = Stopwatch.StartNew();
-            _core.Navigate("https://" + HostName + "/" + PageName + "?lod=" + _initialLod);
+            _core.Navigate("https://" + HostName + "/" + PageName +
+                (_importedModelDirectory is null ? "?lod=" + _initialLod : "?model=imported&session=" + _modelSession));
             await _firstFrame.Task.WaitAsync(TimeSpan.FromSeconds(45), initializationToken);
             firstFrameStopwatch.Stop();
             initializationStopwatch.Stop();
@@ -180,7 +189,7 @@ public sealed class MainWindow3DRenderer : IDisposable
             throw new ArgumentOutOfRangeException(nameof(lod), "Only lod0 and lod1 are supported.");
         }
 
-        if (_disposed || _core is null) return false;
+        if (_disposed || _core is null || _importedModelDirectory is not null) return false;
 
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _lodSwitchCompletion?.TrySetCanceled();
@@ -288,11 +297,22 @@ public sealed class MainWindow3DRenderer : IDisposable
     {
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) ||
             !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(uri.Host, HostName, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(uri.Host, HostName, StringComparison.OrdinalIgnoreCase) ||
+            uri.AbsolutePath != "/" + PageName || !uri.IsDefaultPort)
         {
             e.Cancel = true;
             SignalFailure("3D 页面尝试访问非本地资源，已阻止导航。");
         }
+    }
+
+    private void Core_NewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e) => e.Handled = true;
+
+    private void Core_WebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        if (_disposed || _core is null) return;
+        if (ImportedRuntimeModel.IsAllowedResource(e.Request.Uri, _importedModelDirectory is not null ? _modelSession : null))
+            return;
+        e.Response = _core.Environment.CreateWebResourceResponse(null, 403, "Forbidden", "Content-Type: text/plain");
     }
 
     private void Core_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
@@ -306,6 +326,10 @@ public sealed class MainWindow3DRenderer : IDisposable
     private void Core_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (_disposed) return;
+        if (!Uri.TryCreate(e.Source, UriKind.Absolute, out var source) ||
+            source.Scheme != Uri.UriSchemeHttps || source.Host != HostName ||
+            source.AbsolutePath != "/" + PageName || !source.IsDefaultPort)
+            return;
         try
         {
             using var document = JsonDocument.Parse(e.WebMessageAsJson);
@@ -485,6 +509,8 @@ public sealed class MainWindow3DRenderer : IDisposable
 
         if (_core is not null)
         {
+            try { _core.WebResourceRequested -= Core_WebResourceRequested; _core.NewWindowRequested -= Core_NewWindowRequested; }
+            catch (Exception exception) { _log("Unable to detach M6-3B resource filters.", exception); }
             try { _core.WebMessageReceived -= Core_WebMessageReceived; }
             catch (Exception exception) { _log("Unable to detach M6-2A WebMessageReceived.", exception); }
             try { _core.NavigationStarting -= Core_NavigationStarting; }

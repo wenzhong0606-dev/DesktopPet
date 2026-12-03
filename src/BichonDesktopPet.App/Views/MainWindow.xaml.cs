@@ -81,7 +81,6 @@ public partial class MainWindow : Window
         _mainWindow3DAssetsAvailable = MainWindow3DFeatureGate.HasRuntimeAssets(mainWindow3DAssetDirectory);
         _mainWindow3DEnabled = _mainWindow3DAssetsAvailable && MainWindow3DFeatureGate.IsEnabled(
             Environment.GetEnvironmentVariable(MainWindow3DFeatureGate.EnvironmentVariable));
-        UpdateMainWindowDisplayMenu();
         if (_mainWindow3DEnabled)
         {
             AppLogger.Log("M6-2B transparent MainWindow 3D renderer enabled because local runtime and GLB assets are available.");
@@ -153,7 +152,8 @@ public partial class MainWindow : Window
 
         var activeAvatar = _avatarCatalogService.GetAvatar(_settings.ActiveAvatarId);
         var activeAvatarNeedsReset = activeAvatar is null ||
-            (!activeAvatar.IsBuiltIn && _avatarCatalogService.ResolveImagePath(activeAvatar.Id) is null);
+            (!activeAvatar.IsBuiltIn && !activeAvatar.Has3DModel &&
+             _avatarCatalogService.ResolveImagePath(activeAvatar.Id) is null);
 
         if (activeAvatarNeedsReset)
         {
@@ -209,37 +209,45 @@ public partial class MainWindow : Window
 
     private async Task TryInitializeMainWindow3DAsync()
     {
-        if (!_mainWindow3DEnabled || _mainWindow3DInitializationStarted ||
-            !string.Equals(_settings.ActiveAvatarId, AvatarCatalogService.DefaultAvatarId, StringComparison.OrdinalIgnoreCase))
-        {
+        if (_allowExit || _mainWindow3DInitializationStarted || !ShouldShowMainWindow3D())
             return;
-        }
 
         _mainWindow3DInitializationStarted = true;
-        Character3DSurfaceHost.Visibility = Visibility.Visible;
-        Character3DSurfaceHost.Opacity = 0;
-        var assetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "3d");
-        var initialLod = MainWindow3DFeatureGate.ResolveInitialLod(
-            Environment.GetEnvironmentVariable(MainWindow3DFeatureGate.InitialLodEnvironmentVariable));
-        AppLogger.Log("M6-2B transparent MainWindow initial LOD: " + initialLod);
-        var renderer = new MainWindow3DRenderer(Character3DSurface, assetDirectory, AppLogger.Log, initialLod);
-        _mainWindow3DRenderer = renderer;
-        renderer.RendererFailed += MainWindow3DRenderer_RendererFailed;
-        renderer.LodChanged += MainWindow3DRenderer_LodChanged;
-        renderer.LodSwitchFailed += MainWindow3DRenderer_LodSwitchFailed;
-
+        MainWindow3DRenderer? renderer = null;
+        var avatarId = _settings.ActiveAvatarId;
         try
         {
-            var ready = await renderer.InitializeAsync();
-            if (_allowExit || !IsLoaded || _mainWindow3DFailed || !ReferenceEquals(_mainWindow3DRenderer, renderer))
+            var assetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "3d");
+            var initialLod = MainWindow3DFeatureGate.ResolveInitialLod(
+                Environment.GetEnvironmentVariable(MainWindow3DFeatureGate.InitialLodEnvironmentVariable));
+            string? importedModelDirectory = null;
+            if (!IsBuiltInBichonActive())
             {
-                renderer.RendererFailed -= MainWindow3DRenderer_RendererFailed;
-                renderer.LodChanged -= MainWindow3DRenderer_LodChanged;
-                renderer.LodSwitchFailed -= MainWindow3DRenderer_LodSwitchFailed;
-                renderer.Dispose();
-                if (ReferenceEquals(_mainWindow3DRenderer, renderer)) _mainWindow3DRenderer = null;
-                return;
+                var modelPath = _avatarCatalogService.ResolveModelPath(avatarId);
+                importedModelDirectory = ImportedRuntimeModel.ResolveDirectory(
+                    _avatarCatalogService.AvatarsDirectory, avatarId, modelPath);
             }
+
+            var surface = new Microsoft.Web.WebView2.Wpf.WebView2CompositionControl
+            {
+                Width = 260,
+                Height = 333,
+                Background = System.Windows.Media.Brushes.Transparent,
+                IsHitTestVisible = false,
+                UseLayoutRounding = false
+            };
+            Character3DSurfaceHost.Children.Add(surface);
+            Character3DSurfaceHost.Visibility = Visibility.Visible;
+            Character3DSurfaceHost.Opacity = 0;
+            renderer = new MainWindow3DRenderer(surface, assetDirectory, AppLogger.Log, initialLod, importedModelDirectory);
+            _mainWindow3DRenderer = renderer;
+            renderer.RendererFailed += MainWindow3DRenderer_RendererFailed;
+            renderer.LodChanged += MainWindow3DRenderer_LodChanged;
+            renderer.LodSwitchFailed += MainWindow3DRenderer_LodSwitchFailed;
+
+            var ready = await renderer.InitializeAsync();
+            if (_allowExit || !IsLoaded || !ReferenceEquals(_mainWindow3DRenderer, renderer))
+                return;
 
             if (!ready)
             {
@@ -249,18 +257,46 @@ public partial class MainWindow : Window
 
             _mainWindow3DReady = true;
             ApplyMainWindow3DPresentation();
-            var initialDiagnostics = await renderer.GetDiagnosticsJsonAsync();
-            if (!string.IsNullOrWhiteSpace(initialDiagnostics))
-            {
-                AppLogger.Log("M6-2C initial runtime/host diagnostics: " + initialDiagnostics, null);
-            }
-            AppLogger.Log("M6-2C Babylon.js renderer produced its first frame in the transparent MainWindow host.");
+            var diagnostics = await renderer.GetDiagnosticsJsonAsync();
+            if (ReferenceEquals(_mainWindow3DRenderer, renderer) && !string.IsNullOrWhiteSpace(diagnostics))
+                AppLogger.Log("M6-3B initial runtime/host diagnostics: " + diagnostics, null);
         }
         catch (Exception exception)
         {
-            AppLogger.Log("M6-2A MainWindow 3D initialization failed; PNG fallback remains active.", exception);
+            if (_allowExit || !string.Equals(avatarId, _settings.ActiveAvatarId, StringComparison.OrdinalIgnoreCase) ||
+                (renderer is not null && !ReferenceEquals(_mainWindow3DRenderer, renderer)))
+                return;
+            AppLogger.Log("M6-3B MainWindow 3D initialization failed; image fallback remains active.", exception);
             FailMainWindow3D("3D 渲染初始化异常。");
         }
+    }
+
+    private void ResetMainWindow3D()
+    {
+        _mainWindow3DDiagnosticsTimer.Stop();
+        EndMainWindow3DRotationGesture();
+        _mainWindow3DReady = false;
+        _mainWindow3DInitializationStarted = false;
+        _mainWindow3DFailed = false;
+        _mainWindow3DCameraAlpha = MainWindow3DRotationMath.DefaultCameraAlpha;
+        Character3DSurfaceHost.Opacity = 0;
+        Character3DSurfaceHost.Visibility = Visibility.Collapsed;
+        var renderer = _mainWindow3DRenderer;
+        _mainWindow3DRenderer = null;
+        if (renderer is not null)
+        {
+            renderer.RendererFailed -= MainWindow3DRenderer_RendererFailed;
+            renderer.LodChanged -= MainWindow3DRenderer_LodChanged;
+            renderer.LodSwitchFailed -= MainWindow3DRenderer_LodSwitchFailed;
+            renderer.Dispose();
+        }
+        else
+        {
+            foreach (var child in Character3DSurfaceHost.Children)
+                if (child is Microsoft.Web.WebView2.Wpf.WebView2CompositionControl surface)
+                    surface.Dispose();
+        }
+        Character3DSurfaceHost.Children.Clear();
     }
 
     private void MainWindow3DRenderer_RendererFailed(string reason)
@@ -271,7 +307,11 @@ public partial class MainWindow : Window
         }
         else
         {
-            _ = Dispatcher.BeginInvoke(() => FailMainWindow3D(reason));
+            var failedRenderer = _mainWindow3DRenderer;
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                if (ReferenceEquals(_mainWindow3DRenderer, failedRenderer)) FailMainWindow3D(reason);
+            });
         }
     }
 
@@ -289,45 +329,32 @@ public partial class MainWindow : Window
         else _ = Dispatcher.BeginInvoke((Action)UpdateStatus);
     }
 
-    private bool HasActiveMainWindow3DModel() =>
-        _mainWindow3DEnabled &&
+    private bool IsBuiltInBichonActive() =>
         string.Equals(_settings.ActiveAvatarId, AvatarCatalogService.DefaultAvatarId, StringComparison.OrdinalIgnoreCase);
+
+    private bool ActiveAvatarHasModel() =>
+        IsBuiltInBichonActive() || _avatarCatalogService.GetAvatar(_settings.ActiveAvatarId)?.Has3DModel == true;
+
+    private bool HasActiveMainWindow3DModel() => _mainWindow3DEnabled && ActiveAvatarHasModel();
 
     private bool ShouldShowMainWindow3D() =>
         MainWindow3DFeatureGate.ShouldUse3DModel(HasActiveMainWindow3DModel(), _settings.Use3DModel);
 
     private void UpdateMainWindowDisplayMenu()
     {
-        var isBuiltInBichon = string.Equals(
-            _settings.ActiveAvatarId,
-            AvatarCatalogService.DefaultAvatarId,
-            StringComparison.OrdinalIgnoreCase);
-
-        if (!isBuiltInBichon)
-        {
-            PetDisplayModeMenuItem.Header = "显示模式：PNG（当前角色没有 3D 模型）";
-        }
+        if (!ActiveAvatarHasModel())
+            PetDisplayModeMenuItem.Header = "显示模式：图片（当前角色没有 3D 模型）";
         else if (!_mainWindow3DAssetsAvailable)
-        {
-            PetDisplayModeMenuItem.Header = "显示模式：PNG（未找到可用 3D 模型）";
-        }
+            PetDisplayModeMenuItem.Header = "显示模式：图片（未找到 3D 运行资源）";
         else if (!_mainWindow3DEnabled)
-        {
-            PetDisplayModeMenuItem.Header = "显示模式：PNG（3D 已关闭）";
-        }
+            PetDisplayModeMenuItem.Header = "显示模式：图片（3D 已关闭）";
         else if (_mainWindow3DFailed)
-        {
-            PetDisplayModeMenuItem.Header = "显示模式：PNG（3D 加载失败）";
-        }
+            PetDisplayModeMenuItem.Header = "3D 加载失败 · 重试 3D";
         else
-        {
-            PetDisplayModeMenuItem.Header = _settings.Use3DModel == false
-                ? "切换为 3D 模型"
-                : "切换为 PNG 图片";
-        }
+            PetDisplayModeMenuItem.Header = _settings.Use3DModel == false ? "切换为 3D 模型" : "切换为备用图片";
 
-        PetDisplayModeMenuItem.IsEnabled = HasActiveMainWindow3DModel() && !_mainWindow3DFailed;
-        SetMainWindowLodMenuVisibility(HasActiveMainWindow3DModel());
+        PetDisplayModeMenuItem.IsEnabled = HasActiveMainWindow3DModel();
+        SetMainWindowLodMenuVisibility(HasActiveMainWindow3DModel() && IsBuiltInBichonActive());
     }
 
     private void SetMainWindowLodMenuVisibility(bool visible)
@@ -341,10 +368,10 @@ public partial class MainWindow : Window
                 continue;
             }
 
-            if (tag == "MainWindowLod0" || tag == "MainWindowLod1" || tag == "MainWindow3DRotationHint")
-            {
+            if (tag == "MainWindow3DRotationHint")
+                menuItem.Visibility = HasActiveMainWindow3DModel() ? Visibility.Visible : Visibility.Collapsed;
+            else if (tag == "MainWindowLod0" || tag == "MainWindowLod1")
                 menuItem.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            }
 
             if (tag == "MainWindowLod0" || tag == "MainWindowLod1")
             {
@@ -356,26 +383,12 @@ public partial class MainWindow : Window
     private void FailMainWindow3D(string reason)
     {
         if (_mainWindow3DFailed) return;
-        _mainWindow3DDiagnosticsTimer.Stop();
+        ResetMainWindow3D();
         _mainWindow3DFailed = true;
-        _mainWindow3DReady = false;
-        Character3DSurfaceHost.Opacity = 0;
-        Character3DSurfaceHost.Visibility = Visibility.Collapsed;
-
-        var renderer = _mainWindow3DRenderer;
-        _mainWindow3DRenderer = null;
-        if (renderer is not null)
-        {
-            renderer.RendererFailed -= MainWindow3DRenderer_RendererFailed;
-            renderer.LodChanged -= MainWindow3DRenderer_LodChanged;
-            renderer.LodSwitchFailed -= MainWindow3DRenderer_LodSwitchFailed;
-            renderer.Dispose();
-        }
-
-        PetImage.Visibility = _petImageLoaded ? Visibility.Visible : Visibility.Collapsed;
-        FallbackPetCanvas.Visibility = _petImageLoaded ? Visibility.Collapsed : Visibility.Visible;
-        UpdateMainWindowDisplayMenu();
-        AppLogger.Log("M6-2A renderer switched back to the existing image/vector fallback: " + reason);
+        _mainWindow3DInitializationStarted = true;
+        ApplyMainWindow3DPresentation();
+        StatusText.Text = "3D 加载失败，已显示备用图片";
+        AppLogger.Log("M6-3B renderer switched to image/vector fallback: " + reason);
     }
 
     private void ApplyMainWindow3DPresentation()
@@ -418,11 +431,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var isBuiltInBichon = string.Equals(
-            _settings.ActiveAvatarId,
-            AvatarCatalogService.DefaultAvatarId,
-            StringComparison.OrdinalIgnoreCase);
-        var shouldBeActive = active && isBuiltInBichon && _settings.Use3DModel != false &&
+        var shouldBeActive = active && ShouldShowMainWindow3D() && _mainWindow3DReady &&
             IsVisible && WindowState != WindowState.Minimized;
         _ = renderer.SetActiveAsync(shouldBeActive);
 
@@ -557,6 +566,9 @@ public partial class MainWindow : Window
         }
 
         var imagePath = _avatarCatalogService.ResolveImagePath(avatar.Id);
+        // A GLB-only role retains its own identity, even when using the bundled fallback picture.
+        if (string.IsNullOrWhiteSpace(imagePath) && avatar.Has3DModel)
+            imagePath = _avatarCatalogService.ResolveImagePath(AvatarCatalogService.DefaultAvatarId);
         if (string.IsNullOrWhiteSpace(imagePath))
         {
             _petImageLoaded = false;
@@ -1055,7 +1067,7 @@ public partial class MainWindow : Window
     {
         if (!_mainWindow3DReady ||
             _mainWindow3DRenderer is null ||
-            !Character3DSurfaceHost.IsVisible ||
+            !Character3DSurfaceHost.IsVisible || !ShouldShowMainWindow3D() ||
             (Keyboard.Modifiers & ModifierKeys.Shift) != ModifierKeys.Shift)
         {
             return false;
@@ -1388,13 +1400,19 @@ public partial class MainWindow : Window
     {
         var avatar = _avatarCatalogService.GetAvatar(avatarId);
         if (avatar is null ||
-            (!avatar.IsBuiltIn && _avatarCatalogService.ResolveImagePath(avatarId) is null))
+            (!avatar.IsBuiltIn && _avatarCatalogService.ResolveImagePath(avatarId) is null &&
+             _avatarCatalogService.ResolveModelPath(avatarId) is null))
         {
             return (false, false);
         }
 
         FlushPendingPetClick();
         _chatWindow?.Close();
+        if (!string.Equals(_settings.ActiveAvatarId, avatar.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            ResetMainWindow3D();
+            if (avatar.Has3DModel) _settings.Use3DModel = true;
+        }
         _settings.ActiveAvatarId = avatar.Id;
         SetActiveCompanion(avatar);
         LoadPetImage();
@@ -1416,10 +1434,12 @@ public partial class MainWindow : Window
         if (wasActive)
         {
             _chatWindow?.Close();
+            ResetMainWindow3D();
         }
 
         if (!_avatarCatalogService.Delete(avatarId))
         {
+            if (wasActive) { ApplyMainWindow3DPresentation(); _ = TryInitializeMainWindow3DAsync(); }
             return (false, false);
         }
 
@@ -1647,15 +1667,24 @@ public partial class MainWindow : Window
     }
     private void TogglePetDisplayMode_Click(object sender, RoutedEventArgs e)
     {
-        if (!HasActiveMainWindow3DModel() || _mainWindow3DFailed) return;
+        if (!HasActiveMainWindow3DModel()) return;
 
-        _settings.Use3DModel = _settings.Use3DModel == false;
+        if (_mainWindow3DFailed)
+        {
+            ResetMainWindow3D();
+            _settings.Use3DModel = true;
+        }
+        else
+        {
+            _settings.Use3DModel = _settings.Use3DModel == false;
+        }
         ApplyMainWindow3DPresentation();
+        _ = TryInitializeMainWindow3DAsync();
         var saved = SaveSettings();
 
         StatusText.Text = _settings.Use3DModel == true
             ? (_mainWindow3DReady ? "已切换为 3D 模型" : "正在准备 3D 模型")
-            : "已切换为 PNG 图片";
+            : "已切换为备用图片";
         if (!saved) StatusText.Text += "（设置未保存）";
     }
 
@@ -1665,9 +1694,9 @@ public partial class MainWindow : Window
     private async Task RequestMainWindow3DLodAsync(string lod)
     {
         var renderer = _mainWindow3DRenderer;
-        if (!_mainWindow3DReady || renderer is null)
+        if (!_mainWindow3DReady || renderer is null || !IsBuiltInBichonActive())
         {
-            StatusText.Text = "3D 角色尚未就绪";
+            StatusText.Text = "当前角色没有可切换的 LOD";
             return;
         }
 

@@ -44,7 +44,7 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
     <StackPanel Grid.Row="0" Margin="0,0,0,16">
       <TextBlock Text="角色管理" FontSize="23" FontWeight="SemiBold" Foreground="#FF303630" />
-      <TextBlock Text="管理本地图片与 3D 角色。GLB 模型先独立预览，通过后续验收才可接入桌宠。"
+      <TextBlock Text="管理本地图片与 3D 角色。GLB 可独立预览或设为当前角色；加载失败时显示备用图片。"
                  Margin="0,5,0,0" FontSize="11.5" Foreground="#FF858A82" TextWrapping="Wrap" />
     </StackPanel>
     <ListBox x:Name="AvatarListBox" Grid.Row="1" BorderThickness="0" Background="Transparent"

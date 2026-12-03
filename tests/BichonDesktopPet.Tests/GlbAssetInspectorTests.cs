@@ -12,6 +12,17 @@ namespace BichonDesktopPet.Tests;
 public sealed class GlbAssetInspectorTests
 {
     [TestMethod]
+    public void BundledProductionLodsPassTheSameRuntimeInspector()
+    {
+        foreach (var name in new[] { "desktop_pet_runtime_lod0.glb", "desktop_pet_runtime_lod1.glb" })
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "3d", "runtime", name);
+            var inspection = GlbAssetInspector.InspectFile(path);
+            Assert.IsTrue(inspection.IsValid, name + ": " + inspection.Message);
+        }
+    }
+
+    [TestMethod]
     public void BundledBichonModelIsAValidSelfContainedGlb()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", "3d", "bichon-companion.glb");

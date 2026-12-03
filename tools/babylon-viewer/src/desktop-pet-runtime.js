@@ -36,7 +36,10 @@ let webglContextLost = false;
 let firstFrameSent = false;
 let modelLoadRequestId = 0;
 let modelLoadMs = null;
-let autoLodEnabled = true;
+const runtimeQuery = new URLSearchParams(window.location.search);
+const importedModelMode = runtimeQuery.get("model") === "imported";
+const modelSession = runtimeQuery.get("session") ?? "";
+let autoLodEnabled = !importedModelMode;
 let adaptiveLodSwitchPending = false;
 let adaptiveLodTimer = null;
 const adaptiveLodState = createAdaptiveLodState();
@@ -69,7 +72,8 @@ function fitCamera(meshes) {
     found = true;
   }
 
-  if (!found) throw new Error("GLB 已加载，但没有可渲染网格。");
+  if (!found || ![minimum.x, minimum.y, minimum.z, maximum.x, maximum.y, maximum.z].every(Number.isFinite))
+    throw new Error("GLB 没有有效的可渲染网格或模型边界。");
 
   const size = maximum.subtract(minimum);
   const aspect = Math.max(0.5, canvas.clientWidth / Math.max(1, canvas.clientHeight));
@@ -120,7 +124,8 @@ function renderFrame() {
 }
 
 async function loadModel(lod) {
-  if (disposed || !modelFiles[lod]) throw new Error("请求了未知的角色 LOD。");
+  if (disposed || (importedModelMode ? lod !== "imported" || !/^[0-9a-f]{32}$/.test(modelSession) : !modelFiles[lod]))
+    throw new Error("请求了未知的角色模型。");
   const loadStartedAt = performance.now();
   const requestId = ++modelLoadRequestId;
   let nextContainer = null;
@@ -130,8 +135,8 @@ async function loadModel(lod) {
   let previousAnimationStopped = false;
   try {
     nextContainer = await SceneLoader.LoadAssetContainerAsync(
-      "./",
-      "runtime/" + modelFiles[lod],
+      importedModelMode ? "https://desktop-pet-avatars.local/" : "./",
+      importedModelMode ? "model.glb?session=" + modelSession : "runtime/" + modelFiles[lod],
       scene,
       undefined,
       ".glb",
@@ -227,7 +232,7 @@ async function evaluateAdaptiveLod() {
 }
 
 async function setLod(lod) {
-  if (!modelFiles[lod]) return false;
+  if (importedModelMode || !modelFiles[lod]) return false;
 
   // A user-selected LOD takes precedence over automatic quality adaptation for this runtime session.
   autoLodEnabled = false;
@@ -411,7 +416,7 @@ async function start() {
     });
     syncRenderLoop();
     const requestedLod = new URLSearchParams(window.location.search).get("lod");
-    const initialLod = requestedLod === "lod1" ? "lod1" : "lod0";
+    const initialLod = importedModelMode ? "imported" : requestedLod === "lod1" ? "lod1" : "lod0";
     const loaded = await loadModel(initialLod);
     if (loaded && autoLodEnabled) {
       adaptiveLodTimer = window.setInterval(() => {

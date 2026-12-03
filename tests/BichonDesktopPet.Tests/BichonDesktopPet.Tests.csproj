@@ -20,5 +20,8 @@
     <Content Include="..\..\assets\3d\bichon-companion.glb"
              Link="Assets\3d\bichon-companion.glb"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\3d\runtime\*.glb"
+             Link="Assets\3d\runtime\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -71,7 +71,8 @@ public partial class AvatarManagerWindow : Window
     {
         var selected = AvatarListBox.SelectedItem as AvatarProfile;
         SetActiveButton.IsEnabled = selected is not null &&
-            (selected.IsBuiltIn || _catalog.ResolveImagePath(selected.Id) is not null);
+            (selected.IsBuiltIn || _catalog.ResolveImagePath(selected.Id) is not null ||
+             _catalog.ResolveModelPath(selected.Id) is not null);
         EditPersonaButton.IsEnabled = selected is not null;
         DeleteButton.IsEnabled = selected is { IsBuiltIn: false };
         Preview3DButton.IsEnabled = selected is { Has3DModel: true } &&
@@ -172,7 +173,7 @@ public partial class AvatarManagerWindow : Window
 
             AvatarNameTextBox.Text = imported.Name;
             RefreshAvatars(imported.Id);
-            StatusText.Text = "GLB 已通过本地安全校验并保存。可独立预览；当前不会替换正在使用的桌宠。";
+            StatusText.Text = "GLB 已保存。可独立预览，或设为当前角色。没有专属图片时使用比熊备用图片。";
             ModelRightsConfirmedCheckBox.IsChecked = false;
         }
         catch (Exception exception)
@@ -232,7 +233,7 @@ public partial class AvatarManagerWindow : Window
         var result = _setActiveAvatar(avatarId);
         if (!result.Success)
         {
-            StatusText.Text = "角色图片不可用，无法切换。";
+            StatusText.Text = "角色图片或模型不可用，无法切换。";
             return;
         }
 
