@@ -1,8 +1,10 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -21,6 +23,9 @@ public sealed class MainWindow3DRenderer : IDisposable
     private TaskCompletionSource<bool>? _lodSwitchCompletion;
     private string? _pendingLod;
     private CoreWebView2? _core;
+    private readonly DispatcherTimer _contextRecoveryTimer;
+    private DateTimeOffset? _contextLostAtUtc;
+    private bool _webGlContextRecoveryPending;
     private bool _disposed;
     private bool _failureRaised;
 
@@ -38,6 +43,11 @@ public sealed class MainWindow3DRenderer : IDisposable
             throw new ArgumentOutOfRangeException(nameof(initialLod), "Only lod0 and lod1 are supported.");
         }
         _initialLod = initialLod;
+        _contextRecoveryTimer = new DispatcherTimer
+        {
+            Interval = MainWindow3DRecoveryPolicy.ContextRestoreTimeout
+        };
+        _contextRecoveryTimer.Tick += ContextRecoveryTimer_Tick;
 
         // WebView2 supports only fully transparent (alpha 0) or opaque (alpha 255).
         // Set this before CoreWebView2 initialization to avoid an opaque default surface.
@@ -52,6 +62,7 @@ public sealed class MainWindow3DRenderer : IDisposable
     public async Task<bool> InitializeAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        var initializationStopwatch = Stopwatch.StartNew();
         using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             _lifetimeCancellation.Token);
@@ -74,20 +85,31 @@ public sealed class MainWindow3DRenderer : IDisposable
             return false;
         }
 
+        var assetValidationStopwatch = Stopwatch.StartNew();
         foreach (var modelPath in new[] { lod0Path, lod1Path })
         {
             var inspection = GlbAssetInspector.InspectFile(modelPath);
             if (!inspection.IsValid)
             {
-                _log("M6-2A GLB validation failed for '" + Path.GetFileName(modelPath) + "': " + inspection.Message, null);
+                _log("M6-2C GLB validation failed for '" + Path.GetFileName(modelPath) + "': " + inspection.Message, null);
                 return false;
             }
         }
+        assetValidationStopwatch.Stop();
+        var lod0Bytes = new FileInfo(lod0Path).Length;
+        var lod1Bytes = new FileInfo(lod1Path).Length;
+        _log(
+            "M6-2C local assets validated in " + assetValidationStopwatch.ElapsedMilliseconds +
+            " ms (LOD0=" + lod0Bytes + " bytes, LOD1=" + lod1Bytes + " bytes).",
+            null);
 
         _firstFrame = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
+            var webViewInitializationStopwatch = Stopwatch.StartNew();
             await _view.EnsureCoreWebView2Async().WaitAsync(TimeSpan.FromSeconds(25), initializationToken);
+            webViewInitializationStopwatch.Stop();
+            _log("M6-2C WebView2 core initialized in " + webViewInitializationStopwatch.ElapsedMilliseconds + " ms.", null);
             ObjectDisposedException.ThrowIf(_disposed, this);
             _core = _view.CoreWebView2
                 ?? throw new InvalidOperationException("WebView2CompositionControl initialized without a CoreWebView2 instance.");
@@ -108,18 +130,27 @@ public sealed class MainWindow3DRenderer : IDisposable
             _core.WebMessageReceived += Core_WebMessageReceived;
             _core.ProcessFailed += Core_ProcessFailed;
 
+            var firstFrameStopwatch = Stopwatch.StartNew();
             _core.Navigate("https://" + HostName + "/" + PageName + "?lod=" + _initialLod);
             await _firstFrame.Task.WaitAsync(TimeSpan.FromSeconds(45), initializationToken);
+            firstFrameStopwatch.Stop();
+            initializationStopwatch.Stop();
+            _log(
+                "M6-2C renderer reached its first frame in " + firstFrameStopwatch.ElapsedMilliseconds +
+                " ms after navigation; total initialization=" + initializationStopwatch.ElapsedMilliseconds + " ms.",
+                null);
             return true;
         }
         catch (OperationCanceledException) when (_disposed || cancellationToken.IsCancellationRequested)
         {
-            _log("M6-2B WebView2/Babylon initialization was cancelled during renderer shutdown.", null);
+            initializationStopwatch.Stop();
+            _log("M6-2C WebView2/Babylon initialization was cancelled after " + initializationStopwatch.ElapsedMilliseconds + " ms.", null);
             return false;
         }
         catch (Exception exception)
         {
-            _log("M6-2B WebView2/Babylon initialization did not reach its first rendered frame.", exception);
+            initializationStopwatch.Stop();
+            _log("M6-2C WebView2/Babylon initialization did not reach its first rendered frame after " + initializationStopwatch.ElapsedMilliseconds + " ms.", exception);
             return false;
         }
     }
@@ -251,8 +282,26 @@ public sealed class MainWindow3DRenderer : IDisposable
             switch (type)
             {
                 case "rendererReady":
-                case "modelLoaded":
+                    _log("M6-2C Babylon.js runtime initialized.", null);
                     break;
+                case "modelLoaded":
+                {
+                    var loadedLod = root.TryGetProperty("lod", out var loadedLodElement)
+                        ? loadedLodElement.GetString() ?? "unknown"
+                        : "unknown";
+                    var modelLoadMs = root.TryGetProperty("loadMs", out var loadMsElement) && loadMsElement.TryGetInt64(out var parsedLoadMs)
+                        ? parsedLoadMs
+                        : -1;
+                    var meshCount = root.TryGetProperty("meshCount", out var meshCountElement) && meshCountElement.TryGetInt32(out var parsedMeshCount)
+                        ? parsedMeshCount
+                        : -1;
+                    _log(
+                        "M6-2C model loaded: lod=" + loadedLod +
+                        ", loadMs=" + modelLoadMs +
+                        ", meshCount=" + meshCount + ".",
+                        null);
+                    break;
+                }
                 case "lodChanged":
                 {
                     var changedLod = root.TryGetProperty("lod", out var changedLodElement)
@@ -286,8 +335,15 @@ public sealed class MainWindow3DRenderer : IDisposable
                     break;
                 }
                 case "firstFrameRendered":
+                {
+                    var firstFrameMs = root.TryGetProperty("firstFrameMs", out var firstFrameMsElement) &&
+                        firstFrameMsElement.TryGetInt64(out var parsedFirstFrameMs)
+                        ? parsedFirstFrameMs
+                        : -1;
+                    _log("M6-2C first visible render frame reported by Babylon after " + firstFrameMs + " ms.", null);
                     _firstFrame?.TrySetResult(true);
                     break;
+                }
                 case "rendererError":
                     var message = root.TryGetProperty("message", out var messageElement)
                         ? messageElement.GetString()
@@ -295,7 +351,10 @@ public sealed class MainWindow3DRenderer : IDisposable
                     SignalFailure("Babylon.js 渲染失败：" + (string.IsNullOrWhiteSpace(message) ? "未知错误" : message));
                     break;
                 case "webglContextLost":
-                    SignalFailure("WebGL 上下文丢失。");
+                    StartContextRecovery();
+                    break;
+                case "webglContextRestored":
+                    CompleteContextRecovery();
                     break;
                 default:
                     SignalFailure("3D 页面发送了未知消息类型。");
@@ -314,9 +373,58 @@ public sealed class MainWindow3DRenderer : IDisposable
         SignalFailure("WebView2 渲染进程失败：" + e.ProcessFailedKind);
     }
 
+    private void StartContextRecovery()
+    {
+        if (_disposed || _webGlContextRecoveryPending) return;
+
+        _webGlContextRecoveryPending = true;
+        _contextLostAtUtc = DateTimeOffset.UtcNow;
+        _contextRecoveryTimer.Interval = MainWindow3DRecoveryPolicy.ContextRestoreTimeout;
+        _contextRecoveryTimer.Start();
+        _log(
+            "M6-2C WebGL context lost; waiting up to " +
+            MainWindow3DRecoveryPolicy.ContextRestoreTimeout.TotalSeconds +
+            " seconds for browser restoration before falling back to PNG.",
+            null);
+    }
+
+    private void CompleteContextRecovery()
+    {
+        if (_disposed || !_webGlContextRecoveryPending) return;
+
+        _contextRecoveryTimer.Stop();
+        _webGlContextRecoveryPending = false;
+        _contextLostAtUtc = null;
+        _log("M6-2C WebGL context restored; keeping the 3D renderer alive.", null);
+    }
+
+    private void ContextRecoveryTimer_Tick(object? sender, EventArgs e)
+    {
+        _contextRecoveryTimer.Stop();
+        if (_disposed || !_webGlContextRecoveryPending) return;
+
+        var elapsed = _contextLostAtUtc is { } lostAt
+            ? DateTimeOffset.UtcNow - lostAt
+            : MainWindow3DRecoveryPolicy.ContextRestoreTimeout;
+
+        if (!MainWindow3DRecoveryPolicy.HasTimedOut(elapsed))
+        {
+            _contextRecoveryTimer.Interval = MainWindow3DRecoveryPolicy.ContextRestoreTimeout - elapsed;
+            _contextRecoveryTimer.Start();
+            return;
+        }
+
+        _webGlContextRecoveryPending = false;
+        _contextLostAtUtc = null;
+        SignalFailure("WebGL 上下文在恢复期限内未能恢复，已切换到 PNG 回退。");
+    }
+
     private void SignalFailure(string reason)
     {
         if (_disposed || _failureRaised) return;
+        _contextRecoveryTimer.Stop();
+        _webGlContextRecoveryPending = false;
+        _contextLostAtUtc = null;
         _failureRaised = true;
         _firstFrame?.TrySetException(new InvalidOperationException(reason));
         RendererFailed?.Invoke(reason);
@@ -327,6 +435,10 @@ public sealed class MainWindow3DRenderer : IDisposable
         if (_disposed) return;
         _disposed = true;
         _lifetimeCancellation.Cancel();
+        _contextRecoveryTimer.Stop();
+        _contextRecoveryTimer.Tick -= ContextRecoveryTimer_Tick;
+        _webGlContextRecoveryPending = false;
+        _contextLostAtUtc = null;
         _firstFrame?.TrySetCanceled();
         _lodSwitchCompletion?.TrySetCanceled();
         _lodSwitchCompletion = null;

@@ -27,9 +27,14 @@ let currentLod = null;
 let activeAnimation = null;
 let resizeObserver = null;
 let disposed = false;
-let active = true;
+let hostActive = true;
+let pageVisible = document.visibilityState !== "hidden";
+let renderActive = false;
+let webglContextLost = false;
 let firstFrameSent = false;
 let modelLoadRequestId = 0;
+let modelLoadMs = null;
+const runtimeStartedAt = performance.now();
 
 function notify(type, payload = {}) {
   try {
@@ -83,19 +88,29 @@ function stopCurrentAnimation() {
   }
 }
 
-function startRenderLoop() {
-  if (disposed || !active || !engine || !scene) return;
-  engine.stopRenderLoop(renderFrame);
-  engine.runRenderLoop(renderFrame);
+function syncRenderLoop() {
+  if (disposed || !engine || !scene) return;
+
+  const shouldRender = hostActive && pageVisible && !webglContextLost;
+  if (shouldRender === renderActive) return;
+
+  renderActive = shouldRender;
+  if (renderActive) {
+    engine.runRenderLoop(renderFrame);
+    scene.render();
+  } else {
+    engine.stopRenderLoop(renderFrame);
+  }
 }
 
 function renderFrame() {
-  if (disposed || !active || !scene) return;
+  if (disposed || !renderActive || !scene) return;
   scene.render();
 }
 
 async function loadModel(lod) {
   if (disposed || !modelFiles[lod]) throw new Error("请求了未知的角色 LOD。");
+  const loadStartedAt = performance.now();
   const requestId = ++modelLoadRequestId;
   let nextContainer = null;
   let addedToScene = false;
@@ -137,10 +152,12 @@ async function loadModel(lod) {
       previousContainer.dispose();
     }
 
+    modelLoadMs = Math.round(performance.now() - loadStartedAt);
     notify("modelLoaded", {
       lod: currentLod,
       animationNames: currentContainer.animationGroups.map((group) => group.name),
       meshCount: currentContainer.meshes.length,
+      loadMs: modelLoadMs,
     });
 
     scene.render();
@@ -149,7 +166,10 @@ async function loadModel(lod) {
       requestAnimationFrame(() => {
         if (disposed) return;
         scene.render();
-        notify("firstFrameRendered", { lod: currentLod });
+        notify("firstFrameRendered", {
+          lod: currentLod,
+          firstFrameMs: Math.round(performance.now() - runtimeStartedAt),
+        });
       });
     } else {
       notify("lodChanged", { lod: currentLod });
@@ -200,14 +220,8 @@ function setCameraAlpha(value) {
 }
 
 function setActive(value) {
-  active = Boolean(value);
-  if (!engine) return;
-  if (active) {
-    startRenderLoop();
-    scene?.render();
-  } else {
-    engine.stopRenderLoop(renderFrame);
-  }
+  hostActive = Boolean(value);
+  syncRenderLoop();
 }
 
 function dispose() {
@@ -216,6 +230,7 @@ function dispose() {
   resizeObserver?.disconnect();
   resizeObserver = null;
   if (engine) engine.stopRenderLoop(renderFrame);
+  renderActive = false;
   stopCurrentAnimation();
   if (currentContainer) {
     currentContainer.removeAllFromScene();
@@ -235,11 +250,21 @@ window.desktopPetRuntime = {
   dispose,
   getDiagnostics() {
     const meshes = currentContainer?.meshes ?? [];
+    const memory = performance.memory;
     return {
       lod: currentLod,
       cameraAlpha,
       fps: engine?.getFps() ?? 0,
+      hardwareScalingLevel: engine?.getHardwareScalingLevel() ?? null,
+      modelLoadMs,
+      runtimeUptimeMs: Math.round(performance.now() - runtimeStartedAt),
+      hostActive,
+      pageVisible,
+      renderActive,
+      webglContextLost,
+      jsHeapUsedBytes: Number.isFinite(memory?.usedJSHeapSize) ? memory.usedJSHeapSize : null,
       meshCount: meshes.length,
+      totalVertices: meshes.reduce((total, mesh) => total + mesh.getTotalVertices(), 0),
       triangleCount: meshes.reduce((total, mesh) => total + Math.floor(mesh.getTotalIndices() / 3), 0),
       animations: currentContainer?.animationGroups.map((group) => group.name) ?? [],
     };
@@ -248,7 +273,8 @@ window.desktopPetRuntime = {
 
 window.addEventListener("pagehide", dispose, { once: true });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") setActive(false);
+  pageVisible = document.visibilityState !== "hidden";
+  syncRenderLoop();
 });
 
 async function start() {
@@ -262,7 +288,22 @@ async function start() {
       powerPreference: "high-performance",
     }, true);
     engine.setHardwareScalingLevel(1);
-    canvas.addEventListener("webglcontextlost", () => notify("webglContextLost"), { once: true });
+    canvas.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      webglContextLost = true;
+      syncRenderLoop();
+      notify("webglContextLost");
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      webglContextLost = false;
+      requestAnimationFrame(() => {
+        if (disposed) return;
+        engine?.resize();
+        scene?.render();
+        syncRenderLoop();
+        notify("webglContextRestored");
+      });
+    });
 
     scene = new Scene(engine);
     scene.useRightHandedSystem = true;
@@ -315,8 +356,12 @@ async function start() {
     });
     resizeObserver.observe(canvas);
 
-    notify("rendererReady", { engine: "Babylon.js", alpha: true });
-    startRenderLoop();
+    notify("rendererReady", {
+      engine: "Babylon.js",
+      alpha: true,
+      hardwareScalingLevel: engine.getHardwareScalingLevel(),
+    });
+    syncRenderLoop();
     const requestedLod = new URLSearchParams(window.location.search).get("lod");
     const initialLod = requestedLod === "lod1" ? "lod1" : "lod0";
     await loadModel(initialLod);
