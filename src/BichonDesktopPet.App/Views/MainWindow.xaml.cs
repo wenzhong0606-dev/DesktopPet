@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     private AvatarManagerWindow? _avatarManagerWindow;
     private ChatWindow? _chatWindow;
     private ThreeDPreviewWindow? _threeDPreviewWindow;
+    private readonly bool _mainWindow3DAssetsAvailable;
     private readonly bool _mainWindow3DEnabled;
     private MainWindow3DRenderer? _mainWindow3DRenderer;
     private bool _mainWindow3DInitializationStarted;
@@ -74,21 +75,26 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _mainWindow3DEnabled = MainWindow3DFeatureGate.IsEnabled(
+        var mainWindow3DAssetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "3d");
+        _mainWindow3DAssetsAvailable = MainWindow3DFeatureGate.HasRuntimeAssets(mainWindow3DAssetDirectory);
+        _mainWindow3DEnabled = _mainWindow3DAssetsAvailable && MainWindow3DFeatureGate.IsEnabled(
             Environment.GetEnvironmentVariable(MainWindow3DFeatureGate.EnvironmentVariable));
-        SetMainWindowLodMenuVisibility(_mainWindow3DEnabled);
+        UpdateMainWindowDisplayMenu();
         if (_mainWindow3DEnabled)
         {
-            AppLogger.Log("M6-2A transparent MainWindow 3D renderer enabled by explicit environment opt-in.");
+            AppLogger.Log("M6-2B transparent MainWindow 3D renderer enabled because local runtime and GLB assets are available.");
         }
-#if DEBUG
-        const bool isDebugBuild = true;
-#else
-        const bool isDebugBuild = false;
-#endif
+        else if (!_mainWindow3DAssetsAvailable)
+        {
+            AppLogger.Log("M6-2B local 3D runtime/model assets are unavailable; PNG remains the default display.");
+        }
+        else
+        {
+            AppLogger.Log("M6-2B MainWindow 3D renderer was explicitly disabled by environment configuration.");
+        }
+
         var previewEnabled = ThreeDPreviewFeatureGate.IsEnabled(
-            Environment.GetEnvironmentVariable("BICHON_M6_3D_PREVIEW"),
-            isDebugBuild);
+            Environment.GetEnvironmentVariable("BICHON_M6_3D_PREVIEW"));
         ThreeDPreviewMenuItem.Visibility = previewEnabled ? Visibility.Visible : Visibility.Collapsed;
         if (previewEnabled)
         {
@@ -163,6 +169,7 @@ public partial class MainWindow : Window
             SaveSettings();
         }
 
+        UpdateMainWindowDisplayMenu();
         LoadPetImage();
         _ = TryInitializeMainWindow3DAsync();
         _snowAnimation.SetEnabled(_settings.SnowEnabled);
@@ -272,17 +279,66 @@ public partial class MainWindow : Window
         else _ = Dispatcher.BeginInvoke((Action)UpdateStatus);
     }
 
+    private bool HasActiveMainWindow3DModel() =>
+        _mainWindow3DEnabled &&
+        string.Equals(_settings.ActiveAvatarId, AvatarCatalogService.DefaultAvatarId, StringComparison.OrdinalIgnoreCase);
+
+    private bool ShouldShowMainWindow3D() =>
+        MainWindow3DFeatureGate.ShouldUse3DModel(HasActiveMainWindow3DModel(), _settings.Use3DModel);
+
+    private void UpdateMainWindowDisplayMenu()
+    {
+        var isBuiltInBichon = string.Equals(
+            _settings.ActiveAvatarId,
+            AvatarCatalogService.DefaultAvatarId,
+            StringComparison.OrdinalIgnoreCase);
+
+        if (!isBuiltInBichon)
+        {
+            PetDisplayModeMenuItem.Header = "显示模式：PNG（当前角色没有 3D 模型）";
+        }
+        else if (!_mainWindow3DAssetsAvailable)
+        {
+            PetDisplayModeMenuItem.Header = "显示模式：PNG（未找到可用 3D 模型）";
+        }
+        else if (!_mainWindow3DEnabled)
+        {
+            PetDisplayModeMenuItem.Header = "显示模式：PNG（3D 已关闭）";
+        }
+        else if (_mainWindow3DFailed)
+        {
+            PetDisplayModeMenuItem.Header = "显示模式：PNG（3D 加载失败）";
+        }
+        else
+        {
+            PetDisplayModeMenuItem.Header = _settings.Use3DModel == false
+                ? "切换为 3D 模型"
+                : "切换为 PNG 图片";
+        }
+
+        PetDisplayModeMenuItem.IsEnabled = HasActiveMainWindow3DModel() && !_mainWindow3DFailed;
+        SetMainWindowLodMenuVisibility(HasActiveMainWindow3DModel());
+    }
+
     private void SetMainWindowLodMenuVisibility(bool visible)
     {
         var contextMenu = Root.ContextMenu;
         if (contextMenu is null) return;
         foreach (var item in contextMenu.Items)
         {
-            if (item is System.Windows.Controls.MenuItem menuItem &&
-                menuItem.Tag is string tag &&
-                (tag == "MainWindowLod0" || tag == "MainWindowLod1" || tag == "MainWindow3DRotationHint"))
+            if (item is not System.Windows.Controls.MenuItem menuItem || menuItem.Tag is not string tag)
+            {
+                continue;
+            }
+
+            if (tag == "MainWindowLod0" || tag == "MainWindowLod1" || tag == "MainWindow3DRotationHint")
             {
                 menuItem.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            if (tag == "MainWindowLod0" || tag == "MainWindowLod1")
+            {
+                menuItem.IsEnabled = visible && _mainWindow3DReady && !_mainWindow3DFailed;
             }
         }
     }
@@ -307,17 +363,15 @@ public partial class MainWindow : Window
 
         PetImage.Visibility = _petImageLoaded ? Visibility.Visible : Visibility.Collapsed;
         FallbackPetCanvas.Visibility = _petImageLoaded ? Visibility.Collapsed : Visibility.Visible;
+        UpdateMainWindowDisplayMenu();
         AppLogger.Log("M6-2A renderer switched back to the existing image/vector fallback: " + reason);
     }
 
     private void ApplyMainWindow3DPresentation()
     {
-        var isBuiltInBichon = string.Equals(
-            _settings.ActiveAvatarId,
-            AvatarCatalogService.DefaultAvatarId,
-            StringComparison.OrdinalIgnoreCase);
+        UpdateMainWindowDisplayMenu();
 
-        if (_mainWindow3DReady && isBuiltInBichon)
+        if (_mainWindow3DReady && ShouldShowMainWindow3D())
         {
             Character3DSurfaceHost.Opacity = 1;
             Character3DSurfaceHost.Visibility = Visibility.Visible;
@@ -338,6 +392,7 @@ public partial class MainWindow : Window
             Character3DSurfaceHost.Opacity = 0;
             Character3DSurfaceHost.Visibility = Visibility.Collapsed;
         }
+
         PetImage.Visibility = _petImageLoaded ? Visibility.Visible : Visibility.Collapsed;
         FallbackPetCanvas.Visibility = _petImageLoaded ? Visibility.Collapsed : Visibility.Visible;
         SetMainWindow3DActive(false);
@@ -350,7 +405,9 @@ public partial class MainWindow : Window
             _settings.ActiveAvatarId,
             AvatarCatalogService.DefaultAvatarId,
             StringComparison.OrdinalIgnoreCase);
-        _ = _mainWindow3DRenderer.SetActiveAsync(active && isBuiltInBichon && IsVisible && WindowState != WindowState.Minimized);
+        _ = _mainWindow3DRenderer.SetActiveAsync(
+            active && isBuiltInBichon && _settings.Use3DModel != false &&
+            IsVisible && WindowState != WindowState.Minimized);
     }
 
     private void Window_StateChanged(object? sender, EventArgs e)
@@ -1424,6 +1481,7 @@ public partial class MainWindow : Window
         WindowLeft = source.WindowLeft,
         WindowTop = source.WindowTop,
         ActiveAvatarId = source.ActiveAvatarId,
+        Use3DModel = source.Use3DModel,
         AlwaysOnTop = source.AlwaysOnTop,
         SnowEnabled = source.SnowEnabled,
         DecorativeLightsEnabled = source.DecorativeLightsEnabled,
@@ -1532,6 +1590,20 @@ public partial class MainWindow : Window
                 MessageBoxImage.Warning);
         }
     }
+    private void TogglePetDisplayMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (!HasActiveMainWindow3DModel() || _mainWindow3DFailed) return;
+
+        _settings.Use3DModel = _settings.Use3DModel == false;
+        ApplyMainWindow3DPresentation();
+        var saved = SaveSettings();
+
+        StatusText.Text = _settings.Use3DModel == true
+            ? (_mainWindow3DReady ? "已切换为 3D 模型" : "正在准备 3D 模型")
+            : "已切换为 PNG 图片";
+        if (!saved) StatusText.Text += "（设置未保存）";
+    }
+
     private async void MainWindowLod0_Click(object sender, RoutedEventArgs e) => await RequestMainWindow3DLodAsync("lod0");
     private async void MainWindowLod1_Click(object sender, RoutedEventArgs e) => await RequestMainWindow3DLodAsync("lod1");
 
