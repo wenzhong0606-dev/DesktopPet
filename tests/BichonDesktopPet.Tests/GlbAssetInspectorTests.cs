@@ -810,13 +810,16 @@ public sealed class GlbAssetInspectorTests
             primitives.Append(primitive);
         }
 
-        var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":36}]," +
-            "\"bufferViews\":[{\"byteLength\":36}]," +
+        var targetElementBytes = targetType == "VEC4" ? 16 : 12;
+        var targetBytes = checked(targetElementBytes * 3);
+        var binaryLength = 36 + targetBytes;
+        var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":" + binaryLength + "}]," +
+            "\"bufferViews\":[{\"byteLength\":36},{\"byteOffset\":36,\"byteLength\":" + targetBytes + "}]," +
             "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
-            "{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"" + targetType + "\"}]," +
+            "{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"" + targetType + "\"}]," +
             "\"meshes\":[{\"primitives\":[" + primitives + "]}]," +
             "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
-        WriteGlbWithPayload(path, json, new byte[36]);
+        WriteGlbWithPayload(path, json, new byte[binaryLength]);
     }
 
     private static void WriteIndexedModelGlb(string path, uint[] indices, bool sparse)
