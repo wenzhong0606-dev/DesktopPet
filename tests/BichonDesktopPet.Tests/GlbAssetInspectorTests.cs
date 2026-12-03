@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using BichonDesktopPet.App.Services;
@@ -115,6 +116,74 @@ public sealed class GlbAssetInspectorTests
     }
 
     [TestMethod]
+    public void RejectsExternalImageUri()
+    {
+        const string json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":36}]," +
+            "\"bufferViews\":[{\"byteLength\":36}]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+            "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[]," +
+            "\"images\":[{\"uri\":\"https://example.invalid/texture.png\",\"mimeType\":\"image/png\"}]}";
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteGlb(path, json, 36);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "内嵌资源");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsUnsupportedCompressionExtension()
+    {
+        const string json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}]," +
+            "\"extensionsUsed\":[\"KHR_draco_mesh_compression\"]}";
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteGlb(path, json, 4);
+            var result = GlbAssetInspector.InspectFile(path);
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "没有解码器");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void AcceptsTwoFourKTexturesWithResourceWarning()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteGlbWithImages(path, 2, 4096, 4096);
+            var result = GlbAssetInspector.InspectFile(path);
+
+            Assert.IsTrue(result.IsValid, result.Message);
+            Assert.IsTrue(result.RequiresConfirmation);
+            Assert.IsTrue(result.EstimatedTextureMemoryBytes > GlbAssetInspector.SoftWarningTextureMemoryBytes);
+            StringAssert.Contains(result.WarningMessage, "纹理估算内存较高");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void RejectsTextureMemoryAboveHardBudget()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteGlbWithImages(path, 4, 4096, 4096);
+            var result = GlbAssetInspector.InspectFile(path);
+
+            Assert.IsFalse(result.IsValid);
+            StringAssert.Contains(result.Message, "256 MiB");
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
     public void RejectsModelAboveVertexBudget()
     {
         var path = NewTemporaryPath();
@@ -141,6 +210,36 @@ public sealed class GlbAssetInspectorTests
         "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":" + vertexCount + ",\"type\":\"VEC3\"}]," +
         "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
         "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[],\"images\":[]}";
+
+    private static void WriteGlbWithImages(string path, int imageCount, int width, int height)
+    {
+        const int geometryBytes = 36;
+        const int imageHeaderBytes = 24;
+        var views = new List<string> { "{\"byteLength\":36}" };
+        var images = new List<string>();
+        var binary = new byte[geometryBytes + imageCount * imageHeaderBytes];
+        for (var index = 0; index < imageCount; index++)
+        {
+            var offset = geometryBytes + index * imageHeaderBytes;
+            views.Add("{\"byteOffset\":" + offset + ",\"byteLength\":24}");
+            images.Add("{\"bufferView\":" + (index + 1) + ",\"mimeType\":\"image/png\"}");
+            var png = new byte[imageHeaderBytes];
+            new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(png, 0);
+            BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(8, 4), 13);
+            Encoding.ASCII.GetBytes("IHDR").CopyTo(png, 12);
+            BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(16, 4), checked((uint)width));
+            BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(20, 4), checked((uint)height));
+            png.CopyTo(binary, offset);
+        }
+
+        var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":" + binary.Length + "}]," +
+            "\"bufferViews\":[" + string.Join(",", views) + "]," +
+            "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
+            "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[]," +
+            "\"images\":[" + string.Join(",", images) + "]}";
+        WriteGlbWithPayload(path, json, binary);
+    }
 
     private static void WriteGlbWithPayload(string path, string json, byte[] binary)
     {
