@@ -321,4 +321,4 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - Node NullEngine 测试覆盖 GLTF root authored position/rotation/scaling 不变、居中 pivot 的世界坐标抵消、统一 scale/XYZ offset/Y rotation，以及释放时 detach 原始模型节点。
 - AvatarCatalogService 新增多用户 GLB 角色 Transform 隔离与重载测试，确保每个角色只持有自己的显示设置。
 - 既有回归继续覆盖 schema v1/v2/v3 迁移、PNG fallback、内置双 LOD、GLB 资源预算、skin/animation/Morph 结构、session 资源 allowlist 和 renderer lifecycle。
-- 新分支 Windows CI 尚待执行；真实用户 GLB 动画/skin/Morph 播放、预览与生产一致性、重启恢复和目标设备视觉/性能仍未实机验收。
+- Windows CI Run 47293741889 通过 473 .NET / 35 Node 测试，Debug/Release/Publish 成功，0 .NET warnings/errors。真实用户 GLB 动画/skin/Morph 播放、预览与生产一致性、重启恢复和目标设备视觉/性能仍未实机验收；PR #10 待合并。
