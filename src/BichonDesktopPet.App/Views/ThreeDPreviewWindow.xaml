@@ -113,6 +113,18 @@
             </Grid>
 
             <Separator Background="#FF344357" Margin="0,0,0,14" />
+            <TextBlock Text="模型能力摘要"
+                       Foreground="#FFF4F6FA"
+                       FontSize="13"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,7" />
+            <TextBlock x:Name="ModelCapabilitiesText"
+                       Text="读取 GLB 结构与运行时能力中…"
+                       Foreground="#FFB9C4D2"
+                       FontSize="10.5"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,14" />
+            <Separator Background="#FF344357" Margin="0,0,0,14" />
             <Button x:Name="ResetTransformButton"
                     Content="恢复自动适配"
                     Height="36"
