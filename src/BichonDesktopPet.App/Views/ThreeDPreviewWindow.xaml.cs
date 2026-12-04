@@ -161,7 +161,7 @@ public partial class ThreeDPreviewWindow : Window
         try
         {
             _catalog.UpdateModelTransform(_avatarId, ReadTransformControls());
-            RuntimeStatusText.Text = "模型显示设置已保存到本地角色资料；原始 GLB 文件未修改。";
+            RuntimeStatusText.Text = "设置已保存；关闭预览后会同步当前活动角色，未就绪时在下次成功初始化时应用。原始 GLB 文件未修改。";
             DialogResult = true;
         }
         catch (Exception exception)
