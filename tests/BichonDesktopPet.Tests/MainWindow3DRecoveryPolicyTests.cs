@@ -46,4 +46,14 @@ public sealed class MainWindow3DRecoveryPolicyTests
             rendererDisposed: false, recoveryPending: true, elapsed: timeout));
     }
 
+    [TestMethod]
+    public void RendererFailureIsRaisedOnceAndIgnoredAfterDisposal()
+    {
+        Assert.IsTrue(MainWindow3DRecoveryPolicy.ShouldSignalFailure(
+            rendererDisposed: false, failureAlreadyRaised: false));
+        Assert.IsFalse(MainWindow3DRecoveryPolicy.ShouldSignalFailure(
+            rendererDisposed: false, failureAlreadyRaised: true));
+        Assert.IsFalse(MainWindow3DRecoveryPolicy.ShouldSignalFailure(
+            rendererDisposed: true, failureAlreadyRaised: false));
+    }
 }
