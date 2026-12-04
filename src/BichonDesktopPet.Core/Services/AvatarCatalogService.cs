@@ -17,7 +17,7 @@ public sealed class AvatarCatalogService
     public const string DefaultAvatarId = "bichon";
     public const long MaximumImageBytes = 20 * 1024 * 1024;
     public const long MaximumModelBytes = 100L * 1024 * 1024;
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
     private const int SchemaVersionWithBreedMetadata = 3;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -425,6 +425,42 @@ public sealed class AvatarCatalogService
         return Clone(updated);
     }
 
+    public AvatarProfile UpdateRigProfile(string id, AvatarRigProfile rigProfile)
+    {
+        EnsureLoaded();
+
+        var index = _avatars.FindIndex(item =>
+            string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+
+        if (index < 0)
+        {
+            throw new KeyNotFoundException("找不到要配置动作映射的角色。");
+        }
+
+        if (_avatars[index].IsBuiltIn || !_avatars[index].Has3DModel)
+        {
+            throw new InvalidOperationException("只有用户导入的 3D 角色可以配置 Rig Profile。");
+        }
+
+        if (!AvatarRigProfileValidator.TryNormalize(rigProfile, out var normalized, out var error))
+        {
+            throw new ArgumentException(error, nameof(rigProfile));
+        }
+
+        var original = Clone(_avatars[index]);
+        var updated = Clone(original);
+        updated.RigProfile = normalized;
+        _avatars[index] = updated;
+
+        if (!SaveCatalog())
+        {
+            _avatars[index] = original;
+            throw new IOException("无法保存角色动作映射，请检查本地目录权限和应用日志。");
+        }
+
+        return Clone(updated);
+    }
+
     public bool Delete(string id)
     {
         EnsureLoaded();
@@ -548,6 +584,7 @@ public sealed class AvatarCatalogService
                 ModelPath = safeModelPath,
                 ModelLicense = profile.ModelLicense is { Length: <= 120 } license ? license.Trim() : string.Empty,
                 ModelTransform = AvatarModelTransformValidator.NormalizeOrDefault(profile.ModelTransform),
+                RigProfile = AvatarRigProfileValidator.NormalizeOrDefault(profile.RigProfile),
                 IsBuiltIn = false,
                 CreatedAtUtc = profile.CreatedAtUtc == default ? DateTime.UtcNow : profile.CreatedAtUtc
             });
@@ -705,6 +742,7 @@ public sealed class AvatarCatalogService
         ModelPath = profile.ModelPath,
         ModelLicense = profile.ModelLicense,
         ModelTransform = AvatarModelTransformValidator.NormalizeOrDefault(profile.ModelTransform),
+        RigProfile = AvatarRigProfileValidator.NormalizeOrDefault(profile.RigProfile),
         IsBuiltIn = profile.IsBuiltIn,
         CreatedAtUtc = profile.CreatedAtUtc
     };
