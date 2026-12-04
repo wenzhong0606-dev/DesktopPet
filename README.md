@@ -141,6 +141,7 @@ Imported images remain on this computer. They are not copied into the Git reposi
 - [M5 candidate freeze review](docs/M5_CANDIDATE_FREEZE_REVIEW.md)
 - [M5 voice acceptance matrix](docs/M5_FEATURE_ACCEPTANCE_MATRIX.md)
 - [M6 3D technical spike plan](docs/M6_3D_TECHNICAL_SPIKE.md)
+- [M7-5 target-device field acceptance checklist](docs/M7_5_FIELD_ACCEPTANCE_CHECKLIST.md)
 - [Visual specification](docs/VISUAL_SPECIFICATION.md)
 
 ## Scope discipline
@@ -160,11 +161,12 @@ M6-4 target-device acceptance and M6-5 code/architecture closeout are complete. 
 - M7-2 independent preview transform controls merged (PR #7, commit 6f7ae467); Windows CI passed 466 .NET / 27 Node tests, Debug/Release/Publish, 0 .NET warnings/errors.
 - M7-3 production transform application merged (PR #8, commit 3420f1a8); Windows CI passed 466 .NET / 29 Node tests and Debug/Release/Publish.
 - M7-4 model capability summary merged (PR #9, commit 20694d26); Windows CI passed 472 .NET / 31 Node tests, Debug/Release/Publish, 0 .NET warnings/errors. Real-device UI and resource-estimate acceptance remain pending.
-- M7-5 compatibility regression merged (PR #10, commit 8cd07d89); real bundled GLB animation smoke test merged (PR #12, commit b04250e3); skinned/joint-animated/Morph GLB fixture merged (PR #13, commit 96a6b92c). Windows CI passed 473 .NET / 37 Node tests, Debug/Release/Publish, 0 .NET warnings/errors. Real user-GLB field and target-device visual acceptance remain pending.
+- M7-5 compatibility regression merged (PR #10, commit 8cd07d89); real bundled GLB animation smoke test merged (PR #12, commit b04250e3); skinned/joint-animated/Morph GLB fixture merged (PR #13, commit 96a6b92c). Field checklist merged in PR #16 (commit 77f8b595); its main-branch Windows CI Run 47299773516 passed. Automated tests passed 473 .NET / 37 Node, Debug/Release/Publish, 0 .NET warnings/errors. Real user-GLB field and target-device visual acceptance remain pending.
 
 
 ## M8 implementation status
 
 - M8-0 scope audit is documented in docs/M8_RIG_PROFILE_ANIMATION_PLAN.md.
-- M8-1 schema v5 work is in progress: per-avatar AvatarRigProfile stores existing GLB animation group names for Idle/Greeting/Happy/Excited/Sleepy; v4 catalogs migrate to empty mappings.
-- M8-1 Windows CI is pending. Preview mapping UI and production state-driven playback are later M8 slices.
+- M8-1 schema v5 implementation is in PR #15: per-avatar AvatarRigProfile stores existing GLB animation group names for Idle/Greeting/Happy/Excited/Sleepy; v4 catalogs migrate to empty mappings.
+- Windows CI Run 47299740368 passed 483 .NET / 37 Node tests; Debug/Release/Publish succeeded with 0 .NET warnings/errors. PR #15 is being synchronized with the latest main after the M7-5 field-checklist merge.
+- Preview mapping UI and production state-driven playback remain later M8 slices.
