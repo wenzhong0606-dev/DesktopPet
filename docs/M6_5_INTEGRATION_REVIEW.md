@@ -150,7 +150,18 @@ CI 证明代码构建、自动化测试和打包资源检查通过，不证明�
 - Babylon.js 只请求 desktop-pet-avatars.local/model.glb?session=<session>。
 - WebResourceRequested 使用 ImportedRuntimeModel.IsAllowedResource 过滤请求；其他角色目录、catalog.json、其他文件、外部主机、错误 session、额外 query 和 fragment 均拒绝。
 - NavigationStarting 仅允许本地 babylon-preview.html；NewWindowRequested 一律拦截。
-- 关闭预览窗口时解绑资源/导航/新窗口/导航完成/进程失败事件，再停止并释放 WebView2。
-- ImportedRuntimeModelTests 增加额外 query 和 fragment 拒绝断言。
+- 关闭预览窗口时解绑资源/导航/新窗口/导航完成/进程失败事件，再停止并释放 WebView2；导航失败、渲染进程失败或初始化异常时也会立即隐藏并释放预览 renderer。
+- ImportedRuntimeModelTests 增加额外 query 和 fragment 拒绝断言；新增 imported-model-routing.js 将 preview URL 解析为固定模型文件和 session，并用 Node 测试覆盖空查询、有效 session、缺失/错误 session、重复参数和未知参数。
 
 该修复不改变生产透明桌宠的 GLB 加载路径，也不影响 PNG 回退。当前改动等待 PR Windows CI；CI 通过后再进入其余 M6-5B 故障回归。
+
+
+## 9. M6-5B 预览失败释放与 URL 解析回归
+
+继续加固独立预览的失败路径：
+
+- ThreeDPreviewWindow 在初始化异常、主页面导航失败、WebView2 渲染进程失败和窗口关闭时统一调用 DisposeRenderer。
+- DisposeRenderer 幂等执行：先标记 disposed，再解绑资源/导航/弹窗/完成/进程事件，停止 CoreWebView2 并释放 WebView2 控件。
+- Babylon preview 的 imported-model-routing.js 只接受无 query 的内置模型模式，或精确的 model=imported + 单个 32 位 session 参数；拒绝重复参数、未知参数和格式错误 session。
+- 新增 Node 测试覆盖内置模型 URL、合法 imported URL、缺失/错误 session 和额外 query。
+- 这部分仍等待当前 PR Windows CI；未将 CI 前的代码修改标记为通过。
