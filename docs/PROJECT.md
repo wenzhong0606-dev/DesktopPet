@@ -337,3 +337,11 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - 验证 GLB animation group、targeted nodes、原始局部变换及共享 Transform pivot 层级；动画组启动并执行 Scene render。
 - CI Run 47297165938：473 .NET / 36 Node 全部通过，Debug/Release/Publish 成功，0 .NET warnings/errors。
 - 该内置模型没有 skin/Morph；真实用户 GLB 的 skin/Morph、预览/生产一致性和目标设备体验继续列为现场验收。
+
+## 24. M7-5 skin / joint animation / Morph GLB 集成测试（2026-12-04）
+
+- PR #13 已合并（commit 96a6b92c）。
+- 新增真实 GLB loader 集成测试：程序化构造 GLB 2.0，包含 JOINTS_0 / WEIGHTS_0、2-joint skin、joint rotation animation 和 1 个 Morph target。
+- Babylon glTF Loader + NullEngine 实际导入后，确认 skeleton、2 bones、animation group、MorphTargetManager 在共享 root/pivot 下保留；动画启动和一次 Scene render 成功。
+- Windows CI Run 47298154986 通过 473 .NET / 37 Node；Debug/Release/Publish 成功，0 .NET warnings/errors。
+- 合成 fixture 不替代真实用户 GLB 在目标 Windows 设备上的复杂资源、长时动画、视觉一致性和性能验收。
