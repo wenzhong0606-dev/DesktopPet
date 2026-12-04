@@ -65,3 +65,8 @@ export function parseModelTransformJson(serialized) {
     return { ...DEFAULT_MODEL_TRANSFORM };
   }
 }
+
+export function shouldApplyModelTransformRevision(currentRevision, incomingRevision) {
+  if (!Number.isSafeInteger(incomingRevision) || !Number.isSafeInteger(currentRevision)) return true;
+  return incomingRevision >= currentRevision;
+}
