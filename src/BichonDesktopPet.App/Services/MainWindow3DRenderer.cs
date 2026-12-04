@@ -494,7 +494,7 @@ public sealed class MainWindow3DRenderer : IDisposable
 
     private void SignalFailure(string reason)
     {
-        if (_disposed || _failureRaised) return;
+        if (!MainWindow3DRecoveryPolicy.ShouldSignalFailure(_disposed, _failureRaised)) return;
         _contextRecoveryTimer.Stop();
         _webGlContextRecoveryPending = false;
         _contextLostAtUtc = null;
