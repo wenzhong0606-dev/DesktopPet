@@ -292,7 +292,7 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - M7-2 正在实现独立 GLB 预览中的实时缩放、归一化 XYZ 偏移和 Y 轴旋转。
 - 预览保存调用 AvatarCatalogService.UpdateModelTransform；恢复自动适配为 identity；取消/关闭不保存；原始 GLB 文件保持不变。
 - Babylon 预览使用模型 root/pivot 层应用变换，不改写 GLTF 节点动画轨道，尽量保持 animation、skin 和 Morph 语义。
-- M7-2 已合并（PR #7，commit 6f7ae467），Windows CI Run 47276809315 通过：466 .NET / 27 Node，Debug/Release/Publish 成功。M7-3 生产应用正在实现，当前分支待 CI；未标记实机验收通过。
+- M7-2 已合并（PR #7，commit 6f7ae467），Windows CI Run 47276809315 通过：466 .NET / 27 Node，Debug/Release/Publish 成功。M7-3 随后完成并合并（PR #8）；不把自动化 CI 等同于实机视觉/动画验收。
 - M6-5 额外 renderer teardown/resource-request guard 已由 PR #5 合并（commit 2c8411e9），CI 通过；人为终止 WebView2 和强制 WebGL context-loss 的实机故障注入仍明确延期。
 
 
