@@ -193,7 +193,7 @@ public partial class AvatarManagerWindow : Window
             return;
         }
 
-        var preview = new ThreeDPreviewWindow(modelPath, _catalog.AvatarsDirectory)
+        var preview = new ThreeDPreviewWindow(modelPath, _catalog.AvatarsDirectory, _catalog, selected.Id)
         {
             Owner = this
         };
