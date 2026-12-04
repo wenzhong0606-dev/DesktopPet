@@ -52,6 +52,9 @@ public sealed class AvatarProfile
     /// <summary>Optional user-provided source or license note for the imported model.</summary>
     public string ModelLicense { get; set; } = string.Empty;
 
+    /// <summary>Per-avatar display transform; does not modify the source GLB file.</summary>
+    public AvatarModelTransform ModelTransform { get; set; } = new();
+
     [JsonIgnore]
     public bool Has3DModel => !string.IsNullOrWhiteSpace(ModelPath);
 

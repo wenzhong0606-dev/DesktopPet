@@ -17,7 +17,8 @@ public sealed class AvatarCatalogService
     public const string DefaultAvatarId = "bichon";
     public const long MaximumImageBytes = 20 * 1024 * 1024;
     public const long MaximumModelBytes = 100L * 1024 * 1024;
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 4;
+    private const int SchemaVersionWithBreedMetadata = 3;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -388,6 +389,42 @@ public sealed class AvatarCatalogService
         return Clone(updated);
     }
 
+    public AvatarProfile UpdateModelTransform(string id, AvatarModelTransform transform)
+    {
+        EnsureLoaded();
+
+        var index = _avatars.FindIndex(item =>
+            string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+
+        if (index < 0)
+        {
+            throw new KeyNotFoundException("找不到要调整的角色。");
+        }
+
+        if (_avatars[index].IsBuiltIn || !_avatars[index].Has3DModel)
+        {
+            throw new InvalidOperationException("只有用户导入的 3D 角色可以调整模型变换。");
+        }
+
+        if (!AvatarModelTransformValidator.TryNormalize(transform, out var normalized, out var error))
+        {
+            throw new ArgumentException(error, nameof(transform));
+        }
+
+        var original = Clone(_avatars[index]);
+        var updated = Clone(original);
+        updated.ModelTransform = normalized;
+        _avatars[index] = updated;
+
+        if (!SaveCatalog())
+        {
+            _avatars[index] = original;
+            throw new IOException("无法保存模型显示设置，请检查本地目录权限和应用日志。");
+        }
+
+        return Clone(updated);
+    }
+
     public bool Delete(string id)
     {
         EnsureLoaded();
@@ -449,7 +486,7 @@ public sealed class AvatarCatalogService
 
             var breed = sourceDefault.Breed?.Trim() ?? string.Empty;
             if (breed.Length <= 40 &&
-                (schemaVersion >= CurrentSchemaVersion || !string.IsNullOrWhiteSpace(breed)))
+                (schemaVersion >= SchemaVersionWithBreedMetadata || !string.IsNullOrWhiteSpace(breed)))
             {
                 defaultAvatar.Breed = breed;
             }
@@ -510,6 +547,7 @@ public sealed class AvatarCatalogService
                 ImagePath = safeImagePath,
                 ModelPath = safeModelPath,
                 ModelLicense = profile.ModelLicense is { Length: <= 120 } license ? license.Trim() : string.Empty,
+                ModelTransform = AvatarModelTransformValidator.NormalizeOrDefault(profile.ModelTransform),
                 IsBuiltIn = false,
                 CreatedAtUtc = profile.CreatedAtUtc == default ? DateTime.UtcNow : profile.CreatedAtUtc
             });
@@ -666,6 +704,7 @@ public sealed class AvatarCatalogService
         ImagePath = profile.ImagePath,
         ModelPath = profile.ModelPath,
         ModelLicense = profile.ModelLicense,
+        ModelTransform = AvatarModelTransformValidator.NormalizeOrDefault(profile.ModelTransform),
         IsBuiltIn = profile.IsBuiltIn,
         CreatedAtUtc = profile.CreatedAtUtc
     };

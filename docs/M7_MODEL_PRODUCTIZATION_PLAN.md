@@ -120,3 +120,18 @@
 M6-4 已由用户明确验收通过。M6-5A 集成审查、M6-5C 技术选型和 M6-5D 文档同步已完成；M6-5B 的 GLB 预览资源隔离、staging 清理和 session URL 测试已合并并通过 Windows CI。
 
 仍未实际触发的 WebView2 进程失败、WebGL context-loss 超时和生产 renderer 故障注入保留为明确遗留风险，不虚报为通过。M7-0 仅完成盘点与计划；M7 实施开始前应先在项目状态中明确 M6-5 的风险关闭/延期决定。
+
+
+## 8. M7-1 数据模型首个实现增量（2026-12-04）
+
+已实现的代码切片：
+
+- 新增 AvatarModelTransform：均匀 Scale、归一化 OffsetX/Y/Z 和 RotationYDegrees。
+- 新增 AvatarModelTransformValidator：加载旧/异常数据时将非有限值回退到默认值并将有限越界值夹到安全范围；服务层更新时严格拒绝非有限和越界输入。
+- 首轮范围：Scale 0.1–10.0；每个轴 Offset -2.0–2.0（单位为模型最大 bounding-box 尺寸的倍数）；Y 轴旋转 -180–180 度。
+- AvatarProfile 新增 ModelTransform，默认值为单位缩放、零偏移、零旋转。
+- AvatarCatalogService schema v4；schema v3 旧角色迁移时默认 Transform 为 identity，并保留模型路径、授权说明、角色 ID、人设和 settings.json 当前选择。
+- 新增 UpdateModelTransform，仅允许用户导入的 GLB 角色更新 Transform；内置比熊和图片-only 角色不能误写模型变换。
+- 增加 schema v3 → v4、Transform 保存/重载、非法值夹紧和更新输入拒绝测试。
+
+本切片只完成 Core 数据模型与持久化；预览 UI、Babylon root transform 和生产桌宠应用 Transform 属于后续 M7-2/M7-3，当前不宣称用户已经能在界面调整模型。
