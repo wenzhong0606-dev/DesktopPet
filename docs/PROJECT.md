@@ -284,3 +284,13 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - PR #2 已合并（M6 集成回归/安全加固）；PR #3 已合并（M7-0 模型产品化盘点）。
 - M7-0 已完成：确认当前 GLB 导入、预览、生产显示和授权字段已存在；主要缺口是 per-avatar scale/position/orientation Transform 未持久化，预览和生产未共享同一变换配置。
 - M7-1 已合并（PR #4，cd7ab36a），AvatarProfile schema v3 → v4，增加经过校验的 ModelTransform；Windows CI Run 47255028314 通过（464 .NET / 18 Node，Debug/Release/Publish 成功，0 .NET warnings/errors）。下一项：M7-2，独立预览 Transform 控件与保存/重置/取消。
+
+
+## 18. M7-2 预览 Transform 控件（2026-12-04）
+
+- M7-1 已合并（PR #4，commit cd7ab36a），AvatarProfile schema v4 已支持经过校验的 ModelTransform；464 .NET / 18 Node 测试通过。
+- M7-2 正在实现独立 GLB 预览中的实时缩放、归一化 XYZ 偏移和 Y 轴旋转。
+- 预览保存调用 AvatarCatalogService.UpdateModelTransform；恢复自动适配为 identity；取消/关闭不保存；原始 GLB 文件保持不变。
+- Babylon 预览使用模型 root/pivot 层应用变换，不改写 GLTF 节点动画轨道，尽量保持 animation、skin 和 Morph 语义。
+- 当前 M7-2 分支尚待 Windows CI 验证，未标记实机验收通过。下一阶段 M7-3 将把相同 Transform 应用于生产透明桌宠。
+- M6-5 额外 renderer teardown/resource-request guard 已由 PR #5 合并（commit 2c8411e9），CI 通过；人为终止 WebView2 和强制 WebGL context-loss 的实机故障注入仍明确延期。
