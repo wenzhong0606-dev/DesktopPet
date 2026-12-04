@@ -1,0 +1,81 @@
+# M8 · Rig Profile 与角色专属动画映射计划
+
+日期：2026-12-04  
+基线：M7-5 兼容性回归代码已合并；M7 实机验收保留独立待办。
+
+## 1. 目标与术语边界
+
+M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到桌宠的语义行为状态，使同一个 PetBehaviorEngine 状态机可以驱动不同角色各自的动画。
+
+本计划中的 Rig Profile 首版**只管理语义行为状态到 GLB animation group 名称的映射**，不修改骨骼层级，不做动作重定向，也不生成新动画。它不是自动 Rig 工具。
+
+现有行为状态：
+
+- Idle
+- Greeting
+- Happy
+- Excited
+- Sleepy
+
+现有 GLB 预览已经能枚举并手动播放 animation groups；生产桌宠目前只自动选择名称为 Idle 的动画组，否则退回第一个动画组。M8 把这种单一默认选择扩展为每角色可配置映射。
+
+## 2. 数据模型与兼容策略（M8-1）
+
+- AvatarProfile 新增 AvatarRigProfile，包含 IdleAnimationGroup、GreetingAnimationGroup、HappyAnimationGroup、ExcitedAnimationGroup、SleepyAnimationGroup。
+- 空字符串表示未映射；v4 → v5 迁移创建空映射，不猜测用户模型中的动画命名。
+- M8-1 当前已实现数据类、长度/控制字符校验、持久化更新方法和 v4 → v5 默认迁移；新增迁移、双角色隔离、无效输入及内置角色保护测试。Windows CI 尚待执行。
+- 所有映射都按 GLB 中实际 animation group 名称精确匹配；运行时遇到缺失/过期名称时安全回退，不导致模型加载失败。
+- 只允许用户导入的 GLB 角色编辑 Rig Profile；图片-only 和内置比熊不写入用户 Rig Profile。
+- UpdateRigProfile 校验输入长度、空值和角色类型，并保证角色之间配置隔离。
+- 保存映射只写入本地 catalog，不改写原始 GLB。
+
+## 3. 预览动作映射 UI（M8-2）
+
+- 从 Babylon modelLoaded 消息读取真实 animation group 名称。
+- 在 GLB 预览中为五种语义状态提供下拉映射；每项包含「未映射」和模型实际存在的动画组。
+- 当前映射不存在于模型时显示缺失提示，不静默替换成其他动作。
+- 用户可以在预览中试听已选动作，再保存或取消。
+- 保存/取消遵循现有模态预览生命周期；取消不得写入 catalog。
+
+## 4. 生产行为驱动（M8-3）
+
+- MainWindow 将 PetBehaviorEngine 的 PetBehaviorState 转发给 MainWindow3DRenderer。
+- 生产 runtime 根据当前角色 Rig Profile 查找 animation group。
+- Idle、Sleepy 默认循环；Greeting、Happy、Excited 默认单次播放，状态机进入下一个状态后切换。
+- 某状态没有映射时回退到该角色已映射的 IdleClip；仍不可用时回退到名称为 Idle 的组，再回退到第一个组；无动画模型保持静止。
+- LOD/模型重新加载后重新应用当前行为状态，避免切换模型后动作丢失。
+- 快速连续状态变化必须停止旧组并应用最新状态；renderer disposed 后忽略迟到请求。
+
+## 5. 自动化测试与验收（M8-4）
+
+- v4 → v5 catalog 迁移、空映射默认值、Rig Profile 保存/重载、越界/空值校验、双角色隔离。
+- 运行时映射：精确命中、未映射回退、未知名称回退、无动画模型静止、transient/loop 播放策略。
+- LOD 重载后重新应用当前行为状态；旧请求和 renderer disposal 不允许覆盖最新状态。
+- PNG-only 角色、内置比熊双 LOD、M7 Transform 与现有 persona 行为不回归。
+- Windows CI 通过后仍需目标设备验证真实 GLB 动画是否按预期循环、单次播放、切换及停止。
+
+## 6. 非目标
+
+- 自动骨骼识别、骨骼重命名或骨骼重定向。
+- 将 Mixamo/其他外部动作重定向到不兼容骨架。
+- 自动生成、下载或云端转换动画。
+- 逐骨骼编辑、动作混合树、运动捕捉与复杂 cross-fade。
+- 把没有动画的静态 GLB 自动变成带动画角色。
+
+## 7. 实施顺序
+
+1. M8-0：完成现状盘点与范围冻结（本文件）。
+2. M8-1：AvatarRigProfile 与 schema v5。
+3. M8-2：预览映射 UI、试听、保存/取消。
+4. M8-3：生产行为状态驱动与安全回退。
+5. M8-4：兼容性回归、Windows CI 与实机验收边界收口。
+
+
+## M8 当前实施状态（2026-12-04）
+
+- M8-0 现状盘点与范围冻结完成。
+- M8-1 schema v5 数据层已进入实现：AvatarRigProfile 五状态映射、每角色持久化、v4 → v5 空映射迁移、最多 128 字符且拒绝控制字符。
+- UpdateRigProfile 仅允许用户导入的 GLB 角色；图片角色与内置比熊不允许写入映射。
+- Windows CI Run 47299226100 与最新 PR Run 47299740368 均通过；最新结果为 483/483 .NET、37/37 Node，Babylon bundle、JavaScript/GLB、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET warnings/errors。
+- PR #15 的 schema/validator 实现与自动化回归已完成，当前只待同步 M7-5 最新 main 文档变更并合并。预览映射 UI 和生产动画播放尚未接入。
+- 下一步：合并 M8-1 后开始 M8-2 预览动作映射 UI、试听、保存/取消。
