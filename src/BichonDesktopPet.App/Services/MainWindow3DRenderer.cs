@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
+using BichonDesktopPet.Core.Models;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -19,7 +20,9 @@ public sealed class MainWindow3DRenderer : IDisposable
     private readonly Action<string, Exception?> _log;
     private readonly string _initialLod;
     private readonly string? _importedModelDirectory;
+    private readonly AvatarModelTransform _initialModelTransform;
     private readonly string _modelSession = Guid.NewGuid().ToString("N");
+    private int _modelTransformRevision;
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private TaskCompletionSource<bool>? _firstFrame;
     private TaskCompletionSource<bool>? _lodSwitchCompletion;
@@ -38,7 +41,8 @@ public sealed class MainWindow3DRenderer : IDisposable
         string assetDirectory,
         Action<string, Exception?> log,
         string initialLod = "lod0",
-        string? importedModelDirectory = null)
+        string? importedModelDirectory = null,
+        AvatarModelTransform? initialModelTransform = null)
     {
         _view = view ?? throw new ArgumentNullException(nameof(view));
         _assetDirectory = Path.GetFullPath(assetDirectory ?? throw new ArgumentNullException(nameof(assetDirectory)));
@@ -49,6 +53,7 @@ public sealed class MainWindow3DRenderer : IDisposable
         }
         _initialLod = initialLod;
         _importedModelDirectory = importedModelDirectory;
+        _initialModelTransform = AvatarModelTransformValidator.NormalizeOrDefault(initialModelTransform);
         _contextRecoveryTimer = new DispatcherTimer
         {
             Interval = MainWindow3DRecoveryPolicy.ContextRestoreTimeout
@@ -142,9 +147,21 @@ public sealed class MainWindow3DRenderer : IDisposable
             _core.WebMessageReceived += Core_WebMessageReceived;
             _core.ProcessFailed += Core_ProcessFailed;
 
+            var transformJson = JsonSerializer.Serialize(new
+            {
+                scale = _initialModelTransform.Scale,
+                offsetX = _initialModelTransform.OffsetX,
+                offsetY = _initialModelTransform.OffsetY,
+                offsetZ = _initialModelTransform.OffsetZ,
+                rotationYDegrees = _initialModelTransform.RotationYDegrees
+            });
+            var transformQuery = "&transform=" + Uri.EscapeDataString(transformJson);
+            var previewQuery = _importedModelDirectory is null
+                ? "?lod=" + _initialLod
+                : "?model=imported&session=" + _modelSession;
+
             var firstFrameStopwatch = Stopwatch.StartNew();
-            _core.Navigate("https://" + HostName + "/" + PageName +
-                (_importedModelDirectory is null ? "?lod=" + _initialLod : "?model=imported&session=" + _modelSession));
+            _core.Navigate("https://" + HostName + "/" + PageName + previewQuery + transformQuery);
             await _firstFrame.Task.WaitAsync(TimeSpan.FromSeconds(45), initializationToken);
             firstFrameStopwatch.Stop();
             initializationStopwatch.Stop();
@@ -238,6 +255,32 @@ public sealed class MainWindow3DRenderer : IDisposable
         catch (Exception exception)
         {
             _log("M6-2B could not update the 3D viewing angle.", exception);
+        }
+    }
+
+    public async Task SetModelTransformAsync(AvatarModelTransform transform)
+    {
+        if (_disposed || _core is null) return;
+
+        var normalized = AvatarModelTransformValidator.NormalizeOrDefault(transform);
+        var revision = ++_modelTransformRevision;
+        var transformJson = JsonSerializer.Serialize(new
+        {
+            scale = normalized.Scale,
+            offsetX = normalized.OffsetX,
+            offsetY = normalized.OffsetY,
+            offsetZ = normalized.OffsetZ,
+            rotationYDegrees = normalized.RotationYDegrees
+        });
+
+        try
+        {
+            await _view.ExecuteScriptAsync(
+                "window.desktopPetRuntime?.setModelTransform?.(" + transformJson + ", " + revision + ");");
+        }
+        catch (Exception exception)
+        {
+            _log("M7-3 could not apply the saved avatar Transform to the production renderer.", exception);
         }
     }
 

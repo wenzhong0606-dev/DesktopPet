@@ -2,7 +2,7 @@
 
 日期：2026-12-04  
 基线：main 1c7d0b0d8b48f4ef690d3aaabd95b64d1d3a03d4  
-状态：M7-0 盘点完成，M7-1 Schema v4 已合并；M7-2 预览 Transform 控件已进入代码实现与 CI 验证。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
+状态：M7-0 盘点完成，M7-1 Schema v4 已合并，M7-2 预览 Transform 控件已合并并通过 Windows CI；M7-3 生产桌宠 Transform 接入正在进行代码实现与 CI 验证。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
 
 ## 1. 当前已有能力
 
@@ -141,7 +141,7 @@ M6-4 已由用户明确验收通过。M6-5A 集成审查、M6-5C 技术选型和
 
 M7-1 schema v4 与 ModelTransform 数据层已合并到 main（PR #4，commit cd7ab36a3ba99e8013db0d418d8e9cc527269ecf）。Windows CI Run 47255028314 通过：464 .NET / 18 Node 测试，Debug/Release/Publish 成功，0 .NET warnings/errors。
 
-M7-2 的独立预览 Transform 控件已进入实现：WPF 滑块实时控制模型 root/pivot 的均匀缩放、归一化 XYZ 偏移和 Y 轴旋转，并提供恢复自动适配、保存和取消。当前分支正在进行 Windows CI 验证；尚未宣称用户实机验收通过。下一切片为 M7-3，将同一套已保存 Transform 应用于生产透明桌宠。
+M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Windows CI 通过 466 .NET / 27 Node 测试，Debug/Release/Publish 成功。当前进入 M7-3，将同一套已保存 Transform 应用于生产透明桌宠，并在保存后同步更新当前活动角色。
 
 
 ## 10. M7-2 独立预览 Transform 控件（2026-12-04）
@@ -154,12 +154,32 @@ M7-2 的独立预览 Transform 控件已进入实现：WPF 滑块实时控制模
 - Babylon preview viewer 在模型容器外建立 model transform root 与居中 pivot parent；GLTF 原始节点的 authored local transforms 不被修改，以保持 animation、skin 和 Morph track 的语义。Transform 只作用于模型实例。
 - 位置偏移以原始模型最大 bounding-box extent 为单位；旋转与缩放围绕 bounding-box 中心执行。
 - 「恢复自动适配」将 Transform 还原为 identity 并重新 fit camera；「保存模型设置」调用 AvatarCatalogService.UpdateModelTransform 写回本地 catalog；「取消（不保存）」及关闭窗口均丢弃本轮未保存修改。
-- 原始 model.glb 文件不被修改；图片角色和生产 MainWindow 尚未应用该 Transform，生产应用属于 M7-3。
+- 原始 model.glb 文件不被修改；M7-3 将把已保存 Transform 应用于生产 MainWindow。
 
 ### 自动化覆盖与验收边界
 
 - Node 新增 model-transform tests：identity、归一化 XYZ offset、scale/rotation 参数校验、非法 bounds 拒绝。
 - M7-1 已有 .NET 测试覆盖 Transform 持久化、重载、边界校验和 built-in 角色保护。
-- 本切片仍需 Windows CI 验证 WPF/XAML 编译、Babylon bundle 和完整测试集。
+- Windows CI Run 47276809315 已通过 WPF/XAML 编译、Babylon bundle、466 .NET / 27 Node 测试及 Debug/Release/Publish。
 - 尚未执行用户实机对真实 GLB 的视觉调整、保存后重启、动画/skin/Morph 同时播放的现场检查；这些不标记通过。
 
+
+
+## 11. M7-3 生产桌宠应用 Transform（2026-12-04）
+
+### 已实现的代码切片
+
+- MainWindow 根据当前 AvatarProfile 读取并规范化 ModelTransform；MainWindow3DRenderer 将 transform JSON 作为本地 runtime page query 参数传入，Babylon 在首帧前于模型 root/pivot 层应用变换。
+- 生产 runtime 使用与预览一致的 centered root/pivot 层级；GLTF authored local transforms 不被改写，animation、skin 与 Morph 仍在原始节点层级中运行。
+- 生产相机 fit 使用未变换的基础模型 bounds；窗口 resize 时继续使用基础 bounds 重新计算相机，避免缩放后的模型尺寸反向抵消用户保存的 Scale。
+- MainWindow 在异步 WebView2 初始化完成后重新读取 AvatarProfile，再应用最新 Transform，避免启动期间用户保存新设置造成旧快照覆盖。
+- AvatarManagerWindow 在模态预览返回「保存」后调用 MainWindow callback；如果保存的是当前活动角色，MainWindow3DRenderer 通过 revision 有序的 setModelTransform API 即时更新当前生产模型。非活动角色在下次切换时读取其持久化 Transform。
+- ThreeDPreviewWindow 使用 DialogResult 区分保存与取消；取消或关闭不触发生产更新，保存只修改 catalog，不改写 GLB 文件。
+- model-transform.js 新增 parseModelTransformJson；生产 runtime 对缺失/损坏的 query JSON 安全回退 identity。Node 测试覆盖合法 Transform、非法输入回退和 centered pivot。
+
+### 自动化覆盖与验收边界
+
+- M7-2 已通过 Windows CI：466/466 .NET、27/27 Node；Debug/Release/Publish 成功，0 .NET warnings/errors。
+- M7-3 当前代码已加入 production runtime 和 WPF host，但尚待本分支 Windows CI 验证。
+- 尚未执行目标 Windows 设备的真实用户 GLB 视觉对比、保存后重启、活动角色即时更新、动画/skin/Morph 同时播放检查；不标记实机验收通过。
+- 下一阶段 M7-4：模型能力摘要与资源/动画信息展示。

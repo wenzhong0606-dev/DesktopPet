@@ -17,6 +17,7 @@ import {
   normalizeModelTransform,
   resolveModelTransformPivot,
   resolveModelTransformPosition,
+  shouldApplyModelTransformRevision,
 } from "./model-transform.js";
 
 const canvas = document.getElementById("viewport");
@@ -147,10 +148,8 @@ function disposeModelTransformRoot(root, pivot, container) {
 
 function setModelTransform(value, revision = undefined) {
   if (disposed || !currentModelRoot || !modelTransformCenter) return false;
-  if (Number.isSafeInteger(revision)) {
-    if (revision < lastTransformRevision) return false;
-    lastTransformRevision = revision;
-  }
+  if (!shouldApplyModelTransformRevision(lastTransformRevision, revision)) return false;
+  if (Number.isSafeInteger(revision)) lastTransformRevision = revision;
 
   const transform = normalizeModelTransform(value);
   const position = resolveModelTransformPosition(

@@ -150,12 +150,12 @@ M3-A/M3-B provide local behavior and per-avatar persona templates; M3-C adds per
 
 ## Current M6 status (2026-12-04)
 
-M6-4 has been accepted by the user on the target Windows device. M6-5 is the active milestone: integrated regression review first, then fault/recovery checks, renderer decision, and documentation closeout. M6 is not yet declared complete.
+M6-4 target-device acceptance and M6-5 code/architecture closeout are complete. Explicit WebView2 process-failure and forced WebGL context-loss field tests remain documented as deferred risks; they are not marked passed.
 
 
 ## Current M7 status (2026-12-04)
 
 - M7-0 productization audit completed.
 - M7-1 per-avatar ModelTransform persistence merged (schema v4; 464 .NET / 18 Node tests passed).
-- M7-2 independent preview transform controls are in implementation and Windows CI validation: live uniform scale, normalized XYZ offset, Y-axis rotation, reset-to-auto-fit, save and cancel. Original GLB files remain unchanged.
-- M7-3 will apply the same saved transform to the production transparent desktop pet. No M7-2 real-device acceptance is claimed yet.
+- M7-2 independent preview transform controls merged (PR #7, commit 6f7ae467); Windows CI passed 466 .NET / 27 Node tests, Debug/Release/Publish, 0 .NET warnings/errors.
+- M7-3 production transform application is in implementation: initial load, active-avatar live update after save, and root/pivot application that preserves GLTF node transforms. Windows CI and real-device visual acceptance are pending.

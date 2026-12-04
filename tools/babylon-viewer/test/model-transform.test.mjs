@@ -3,7 +3,9 @@ import test from "node:test";
 import {
   DEFAULT_MODEL_TRANSFORM,
   normalizeModelTransform,
+  parseModelTransformJson,
   resolveModelTransformPivot,
+  shouldApplyModelTransformRevision,
   resolveModelTransformPosition,
 } from "../src/model-transform.js";
 
@@ -49,4 +51,20 @@ test("centered pivot cancels the model bounds center before user transforms", ()
     { x: center.x + pivot.x, y: center.y + pivot.y, z: center.z + pivot.z },
     { x: 0, y: 0, z: 0 },
   );
+});
+
+test("invalid or missing persisted transform JSON safely falls back to identity", () => {
+  assert.deepEqual(parseModelTransformJson(null), DEFAULT_MODEL_TRANSFORM);
+  assert.deepEqual(parseModelTransformJson("{not-json"), DEFAULT_MODEL_TRANSFORM);
+  assert.deepEqual(
+    parseModelTransformJson(JSON.stringify({ ...DEFAULT_MODEL_TRANSFORM, scale: 1.5 })),
+    { ...DEFAULT_MODEL_TRANSFORM, scale: 1.5 },
+  );
+});
+
+test("older transform revisions are ignored while current and newer revisions are accepted", () => {
+  assert.equal(shouldApplyModelTransformRevision(4, 3), false);
+  assert.equal(shouldApplyModelTransformRevision(4, 4), true);
+  assert.equal(shouldApplyModelTransformRevision(4, 5), true);
+  assert.equal(shouldApplyModelTransformRevision(4, undefined), true);
 });

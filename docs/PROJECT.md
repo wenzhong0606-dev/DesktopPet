@@ -292,5 +292,15 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - M7-2 正在实现独立 GLB 预览中的实时缩放、归一化 XYZ 偏移和 Y 轴旋转。
 - 预览保存调用 AvatarCatalogService.UpdateModelTransform；恢复自动适配为 identity；取消/关闭不保存；原始 GLB 文件保持不变。
 - Babylon 预览使用模型 root/pivot 层应用变换，不改写 GLTF 节点动画轨道，尽量保持 animation、skin 和 Morph 语义。
-- 当前 M7-2 分支尚待 Windows CI 验证，未标记实机验收通过。下一阶段 M7-3 将把相同 Transform 应用于生产透明桌宠。
+- M7-2 已合并（PR #7，commit 6f7ae467），Windows CI Run 47276809315 通过：466 .NET / 27 Node，Debug/Release/Publish 成功。M7-3 生产应用正在实现，当前分支待 CI；未标记实机验收通过。
 - M6-5 额外 renderer teardown/resource-request guard 已由 PR #5 合并（commit 2c8411e9），CI 通过；人为终止 WebView2 和强制 WebGL context-loss 的实机故障注入仍明确延期。
+
+
+## 19. M7-3 生产桌宠应用 Transform（2026-12-04）
+
+- MainWindow 根据当前 AvatarProfile 读取 ModelTransform，并将规范化数值传给生产 Babylon runtime；runtime 在首帧前对 GLB 模型 root/pivot 应用 Scale、XYZ normalized offset 与 Y 轴旋转。
+- 生产 root/pivot 保留原始 GLTF 节点局部变换，不重写 animation、skin、Morph track；resize 使用原始模型 bounds，避免重新 fit camera 抵消用户 Scale。
+- WebView2 初始化结束后重新读取 catalog，防止启动期间保存的新 Transform 被旧快照覆盖。
+- 保存当前活动角色的 Transform 后，AvatarManagerWindow 回调 MainWindow3DRenderer 即时更新；非活动角色在下次切换时生效。取消/关闭不触发保存或生产更新。
+- M7-3 代码已进入独立分支，Windows CI 尚待执行；用户实机视觉与动画验收未执行，不标记通过。
+- 下一项 M7-4：模型能力摘要与资源/动画信息展示。

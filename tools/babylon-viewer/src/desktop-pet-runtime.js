@@ -8,6 +8,7 @@ import {
   HemisphericLight,
   Scene,
   SceneLoader,
+  TransformNode,
   Vector3,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
@@ -15,6 +16,14 @@ import { ADAPTIVE_LOD_POLICY, createAdaptiveLodState, evaluateAdaptiveLod as cho
 import { shouldRunRenderLoop } from "./render-loop-policy.js";
 import { collectRuntimeDiagnostics } from "./runtime-diagnostics.js";
 import { createLatestRequestSequence } from "./latest-request-sequence.js";
+import {
+  DEFAULT_MODEL_TRANSFORM,
+  normalizeModelTransform,
+  parseModelTransformJson,
+  resolveModelTransformPivot,
+  resolveModelTransformPosition,
+  shouldApplyModelTransformRevision,
+} from "./model-transform.js";
 
 const canvas = document.getElementById("viewport");
 const modelFiles = {
@@ -27,6 +36,11 @@ let scene = null;
 let camera = null;
 let cameraAlpha = Math.PI / 2;
 let currentContainer = null;
+let currentModelRoot = null;
+let currentModelPivot = null;
+let currentModelBounds = null;
+let currentModelTransform = { ...DEFAULT_MODEL_TRANSFORM };
+let lastModelTransformRevision = -1;
 let currentLod = null;
 let activeAnimation = null;
 let resizeObserver = null;
@@ -41,6 +55,7 @@ let modelLoadMs = null;
 const runtimeQuery = new URLSearchParams(window.location.search);
 const importedModelMode = runtimeQuery.get("model") === "imported";
 const modelSession = runtimeQuery.get("session") ?? "";
+const initialModelTransform = parseModelTransformJson(runtimeQuery.get("transform"));
 let autoLodEnabled = !importedModelMode;
 let adaptiveLodSwitchPending = false;
 let adaptiveLodTimer = null;
@@ -60,7 +75,7 @@ function fail(error) {
   notify("rendererError", { message });
 }
 
-function fitCamera(meshes) {
+function inspectModelBounds(meshes) {
   let minimum = new Vector3(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
   let maximum = new Vector3(Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY);
   let found = false;
@@ -78,12 +93,20 @@ function fitCamera(meshes) {
     throw new Error("GLB 没有有效的可渲染网格或模型边界。");
 
   const size = maximum.subtract(minimum);
+  const center = minimum.add(maximum).scale(0.5);
+  const largestExtent = Math.max(size.x, size.y, size.z);
+  if (!Number.isFinite(largestExtent) || largestExtent <= 0)
+    throw new Error("GLB 模型包围盒无效。");
+  return { minimum, maximum, center, size, largestExtent };
+}
+
+function fitCamera(bounds) {
   const aspect = Math.max(0.5, canvas.clientWidth / Math.max(1, canvas.clientHeight));
-  const verticalExtent = Math.max(size.y * 1.16, (size.x / aspect) * 1.16, size.z * 1.16);
+  const verticalExtent = Math.max(bounds.size.y * 1.16, (bounds.size.x / aspect) * 1.16, bounds.size.z * 1.16);
   const halfHeight = Math.max(0.25, verticalExtent / 2);
 
-  camera.setTarget(minimum.add(maximum).scale(0.5));
-  camera.radius = Math.max(2, size.length() * 2.4);
+  camera.setTarget(bounds.center);
+  camera.radius = Math.max(2, bounds.size.length() * 2.4);
   camera.alpha = cameraAlpha;
   camera.beta = Math.PI / 2.25;
   camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
@@ -91,6 +114,56 @@ function fitCamera(meshes) {
   camera.orthoBottom = -halfHeight;
   camera.orthoLeft = -halfHeight * aspect;
   camera.orthoRight = halfHeight * aspect;
+}
+
+function attachModelTransformRoot(container, bounds) {
+  let root = null;
+  let pivot = null;
+  try {
+    root = new TransformNode("desktop-pet-model-transform", scene);
+    pivot = new TransformNode("desktop-pet-model-pivot", scene);
+    root.position.copyFrom(bounds.center);
+    const pivotPosition = resolveModelTransformPivot(bounds.center);
+    pivot.position.copyFromFloats(pivotPosition.x, pivotPosition.y, pivotPosition.z);
+    pivot.parent = root;
+    // Preserve authored GLTF node transforms so animation, skin and Morph tracks remain valid.
+    for (const node of container.rootNodes) node.parent = pivot;
+    return { root, pivot };
+  } catch (error) {
+    for (const node of container.rootNodes) {
+      if (node.parent === pivot) node.parent = null;
+    }
+    pivot?.dispose();
+    root?.dispose();
+    throw error;
+  }
+}
+
+function disposeModelTransformRoot(root, pivot, container) {
+  for (const node of container?.rootNodes ?? []) {
+    if (node.parent === pivot) node.parent = null;
+  }
+  pivot?.dispose();
+  root?.dispose();
+}
+
+function applyModelTransformToRoot(root, bounds, value) {
+  const transform = normalizeModelTransform(value);
+  const position = resolveModelTransformPosition(bounds.center, bounds.largestExtent, transform);
+  root.scaling.setAll(transform.scale);
+  root.position.copyFromFloats(position.x, position.y, position.z);
+  root.rotation.copyFromFloats(0, transform.rotationYDegrees * Math.PI / 180, 0);
+  return transform;
+}
+
+function setModelTransform(value, revision = undefined) {
+  if (disposed || !currentModelRoot || !currentModelBounds) return false;
+  if (!shouldApplyModelTransformRevision(lastModelTransformRevision, revision)) return false;
+  if (Number.isSafeInteger(revision)) lastModelTransformRevision = revision;
+
+  currentModelTransform = applyModelTransformToRoot(currentModelRoot, currentModelBounds, value);
+  scene?.render();
+  return true;
 }
 
 function stopCurrentAnimation() {
@@ -133,6 +206,8 @@ async function loadModel(lod) {
   let nextContainer = null;
   let addedToScene = false;
   let previousContainer = null;
+  let nextModelRoot = null;
+  let nextModelBounds = null;
   const previousAnimation = activeAnimation;
   let previousAnimationStopped = false;
   try {
@@ -150,7 +225,13 @@ async function loadModel(lod) {
 
     nextContainer.addAllToScene();
     addedToScene = true;
-    fitCamera(nextContainer.meshes);
+    nextModelBounds = inspectModelBounds(nextContainer.meshes);
+    nextModelRoot = attachModelTransformRoot(nextContainer, nextModelBounds);
+    fitCamera(nextModelBounds);
+    const nextTransform = importedModelMode
+      ? initialModelTransform
+      : { ...DEFAULT_MODEL_TRANSFORM };
+    applyModelTransformToRoot(nextModelRoot.root, nextModelBounds, nextTransform);
 
     previousContainer = currentContainer;
     stopCurrentAnimation();
@@ -162,10 +243,18 @@ async function loadModel(lod) {
       activeAnimation = first;
     }
 
+    const previousModelRoot = currentModelRoot;
+    const previousModelPivot = currentModelPivot;
     currentContainer = nextContainer;
+    currentModelRoot = nextModelRoot.root;
+    currentModelPivot = nextModelRoot.pivot;
+    currentModelBounds = nextModelBounds;
+    currentModelTransform = nextTransform;
+    lastModelTransformRevision = -1;
     currentLod = lod;
 
     if (previousContainer) {
+      disposeModelTransformRoot(previousModelRoot, previousModelPivot, previousContainer);
       previousContainer.removeAllFromScene();
       previousContainer.dispose();
     }
@@ -195,6 +284,7 @@ async function loadModel(lod) {
     return true;
   } catch (error) {
     if (nextContainer && nextContainer !== currentContainer) {
+      if (nextModelRoot) disposeModelTransformRoot(nextModelRoot.root, nextModelRoot.pivot, nextContainer);
       if (addedToScene) nextContainer.removeAllFromScene();
       nextContainer.dispose();
     }
@@ -287,10 +377,14 @@ function dispose() {
   renderActive = false;
   stopCurrentAnimation();
   if (currentContainer) {
+    disposeModelTransformRoot(currentModelRoot, currentModelPivot, currentContainer);
+    currentModelRoot = null;
+    currentModelPivot = null;
     currentContainer.removeAllFromScene();
     currentContainer.dispose();
     currentContainer = null;
   }
+  currentModelBounds = null;
   scene?.dispose();
   engine?.dispose();
   scene = null;
@@ -301,6 +395,7 @@ window.desktopPetRuntime = {
   setActive,
   setLod,
   setCameraAlpha,
+  setModelTransform,
   dispose,
   getDiagnostics() {
     return collectRuntimeDiagnostics({
@@ -404,7 +499,7 @@ async function start() {
 
     resizeObserver = new ResizeObserver(() => {
       engine?.resize();
-      if (currentContainer) fitCamera(currentContainer.meshes);
+      if (currentModelBounds) fitCamera(currentModelBounds);
     });
     resizeObserver.observe(canvas);
 
