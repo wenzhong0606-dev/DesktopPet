@@ -208,6 +208,6 @@ M6-5C 决策完成。M6-5B 的故障与资源隔离回归仍须通过 CI 和适�
 - M6-5A 集成审查、M6-5B 预览资源隔离修复、导入 staging 清理断言、URL/session 路由测试及 M6-5C 技术选型决策已合并。
 - PR #2：https://github.com/wenzhong0606-dev/DesktopPet/pull/2
 - Merge commit：fbf6f33f7aa45cf6e5bafb684a3c85db4df1d380
-- 合并前最新 Windows CI Run 47251933056 成功：455 .NET / 18 Node 测试通过；Debug/Release/Publish 成功，.NET 编译 0 warnings / 0 errors。
+- 合并前最新 PR Windows CI Run 47251933056 成功：455 .NET / 18 Node 测试通过；Debug/Release/Publish 成功，.NET 编译 0 warnings / 0 errors。合并后 main Windows CI Run 47252508194 也成功，并由工作流生成/提交更新后的 Babylon viewer 与 desktop-pet runtime bundles（viewer bundle commit 09561c7，runtime bundle commit 2f45bb6）。
 
 M6-5D 文档同步完成；M6-5 整体仍未关闭。M6-5B 剩余工作是生产 renderer 的 WebView2 进程失败、WebGL context-loss 超时、快速切换与退出释放等故障专项验证。没有执行的现场故障注入不标记为通过。
