@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   DEFAULT_MODEL_TRANSFORM,
   normalizeModelTransform,
+  parseModelTransformJson,
   resolveModelTransformPivot,
   resolveModelTransformPosition,
 } from "../src/model-transform.js";
@@ -48,5 +49,14 @@ test("centered pivot cancels the model bounds center before user transforms", ()
   assert.deepEqual(
     { x: center.x + pivot.x, y: center.y + pivot.y, z: center.z + pivot.z },
     { x: 0, y: 0, z: 0 },
+  );
+});
+
+test("invalid or missing persisted transform JSON safely falls back to identity", () => {
+  assert.deepEqual(parseModelTransformJson(null), DEFAULT_MODEL_TRANSFORM);
+  assert.deepEqual(parseModelTransformJson("{not-json"), DEFAULT_MODEL_TRANSFORM);
+  assert.deepEqual(
+    parseModelTransformJson(JSON.stringify({ ...DEFAULT_MODEL_TRANSFORM, scale: 1.5 })),
+    { ...DEFAULT_MODEL_TRANSFORM, scale: 1.5 },
   );
 });
