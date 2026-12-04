@@ -160,4 +160,4 @@ M6-4 target-device acceptance and M6-5 code/architecture closeout are complete. 
 - M7-2 independent preview transform controls merged (PR #7, commit 6f7ae467); Windows CI passed 466 .NET / 27 Node tests, Debug/Release/Publish, 0 .NET warnings/errors.
 - M7-3 production transform application merged (PR #8, commit 3420f1a8); Windows CI passed 466 .NET / 29 Node tests and Debug/Release/Publish.
 - M7-4 model capability summary merged (PR #9, commit 20694d26); Windows CI passed 472 .NET / 31 Node tests, Debug/Release/Publish, 0 .NET warnings/errors. Real-device UI and resource-estimate acceptance remain pending.
-- M7-5 compatibility regression is in progress: shared preview/production Babylon transform hierarchy, per-avatar transform isolation tests, and the consolidated compatibility matrix. Windows CI is pending.
+- M7-5 compatibility regression implementation passed Windows CI: 473 .NET / 35 Node tests, Debug/Release/Publish, 0 .NET warnings/errors. PR #10 awaits merge; real-device GLB animation/skin/Morph and visual acceptance remain pending.
