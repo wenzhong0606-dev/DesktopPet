@@ -1,7 +1,7 @@
 # M6 3D 技术验证计划与架构决策
 
 日期：2026-12-01
-当前阶段：M6-1B 用户本机验收通过；M6-3A / M6-3B 代码与自动化回归通过，但真实 Windows 验收由用户暂缓；M6-3C 复杂度/兼容性回归通过 CI；M6-4 本地性能诊断采集已实现，真实 AMD/Intel 设备性能与 30 分钟 soak 尚待测量。
+当前阶段（2026-12-04）：M6-1B 与 M6-2C 用户验收通过；M6-3A/3B/3C 代码和 CI 回归通过；用户确认 M6-4 目标设备性能与长时间运行验收通过（设备无独立显卡，约 64 分钟日志及其余现场测试通过）；当前推进 M6-5 综合集成回归与技术选型审查。M6-3A 导入专项边界和 M6-3B 故障注入场景仍保留为未单独验证项。
 基线：main `5fda8056`；CI Run `46550603431`（393 passed / 0 failed / 0 skipped）
 
 ## 1. 目标与边界
@@ -220,3 +220,14 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/Web
 - Snapshots are written locally to `%LOCALAPPDATA%\BichonDesktopPet\logs\3d-performance.log` every 60 seconds while the 3D desktop pet is visible and active; the file rotates at 5 MiB with one backup.
 - No telemetry, remote request, unmasked GPU renderer string or GPU-memory estimate is collected. Exact GPU memory behavior must be observed locally through Windows tooling.
 - CI Run 47069201861 passed: 455 .NET tests and 14 Node tests; real target-device measurements and 30-minute soak remain pending.
+
+
+## 22. M6-4 用户实机验收确认与 M6-5 开始（2026-12-04）
+
+- 用户明确确认 M6-4 验收通过，并决定不再追加上传资料。
+- 用户设备没有独立显卡；本轮不虚构 GPU 型号、驱动或显存数据，也不要求为验收更换硬件。
+- 用户上传日志曾覆盖约 64 分钟、64 条周期快照；对话中分析的 FPS 中位数约 59.98、CPU 中位数约 2.4%、JS Heap 中位数约 83.28 MiB，采样期间未见 WebGL context lost。
+- 用户确认冷启动、静置、旋转/拖动、隐藏/恢复、内置/图片/用户 GLB/PNG 切换、断网启动与模型切换、PNG/3D 对比测试通过。
+- M6-4 正式按用户决定关闭。独立 GPU 显存对比不适用；未单独归档集成显卡专用/共享内存截图。
+- M6-5A 代码审查覆盖 MainWindow 初始化与回退、角色切换/删除、CompanionIdentity 绑定、托盘隐藏/恢复、显式退出、WebView2 资源限制与 renderer teardown、Babylon render-loop 和模型加载生命周期。
+- 当前 M6-5A 没有发现足以支持直接修改生产代码的确定性缺陷；现有自动化测试与 CI 通过。WPF/WebView2 端到端自动化、渲染进程失败和 context-loss 故障注入仍是 M6-5B 的重点。
