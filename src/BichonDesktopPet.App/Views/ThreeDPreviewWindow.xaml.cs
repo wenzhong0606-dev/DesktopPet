@@ -9,7 +9,7 @@ using System.Windows.Media;
 using SelectionChangedEventArgs = System.Windows.Controls.SelectionChangedEventArgs;
 using WpfButton = System.Windows.Controls.Button;
 using WpfComboBox = System.Windows.Controls.ComboBox;
-using WpfWpfComboBoxItem = System.Windows.Controls.WpfComboBoxItem;
+using WpfComboBoxItem = System.Windows.Controls.ComboBoxItem;
 using System.Windows.Threading;
 using BichonDesktopPet.App.Services;
 using BichonDesktopPet.Core.Models;
@@ -123,7 +123,7 @@ public partial class ThreeDPreviewWindow : Window
     private void PopulateRigProfileCombo(WpfComboBox combo, string selectedName)
     {
         combo.Items.Clear();
-        combo.Items.Add(new WpfWpfComboBoxItem { Content = "未映射", Tag = string.Empty });
+        combo.Items.Add(new WpfComboBoxItem { Content = "未映射", Tag = string.Empty });
         foreach (var name in _availableAnimationGroups)
             combo.Items.Add(new WpfComboBoxItem { Content = name, Tag = name });
 
@@ -139,7 +139,7 @@ public partial class ThreeDPreviewWindow : Window
         }
 
         combo.SelectedItem = combo.Items
-            .OfType<WpfWpfComboBoxItem>()
+            .OfType<WpfComboBoxItem>()
             .FirstOrDefault(item => string.Equals(item.Tag as string, selectedName, StringComparison.Ordinal))
             ?? combo.Items[0];
     }
