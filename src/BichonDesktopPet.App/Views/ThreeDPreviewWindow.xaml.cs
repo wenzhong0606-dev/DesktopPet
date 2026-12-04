@@ -118,14 +118,14 @@ public partial class ThreeDPreviewWindow : Window
                 }
                 else
                 {
-                    RuntimeStatusText.Text = "本地 Babylon.js 页面加载失败：" + args.WebErrorStatus;
                     AppLogger.Log("M6 Babylon preview navigation failed: " + args.WebErrorStatus);
+                    ShowInitializationFailure();
                 }
             };
             _processFailedHandler = (_, args) =>
             {
-                RuntimeStatusText.Text = "WebView2 渲染子进程异常：" + args.ProcessFailedKind;
                 AppLogger.Log("M6 Babylon preview WebView2 process failed: " + args.ProcessFailedKind);
+                ShowInitializationFailure();
             };
             core.NavigationCompleted += _navigationCompletedHandler;
             core.ProcessFailed += _processFailedHandler;
@@ -204,6 +204,7 @@ public partial class ThreeDPreviewWindow : Window
         try { Renderer.Visibility = Visibility.Collapsed; }
         catch (Exception exception) { AppLogger.Log("Unable to hide failed M6 Babylon renderer.", exception); }
 
+        DisposeRenderer();
         RuntimeStatusText.Text =
             "3D 预览初始化失败，已停止预览组件；桌宠仍会继续运行。请查看本地日志获取异常详情。";
     }
@@ -211,24 +212,30 @@ public partial class ThreeDPreviewWindow : Window
     private void Window_Closed(object? sender, EventArgs e)
     {
         Dispatcher.UnhandledException -= Dispatcher_UnhandledException;
+        DisposeRenderer();
+    }
+
+    private void DisposeRenderer()
+    {
         if (_rendererDisposed) return;
         _rendererDisposed = true;
 
-        if (_core is not null)
+        var core = _core;
+        _core = null;
+        if (core is not null)
         {
-            _core.WebResourceRequested -= Core_WebResourceRequested;
-            _core.NavigationStarting -= Core_NavigationStarting;
-            _core.NewWindowRequested -= Core_NewWindowRequested;
+            core.WebResourceRequested -= Core_WebResourceRequested;
+            core.NavigationStarting -= Core_NavigationStarting;
+            core.NewWindowRequested -= Core_NewWindowRequested;
             if (_navigationCompletedHandler is not null)
-                _core.NavigationCompleted -= _navigationCompletedHandler;
+                core.NavigationCompleted -= _navigationCompletedHandler;
             if (_processFailedHandler is not null)
-                _core.ProcessFailed -= _processFailedHandler;
-            try { _core.Stop(); }
+                core.ProcessFailed -= _processFailedHandler;
+            try { core.Stop(); }
             catch (Exception exception) { AppLogger.Log("M6 Babylon renderer stop failed.", exception); }
         }
 
         try { Renderer.Dispose(); }
         catch (Exception exception) { AppLogger.Log("M6 Babylon renderer disposal failed.", exception); }
-        _core = null;
     }
 }
