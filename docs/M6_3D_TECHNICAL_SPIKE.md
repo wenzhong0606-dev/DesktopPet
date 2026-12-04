@@ -242,3 +242,18 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/Web
 - Babylon preview viewer 改用 model=imported + session 参数，不再在 URL 中暴露整个角色库的相对路径。
 - ImportedRuntimeModelTests 增加额外 query 和 fragment 拒绝断言。
 - 该修复不改变生产 MainWindow 的 GLB renderer 或 PNG 回退路径；等待当前 PR Windows CI 验证。
+
+
+## 24. M6-5C 渲染器技术选型结论（2026-12-04）
+
+决策：继续采用 WPF + WebView2 + 本地打包 Babylon.js；不迁移到 WPF Viewport3D，不启动渲染器重写。PNG/矢量路径保留为长期降级能力。
+
+依据：用户已确认目标设备 M6-4 性能与长时间运行验收通过；约 64 分钟日志的 FPS 中位数约 59.98、CPU 中位数约 2.4%，采样期间未见 WebGL context lost；用户也确认常规 GLB/图片/PNG 切换、离线使用、隐藏恢复和拖动/旋转测试通过。当前 Babylon.js 路径已经提供本项目需要的 GLB、PBR、骨骼、Morph、动画和 LOD 能力。没有实际证据证明原生 WPF 3D 重写能改善用户体验。
+
+保持约束：
+- 固定 Babylon.js/glTF loader 版本并本地打包，运行时零 CDN/零远程模型。
+- WebView2 不可用、GLB 不可用或渲染失败时继续使用 PNG/矢量回退。
+- 用户模型仅从当前角色 GUID 目录加载，并受 session-scoped 资源 allowlist 约束。
+- 继续执行 GLB 结构/资源预算检查，不把估算内存或 WebGL 上限误报为真实 GPU 显存。
+
+只有在后续目标设备出现可复现的 WebView2 兼容性/稳定性问题、离线 Runtime 无法维护、资源预算内仍无法达到体验要求，或存在无法通过局部修复缓解的安全问题时，才重新评估原生方案。
