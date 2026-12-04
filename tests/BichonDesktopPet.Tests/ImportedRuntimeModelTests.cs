@@ -15,6 +15,8 @@ public sealed class ImportedRuntimeModelTests
         var model = "https://desktop-pet-avatars.local/model.glb?session=" + session;
         Assert.IsTrue(ImportedRuntimeModel.IsAllowedResource("https://desktop-pet.local/desktop-pet-runtime.html", null));
         Assert.IsTrue(ImportedRuntimeModel.IsAllowedResource(model, session));
+        Assert.IsTrue(ImportedRuntimeModel.ShouldAllowResourceRequest(model, session, rendererActive: true));
+        Assert.IsFalse(ImportedRuntimeModel.ShouldAllowResourceRequest(model, session, rendererActive: false));
         Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource(model, null));
         Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource(model, Guid.NewGuid().ToString("N")));
         Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource("https://desktop-pet-avatars.local/model.glb", session));
