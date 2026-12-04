@@ -2,7 +2,7 @@
 
 日期：2026-12-04  
 基线：main 1c7d0b0d8b48f4ef690d3aaabd95b64d1d3a03d4  
-状态：盘点完成；M7 实施切片已定义。M6-5 的运行时故障注入遗留项仍需明确收口，不因本计划而标记通过。
+状态：M7-0 盘点完成，M7-1 Schema v4 已合并；M7-2 预览 Transform 控件已进入代码实现与 CI 验证。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
 
 ## 1. 当前已有能力
 
@@ -102,7 +102,7 @@
 - Transform 应在模型根节点/容器层应用，避免逐个 mesh 写入变换。
 - 所有 Transform 值必须本地保存，离线可用；不得通过云端转换或遥测上传。
 
-具体滑块范围与步长在 M7-1 实施前根据当前内置模型、至少一个真实用户 GLB 的 bounding box 和实际窗口尺寸确定，不先写死未经测量的数值。
+M7-1 已确定并校验首版范围：Scale 0.1–10.0，XYZ Offset -2.0–2.0（模型最大包围盒尺寸倍数），Y Rotation -180–180 度。UI 步长采用可连续拖动的小步长，不把模型尺寸或性能估算伪装成实测值。
 
 ## 6. M7-1 退出标准
 
@@ -141,4 +141,25 @@ M6-4 已由用户明确验收通过。M6-5A 集成审查、M6-5C 技术选型和
 
 M7-1 schema v4 与 ModelTransform 数据层已合并到 main（PR #4，commit cd7ab36a3ba99e8013db0d418d8e9cc527269ecf）。Windows CI Run 47255028314 通过：464 .NET / 18 Node 测试，Debug/Release/Publish 成功，0 .NET warnings/errors。
 
-下一切片为 M7-2：在独立 GLB 预览中提供实时缩放、归一化位置偏移和 Y 轴旋转控制，并支持保存/重置/取消；随后 M7-3 将相同 Transform 应用于生产透明桌宠。当前 M7-1 尚未提供用户界面，也未改变生产模型外观。
+M7-2 的独立预览 Transform 控件已进入实现：WPF 滑块实时控制模型 root/pivot 的均匀缩放、归一化 XYZ 偏移和 Y 轴旋转，并提供恢复自动适配、保存和取消。当前分支正在进行 Windows CI 验证；尚未宣称用户实机验收通过。下一切片为 M7-3，将同一套已保存 Transform 应用于生产透明桌宠。
+
+
+## 10. M7-2 独立预览 Transform 控件（2026-12-04）
+
+### 已实现的代码切片
+
+- AvatarManager 打开用户 GLB 的独立预览时，将当前 AvatarCatalogService 与 avatar ID 传入 ThreeDPreviewWindow；预览以模态方式打开，避免预览期间删除或替换当前模型。
+- ThreeDPreviewWindow 新增整体缩放、XYZ 归一化位置偏移和 Y 轴旋转滑块。范围与 M7-1 数据校验一致：Scale 0.1–10.0、Offset -2.0–2.0、RotationY -180–180 度。
+- WebView2 仅在本地预览页发送 modelLoaded 消息后启用滑块；页面来源和路径经过校验。WPF 使用递增 revision 调用本地 viewer API，旧 revision 不覆盖较新的拖动结果。
+- Babylon preview viewer 在模型容器外建立 model transform root 与居中 pivot parent；GLTF 原始节点的 authored local transforms 不被修改，以保持 animation、skin 和 Morph track 的语义。Transform 只作用于模型实例。
+- 位置偏移以原始模型最大 bounding-box extent 为单位；旋转与缩放围绕 bounding-box 中心执行。
+- 「恢复自动适配」将 Transform 还原为 identity 并重新 fit camera；「保存模型设置」调用 AvatarCatalogService.UpdateModelTransform 写回本地 catalog；「取消（不保存）」及关闭窗口均丢弃本轮未保存修改。
+- 原始 model.glb 文件不被修改；图片角色和生产 MainWindow 尚未应用该 Transform，生产应用属于 M7-3。
+
+### 自动化覆盖与验收边界
+
+- Node 新增 model-transform tests：identity、归一化 XYZ offset、scale/rotation 参数校验、非法 bounds 拒绝。
+- M7-1 已有 .NET 测试覆盖 Transform 持久化、重载、边界校验和 built-in 角色保护。
+- 本切片仍需 Windows CI 验证 WPF/XAML 编译、Babylon bundle 和完整测试集。
+- 尚未执行用户实机对真实 GLB 的视觉调整、保存后重启、动画/skin/Morph 同时播放的现场检查；这些不标记通过。
+
