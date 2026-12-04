@@ -54,3 +54,14 @@ export function resolveModelTransformPivot(center) {
   }
   return { x: -center.x, y: -center.y, z: -center.z };
 }
+
+export function parseModelTransformJson(serialized) {
+  if (typeof serialized !== "string" || serialized.length === 0) {
+    return { ...DEFAULT_MODEL_TRANSFORM };
+  }
+  try {
+    return normalizeModelTransform(JSON.parse(serialized));
+  } catch {
+    return { ...DEFAULT_MODEL_TRANSFORM };
+  }
+}
