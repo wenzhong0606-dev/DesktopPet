@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   DEFAULT_MODEL_TRANSFORM,
   normalizeModelTransform,
+  resolveModelTransformPivot,
   resolveModelTransformPosition,
 } from "../src/model-transform.js";
 
