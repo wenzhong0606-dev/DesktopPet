@@ -197,8 +197,8 @@ public partial class AvatarManagerWindow : Window
         {
             Owner = this
         };
-        preview.Show();
-        preview.Activate();
+        preview.ShowDialog();
+        RefreshAvatars(selected.Id);
     }
 
     private static void ValidateImageCanBeDecoded(string imagePath)
