@@ -275,3 +275,12 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - M6-5A：代码侧整体集成审查完成，覆盖 MainWindow、角色管理、聊天/身份关联、托盘生命周期、WebView2/Babylon renderer 和资源释放。审查发现独立预览映射整个角色库目录的权限范围问题，已在 M6-5B 修复。
 - M6-5B：进行中。已收紧独立预览为当前角色 GUID 目录，并以 session allowlist 仅允许 model.glb；补充 staging 清理与资源请求拒绝测试。Windows CI Run 47251454667 已通过（455 .NET / 18 Node；Debug/Release/Publish 成功，0 .NET warnings/errors）。合并前最新 PR Windows CI Run 47251933056 已通过（455 .NET / 18 Node，Debug/Release/Publish 成功，0 .NET warnings/errors）。已完成 M6-5C 技术选型：继续采用 WPF + WebView2 + 本地 Babylon.js，不重写为 WPF Viewport3D；M6-5B 继续验证 WebView2 进程失败、WebGL context-loss 超时、快速角色切换和 renderer 释放。
 - 不把 M6-5A 的代码审查或 CI 通过等同于 WPF/WebView2 故障注入全部通过；未执行的项目继续明确标记。
+
+
+## 17. M6-5 收口与 M7 当前状态（2026-12-04）
+
+- M6-5 已按综合集成回归与技术选型审查目标关闭：M6-5A 代码审查、M6-5B 首批资源隔离/清理加固、M6-5C 渲染器选型和 M6-5D 文档同步均完成。
+- M6-5B 的新增代码与测试通过 Windows CI；生产 WebView2 process failure、强制 WebGL context-loss 超时、损坏/删除模型重启恢复等人为故障注入没有执行，作为明确延期风险保留，不标记通过。
+- PR #2 已合并（M6 集成回归/安全加固）；PR #3 已合并（M7-0 模型产品化盘点）。
+- M7-0 已完成：确认当前 GLB 导入、预览、生产显示和授权字段已存在；主要缺口是 per-avatar scale/position/orientation Transform 未持久化，预览和生产未共享同一变换配置。
+- 下一项：M7-1，AvatarProfile schema v3 → v4，增加经过校验的 ModelTransform，并补齐迁移、保存/重载和历史角色兼容测试。
