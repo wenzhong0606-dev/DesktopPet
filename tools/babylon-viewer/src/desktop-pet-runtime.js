@@ -14,6 +14,7 @@ import "@babylonjs/loaders/glTF";
 import { ADAPTIVE_LOD_POLICY, createAdaptiveLodState, evaluateAdaptiveLod as chooseAdaptiveLod } from "./adaptive-lod-policy.js";
 import { shouldRunRenderLoop } from "./render-loop-policy.js";
 import { collectRuntimeDiagnostics } from "./runtime-diagnostics.js";
+import { createLatestRequestSequence } from "./latest-request-sequence.js";
 
 const canvas = document.getElementById("viewport");
 const modelFiles = {
@@ -35,7 +36,7 @@ let pageVisible = document.visibilityState !== "hidden";
 let renderActive = false;
 let webglContextLost = false;
 let firstFrameSent = false;
-let modelLoadRequestId = 0;
+const modelLoadRequests = createLatestRequestSequence();
 let modelLoadMs = null;
 const runtimeQuery = new URLSearchParams(window.location.search);
 const importedModelMode = runtimeQuery.get("model") === "imported";
@@ -128,7 +129,7 @@ async function loadModel(lod) {
   if (disposed || (importedModelMode ? lod !== "imported" || !/^[0-9a-f]{32}$/.test(modelSession) : !modelFiles[lod]))
     throw new Error("请求了未知的角色模型。");
   const loadStartedAt = performance.now();
-  const requestId = ++modelLoadRequestId;
+  const requestId = modelLoadRequests.begin();
   let nextContainer = null;
   let addedToScene = false;
   let previousContainer = null;
@@ -142,7 +143,7 @@ async function loadModel(lod) {
       undefined,
       ".glb",
     );
-    if (disposed || requestId !== modelLoadRequestId) {
+    if (disposed || !modelLoadRequests.isCurrent(requestId)) {
       nextContainer.dispose();
       return false;
     }
@@ -244,7 +245,7 @@ async function setLod(lod) {
 
   if (lod === currentLod && currentContainer) {
     // A same-LOD request also cancels any newer pending switch.
-    modelLoadRequestId++;
+    modelLoadRequests.invalidate();
     notify("lodChanged", { lod: currentLod });
     return true;
   }
@@ -275,6 +276,7 @@ function setActive(value) {
 function dispose() {
   if (disposed) return;
   disposed = true;
+  modelLoadRequests.invalidate();
   resizeObserver?.disconnect();
   resizeObserver = null;
   if (adaptiveLodTimer !== null) {
