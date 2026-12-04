@@ -3,7 +3,7 @@
 日期：2026-12-04  
 审查基线：main commit 7450dabb2341a9e4e5634ff0f5717048c4b4605b  
 工作分支：m6-5a-integration-review  
-状态：代码侧集成审查完成；未发现需要立即修改生产代码的确定性回归。M6-5A 不等于 M6-5 整体完成。
+状态：M6-5A 代码侧集成审查完成；审查发现独立 GLB 预览窗口的本地资源映射范围过宽，已在 M6-5B 首个增量中修复。M6-5A 不等于 M6-5 整体完成。
 
 ## 1. 审查范围与方法
 
@@ -62,7 +62,7 @@
 ### 2.5 WebView2 与 Babylon.js renderer
 
 - renderer 初始化前检查 WebView2 Runtime、本地 HTML/JS bundle 和 GLB 资产。
-- 页面与模型从本地虚拟主机读取；拒绝非本地导航，屏蔽新窗口，并通过资源 allowlist 限制当前模型请求。
+- 生产桌宠 renderer 通过本地虚拟主机和资源 allowlist 限制当前模型请求。审查还发现独立 GLB 预览窗口曾将整个 avatars 根目录映射给 WebView2，权限范围超过当前预览所需；已改为只映射选中角色的 GUID 目录，并通过 session 参数只允许读取精确的 model.glb 请求。预览窗口同时限制导航目标、屏蔽新窗口并过滤所有资源请求。
 - WebGL context lost 后暂停渲染并等待恢复；超过 8 秒恢复期限才触发 PNG 回退。
 - Dispose 会取消初始化与待处理 LOD 请求、停止 context recovery timer、解绑 WebView2 事件、请求 JS runtime dispose、停止并释放 WebView2 控件。
 - Babylon.js render-loop 只有在 host active、document visible、context 未丢失且 runtime 未 dispose 时运行。
@@ -102,14 +102,14 @@ CI 证明代码构建、自动化测试和打包资源检查通过，不证明�
 ### 结论
 
 - MainWindow、角色切换、身份/聊天绑定、托盘生命周期、WebView2/Babylon renderer 与 GLB 导入路径均已完成代码审查。
-- 未发现需要在本轮立即修改生产代码的确定性回归。
-- 本轮没有修改生产代码；变更仅用于同步验收状态与审查记录。
+- 发现并修复一项确定的本地文件访问范围问题：独立预览不再映射整个用户角色库，只映射当前角色目录，并只允许带当前窗口 session 的 model.glb 请求。
+- 本轮 M6-5B 首个代码增量修改了独立预览的资源隔离逻辑、Babylon 预览 URL 协议，并补充 allowlist 查询参数回归测试；没有改动正式桌宠主窗口渲染路径。
 - M6-5A 代码侧审查通过，但不代表 M6-5 整体完成。
 
 ### 保留的验证缺口
 
 1. WPF MainWindow 与 WebView2CompositionControl 缺少完整的自动化端到端 UI 测试。
-2. WebView2 renderer process failure、WebGL context loss 超时和初始化中断需要故障注入。
+2. WebView2 renderer process failure、WebGL context loss 超时和初始化中断需要故障注入。独立预览资源隔离修复已提交，仍需 CI 验证并在目标 Windows 上冒烟确认。
 3. 快速切换角色、旧异步回调、关闭窗口与退出时的 JS/WebView2 资源释放需要专项回归。
 4. M6-3A 的软提示确认、外链 GLB 拒绝和角色删除已有服务层自动化测试；导入窗口的真实交互、staging 清理异常和用户模型材质/动画显示仍缺少完整 UI/实机端到端覆盖。
 5. M6-3B 的强制 renderer failure、WebGL 恢复超时、损坏/删除当前 GLB 后重启回退仍需验证。
@@ -137,3 +137,20 @@ CI 证明代码构建、自动化测试和打包资源检查通过，不证明�
 - 用户确认软提示并成功导入后，staging 临时文件同样必须清理。
 
 这组断言验证服务层的拒绝、取消和成功三条退出路径，不替代 AvatarManagerWindow 的真实 WPF 对话框测试。对应 Windows CI 将在本 PR 最新提交上执行。
+
+
+## 8. M6-5B：独立预览资源隔离修复
+
+审查发现原 ThreeDPreviewWindow 将整个 LocalAppData 角色库目录映射到 desktop-pet-avatars.local，预览页面理论上可读取当前模型以外的本地角色文件。该范围大于单模型预览的最小权限需求。
+
+已实施的修复：
+
+- ThreeDPreviewWindow 通过 ImportedRuntimeModel.ResolveDirectory 校验路径后，只映射当前角色 GUID 目录。
+- 预览页不再接收 avatarId/model.glb 相对路径，而使用每个预览窗口随机生成的 session。
+- Babylon.js 只请求 desktop-pet-avatars.local/model.glb?session=<session>。
+- WebResourceRequested 使用 ImportedRuntimeModel.IsAllowedResource 过滤请求；其他角色目录、catalog.json、其他文件、外部主机、错误 session、额外 query 和 fragment 均拒绝。
+- NavigationStarting 仅允许本地 babylon-preview.html；NewWindowRequested 一律拦截。
+- 关闭预览窗口时解绑资源/导航/新窗口/导航完成/进程失败事件，再停止并释放 WebView2。
+- ImportedRuntimeModelTests 增加额外 query 和 fragment 拒绝断言。
+
+该修复不改变生产透明桌宠的 GLB 加载路径，也不影响 PNG 回退。当前改动等待 PR Windows CI；CI 通过后再进入其余 M6-5B 故障回归。
