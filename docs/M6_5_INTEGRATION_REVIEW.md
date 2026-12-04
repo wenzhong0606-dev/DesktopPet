@@ -211,3 +211,23 @@ M6-5C 决策完成。M6-5B 的故障与资源隔离回归仍须通过 CI 和适�
 - 合并前最新 PR Windows CI Run 47251933056 成功：455 .NET / 18 Node 测试通过；Debug/Release/Publish 成功，.NET 编译 0 warnings / 0 errors。合并后 main Windows CI Run 47252508194 也成功，并由工作流生成/提交更新后的 Babylon viewer 与 desktop-pet runtime bundles（viewer bundle commit 09561c7，runtime bundle commit 2f45bb6）。
 
 M6-5D 文档同步完成；M6-5 整体仍未关闭。M6-5B 剩余工作是生产 renderer 的 WebView2 进程失败、WebGL context-loss 超时、快速切换与退出释放等故障专项验证。没有执行的现场故障注入不标记为通过。
+
+
+## 12. M6-5 阶段结论（2026-12-04）
+
+**M6-5 按原定目标关闭，带有明确记录的非阻断遗留风险。**
+
+- M6-5A：整体集成代码审查完成；发现的预览本地文件映射范围问题已修复。
+- M6-5B：GLB 预览资源隔离、staging 清理、session URL 校验和预览失败释放已实现；Windows CI 通过。
+- M6-5C：决定保留 WPF + WebView2 + 本地 Babylon.js，不进行没有实测依据的原生渲染器重写。
+- M6-5D：验收状态、技术决策和遗留风险已同步到项目文档。
+- PR #2 和 PR #3 均已合并；M7-0 产品化盘点已进入 main。
+
+### 明确延期、不宣称通过的项目
+
+- 人为终止 WebView2 renderer process 后的实机恢复。
+- 人为触发 WebGL context-loss 且超过恢复期限的实机回退。
+- 当前 GLB 被外部删除/损坏后重启的现场验证。
+- M6-3A 导入窗口软提示确认、异常 staging 清理等完整 WPF 端到端操作。
+
+这些场景不属于已通过的测试；保留为 M7 期间的稳定性回归风险，不阻断 M6-5 的代码/架构审查收口。
