@@ -141,6 +141,7 @@ Imported images remain on this computer. They are not copied into the Git reposi
 - [M5 candidate freeze review](docs/M5_CANDIDATE_FREEZE_REVIEW.md)
 - [M5 voice acceptance matrix](docs/M5_FEATURE_ACCEPTANCE_MATRIX.md)
 - [M6 3D technical spike plan](docs/M6_3D_TECHNICAL_SPIKE.md)
+- [M7-5 target-device field acceptance checklist](docs/M7_5_FIELD_ACCEPTANCE_CHECKLIST.md)
 - [Visual specification](docs/VISUAL_SPECIFICATION.md)
 
 ## Scope discipline
