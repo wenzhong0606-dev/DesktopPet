@@ -462,6 +462,18 @@ public sealed class AvatarCatalogServiceTests
     }
 
     [TestMethod]
+    public void UpdateModelTransform_RejectsBuiltInAvatar()
+    {
+        var service = CreateService();
+        service.Load();
+
+        Assert.ThrowsException<InvalidOperationException>(() =>
+            service.UpdateModelTransform(
+                AvatarCatalogService.DefaultAvatarId,
+                new AvatarModelTransform { Scale = 1.5 }));
+    }
+
+    [TestMethod]
     public void Load_WhenPersistedModelTransformIsOutOfRange_ClampsToSafeBounds()
     {
         var avatarId = CreateModelBackedCatalog(new AvatarModelTransform
