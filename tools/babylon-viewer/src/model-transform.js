@@ -47,3 +47,10 @@ export function resolveModelTransformPosition(center, largestExtent, transform) 
     z: center.z + normalized.offsetZ * largestExtent,
   };
 }
+
+export function resolveModelTransformPivot(center) {
+  if (!center || ![center.x, center.y, center.z].every(Number.isFinite)) {
+    throw new RangeError("模型中心点无效，无法建立变换 pivot。");
+  }
+  return { x: -center.x, y: -center.y, z: -center.z };
+}
