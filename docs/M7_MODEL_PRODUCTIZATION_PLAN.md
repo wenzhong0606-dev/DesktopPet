@@ -2,7 +2,7 @@
 
 日期：2026-12-04  
 基线：main 1c7d0b0d8b48f4ef690d3aaabd95b64d1d3a03d4  
-状态：M7-0 盘点完成，M7-1 Schema v4、M7-2 预览 Transform 控件、M7-3 生产桌宠 Transform 接入均已合并并通过 Windows CI；M7-4 模型能力摘要与资源/动画信息展示已合并并通过 Windows CI；M7-5 兼容性与整体回归正在进行，实机验收边界单独保留。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
+状态：M7-0 盘点完成，M7-1 Schema v4、M7-2 预览 Transform 控件、M7-3 生产桌宠 Transform 接入均已合并并通过 Windows CI；M7-4 模型能力摘要与资源/动画信息展示已合并并通过 Windows CI；M7-5 兼容性与整体回归已合并并通过 Windows CI，实机验收边界单独保留。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
 
 ## 1. 当前已有能力
 
@@ -221,5 +221,5 @@ M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Wi
 ### 验收边界
 
 - M7-5 Windows CI Run 47293741889 已通过：473/473 .NET、35/35 Node；Babylon bundle、JavaScript/GLB、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET 编译警告/错误。
-- PR #10 已创建，待合并。自动化测试不等于真实 GLB 播放验收；真实用户模型的动画、skin、Morph 同时播放、预览保存后生产画面一致、重启恢复、离线切换、透明窗口观感和目标设备资源表现仍需实机确认。
+- PR #10 已合并（commit 8cd07d89）。Windows CI Run 47293741889 通过 473 .NET / 35 Node；自动化测试不等于真实 GLB 播放验收，真实用户模型的动画、skin、Morph 同时播放、预览保存后生产画面一致、重启恢复、离线切换、透明窗口观感和目标设备资源表现仍需实机确认。
 - 不要求用户上传日志或模型文件；未执行的现场项目继续标记为待验收，不虚报通过。
