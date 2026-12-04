@@ -186,3 +186,161 @@ test("bundled Bichon GLB animation tracks remain attached under the shared trans
     runtime.dispose();
   }
 });
+function createSkinMorphAnimationGlb() {
+  const binary = Buffer.alloc(172);
+  const writeFloats = (offset, values) => {
+    values.forEach((value, index) => binary.writeFloatLE(value, offset + index * 4));
+  };
+
+  writeFloats(0, [
+    -0.5, 0, 0,
+    0.5, 0, 0,
+    0, 1, 0,
+  ]);
+  [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0].forEach(
+    (value, index) => binary.writeUInt8(value, 36 + index),
+  );
+  writeFloats(48, [
+    1, 0, 0, 0,
+    1, 0, 0, 0,
+    1, 0, 0, 0,
+  ]);
+  writeFloats(96, [
+    0, 0, 0.1,
+    0, 0, 0.1,
+    0, 0, 0.1,
+  ]);
+  writeFloats(132, [0, 1]);
+  writeFloats(140, [
+    0, 0, 0, 1,
+    0, 0, 0.70710678, 0.70710678,
+  ]);
+
+  const gltf = {
+    asset: { version: "2.0", generator: "DesktopPet skin-morph-animation regression fixture" },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [
+      { name: "FixtureRoot", children: [1, 2] },
+      { name: "SkinnedMesh", mesh: 0, skin: 0 },
+      { name: "JointRoot", children: [3] },
+      { name: "JointTip", translation: [0, 1, 0] },
+    ],
+    skins: [{ name: "FixtureSkin", skeleton: 2, joints: [2, 3] }],
+    meshes: [{
+      name: "FixtureMesh",
+      weights: [0],
+      primitives: [{
+        attributes: { POSITION: 0, JOINTS_0: 1, WEIGHTS_0: 2 },
+        targets: [{ POSITION: 3 }],
+        mode: 4,
+      }],
+    }],
+    animations: [{
+      name: "JointSwing",
+      samplers: [{ input: 4, output: 5, interpolation: "LINEAR" }],
+      channels: [{ sampler: 0, target: { node: 3, path: "rotation" } }],
+    }],
+    buffers: [{ byteLength: binary.length }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 36, target: 34962 },
+      { buffer: 0, byteOffset: 36, byteLength: 12, target: 34962 },
+      { buffer: 0, byteOffset: 48, byteLength: 48, target: 34962 },
+      { buffer: 0, byteOffset: 96, byteLength: 36, target: 34962 },
+      { buffer: 0, byteOffset: 132, byteLength: 8 },
+      { buffer: 0, byteOffset: 140, byteLength: 32 },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [-0.5, 0, 0], max: [0.5, 1, 0] },
+      { bufferView: 1, componentType: 5121, count: 3, type: "VEC4" },
+      { bufferView: 2, componentType: 5126, count: 3, type: "VEC4" },
+      { bufferView: 3, componentType: 5126, count: 3, type: "VEC3" },
+      { bufferView: 4, componentType: 5126, count: 2, type: "SCALAR", min: [0], max: [1] },
+      { bufferView: 5, componentType: 5126, count: 2, type: "VEC4" },
+    ],
+  };
+
+  const json = Buffer.from(JSON.stringify(gltf), "utf8");
+  const jsonPadding = (4 - (json.length % 4)) % 4;
+  const binaryPadding = (4 - (binary.length % 4)) % 4;
+  const jsonChunk = Buffer.concat([json, Buffer.alloc(jsonPadding, 0x20)]);
+  const binaryChunk = Buffer.concat([binary, Buffer.alloc(binaryPadding)]);
+  const totalLength = 12 + 8 + jsonChunk.length + 8 + binaryChunk.length;
+  const glb = Buffer.alloc(totalLength);
+
+  glb.writeUInt32LE(0x46546c67, 0);
+  glb.writeUInt32LE(2, 4);
+  glb.writeUInt32LE(totalLength, 8);
+  glb.writeUInt32LE(jsonChunk.length, 12);
+  glb.writeUInt32LE(0x4e4f534a, 16);
+  jsonChunk.copy(glb, 20);
+  const binaryHeaderOffset = 20 + jsonChunk.length;
+  glb.writeUInt32LE(binaryChunk.length, binaryHeaderOffset);
+  glb.writeUInt32LE(0x004e4942, binaryHeaderOffset + 4);
+  binaryChunk.copy(glb, binaryHeaderOffset + 8);
+  return glb;
+}
+
+test("GLB skin, joint animation and Morph targets survive the shared transform hierarchy", async () => {
+  const runtime = createScene();
+  let container = null;
+  let hierarchy = null;
+  try {
+    const glb = createSkinMorphAnimationGlb();
+    const dataUrl = `data:application/octet-stream;base64,${glb.toString("base64")}`;
+    container = await SceneLoader.LoadAssetContainerAsync("", dataUrl, runtime.scene, undefined, ".glb");
+    container.addAllToScene();
+    const camera = new FreeCamera("skin-morph-smoke-camera", new Vector3(0, 1, -5), runtime.scene);
+    camera.setTarget(Vector3.Zero());
+    runtime.scene.activeCamera = camera;
+
+    assert.equal(container.skeletons.length, 1);
+    assert.equal(container.skeletons[0].bones.length, 2);
+    assert.equal(container.animationGroups.length, 1);
+    assert.equal(container.animationGroups[0].name, "JointSwing");
+
+    const skinnedMesh = container.meshes.find((mesh) => mesh.skeleton);
+    assert.ok(skinnedMesh);
+    assert.ok(skinnedMesh.morphTargetManager);
+    assert.equal(skinnedMesh.morphTargetManager.numTargets, 1);
+
+    const rootNode = container.rootNodes[0];
+    const jointTargets = container.animationGroups[0].targetedAnimations.map(({ target }) => target);
+    assert.ok(jointTargets.some((target) => target.name === "JointTip"));
+
+    hierarchy = attachModelTransformRoot(
+      container,
+      runtime.scene,
+      { center: new Vector3(0, 0.5, 0), largestExtent: 1 },
+    );
+    assert.equal(rootNode.parent, hierarchy.pivot);
+    for (const target of jointTargets) {
+      let ancestor = target;
+      while (ancestor && ancestor !== hierarchy.pivot) ancestor = ancestor.parent;
+      assert.equal(ancestor, hierarchy.pivot);
+    }
+
+    applyModelTransformToRoot(hierarchy.root, {
+      center: new Vector3(0, 0.5, 0),
+      largestExtent: 1,
+    }, {
+      scale: 1.1,
+      offsetX: 0.1,
+      offsetY: 0,
+      offsetZ: 0,
+      rotationYDegrees: 15,
+    });
+    container.animationGroups[0].start(true);
+    runtime.scene.render();
+
+    assert.equal(container.animationGroups[0].isStarted, true);
+    assert.equal(skinnedMesh.skeleton, container.skeletons[0]);
+    assert.equal(skinnedMesh.morphTargetManager.numTargets, 1);
+  } finally {
+    if (container && hierarchy) {
+      disposeModelTransformRoot(hierarchy.root, hierarchy.pivot, container);
+    }
+    container?.dispose();
+    runtime.dispose();
+  }
+});
