@@ -21,8 +21,9 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 
 ## 2. 数据模型与兼容策略（M8-1）
 
-- AvatarProfile 新增 AvatarRigProfile，包含 IdleClip、GreetingClip、HappyClip、ExcitedClip、SleepyClip。
+- AvatarProfile 新增 AvatarRigProfile，包含 IdleAnimationGroup、GreetingAnimationGroup、HappyAnimationGroup、ExcitedAnimationGroup、SleepyAnimationGroup。
 - 空字符串表示未映射；v4 → v5 迁移创建空映射，不猜测用户模型中的动画命名。
+- M8-1 当前已实现数据类、长度/控制字符校验、持久化更新方法和 v4 → v5 默认迁移；新增迁移、双角色隔离、无效输入及内置角色保护测试。Windows CI 尚待执行。
 - 所有映射都按 GLB 中实际 animation group 名称精确匹配；运行时遇到缺失/过期名称时安全回退，不导致模型加载失败。
 - 只允许用户导入的 GLB 角色编辑 Rig Profile；图片-only 和内置比熊不写入用户 Rig Profile。
 - UpdateRigProfile 校验输入长度、空值和角色类型，并保证角色之间配置隔离。
@@ -68,3 +69,12 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 3. M8-2：预览映射 UI、试听、保存/取消。
 4. M8-3：生产行为状态驱动与安全回退。
 5. M8-4：兼容性回归、Windows CI 与实机验收边界收口。
+
+
+## M8 当前实施状态（2026-12-04）
+
+- M8-0 现状盘点与范围冻结完成。
+- M8-1 schema v5 数据层已进入实现：AvatarRigProfile 五状态映射、每角色持久化、v4 → v5 空映射迁移、最多 128 字符且拒绝控制字符。
+- UpdateRigProfile 仅允许用户导入的 GLB 角色；图片角色与内置比熊不允许写入映射。
+- 当前代码预期 .NET 测试基线为 482；最终以 Windows CI 实际结果为准。尚未接入预览 UI 和生产动画播放，不宣称 M8-1 已验收。
+- 下一步：完成 schema/validator 回归，随后 M8-2 预览动作映射 UI。
