@@ -507,6 +507,19 @@ public sealed class AvatarCatalogServiceTests
     }
 
     [TestMethod]
+    public void UpdateRigProfile_RejectsImageOnlyAvatar()
+    {
+        var service = CreateService();
+        service.Load();
+        var sourcePath = Path.Combine(_testDirectory, "image-only.png");
+        File.WriteAllBytes(sourcePath, Convert.FromBase64String(OnePixelPngBase64));
+        var imported = service.ImportImage(sourcePath, "图片角色", "custom");
+
+        Assert.ThrowsException<InvalidOperationException>(() =>
+            service.UpdateRigProfile(imported.Id, new AvatarRigProfile { IdleAnimationGroup = "Idle" }));
+    }
+
+    [TestMethod]
     public void Load_WhenPersistedRigProfileContainsInvalidNames_SanitizesThem()
     {
         var avatarId = CreateModelBackedCatalog();
