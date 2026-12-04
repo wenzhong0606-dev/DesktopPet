@@ -156,25 +156,30 @@ public partial class ThreeDPreviewWindow : Window
         PopulateRigProfileCombo(SleepyAnimationComboBox, _initialRigProfile.SleepyAnimationGroup);
         _updatingRigProfileControls = false;
 
-        var savedMappings = new[]
+        UpdateRigProfileStatus();
+        UpdateRigProfilePreviewButtons();
+    }
+
+    private void UpdateRigProfileStatus()
+    {
+        var selectedMappings = new[]
         {
-            _initialRigProfile.IdleAnimationGroup,
-            _initialRigProfile.GreetingAnimationGroup,
-            _initialRigProfile.HappyAnimationGroup,
-            _initialRigProfile.ExcitedAnimationGroup,
-            _initialRigProfile.SleepyAnimationGroup
+            ReadSelectedAnimationGroup(IdleAnimationComboBox),
+            ReadSelectedAnimationGroup(GreetingAnimationComboBox),
+            ReadSelectedAnimationGroup(HappyAnimationComboBox),
+            ReadSelectedAnimationGroup(ExcitedAnimationComboBox),
+            ReadSelectedAnimationGroup(SleepyAnimationComboBox)
         }.Where(name => !string.IsNullOrWhiteSpace(name)).ToArray();
-        var missing = savedMappings
+        var missing = selectedMappings
             .Where(name => !_availableAnimationGroups.Contains(name, StringComparer.Ordinal))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
         RigProfileStatusText.Text = missing.Length > 0
-            ? "检测到已保存但当前模型不存在的映射（以红色保留，不会自动清除）：" + string.Join("、", missing)
+            ? "当前选择中有模型不存在的旧映射（以红色保留，不会自动清除）：" + string.Join("、", missing)
             : _availableAnimationGroups.Length == 0
                 ? "此模型没有动画组；可以清除旧映射，生产角色将保持静止。"
                 : $"检测到 {_availableAnimationGroups.Length} 个动画组。选择后可试听；未映射状态不会被自动猜测。";
-        UpdateRigProfilePreviewButtons();
     }
 
     private void SetRigProfileControlsEnabled(bool enabled)
@@ -209,7 +214,10 @@ public partial class ThreeDPreviewWindow : Window
     private void RigProfileSelection_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!_updatingRigProfileControls)
+        {
+            UpdateRigProfileStatus();
             UpdateRigProfilePreviewButtons();
+        }
     }
 
     private async void PreviewRigProfileAnimation_Click(object sender, RoutedEventArgs e)
