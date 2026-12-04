@@ -220,7 +220,7 @@ M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Wi
 
 ### 验收边界
 
-- M7-5 PR #10 已合并（merge commit 8cd07d89）。Windows CI Run 47293741889 与 main push Run 47294706817 均通过：473/473 .NET、35/35 Node；Babylon bundle、JavaScript/GLB、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET 编译警告/错误。
+- M7-5 PR #10 已合并（merge commit 8cd07d89）；补充真实 GLB 动画加载 smoke test 的 PR #12 也已合并（merge commit b04250e3）。PR #10 Windows CI Run 47293741889 与 main push Run 47294706817 通过 473 .NET / 35 Node；PR #12 Windows CI Run 47297165938 通过 473 .NET / 36 Node；Debug/Release/Publish 全部通过，0 .NET 编译警告/错误。
 - 自动化测试不等于真实 GLB 播放验收；真实用户模型的动画、skin、Morph 同时播放、预览保存后生产画面一致、重启恢复、离线切换、透明窗口观感和目标设备资源表现仍需实机确认。
 - 不要求用户上传日志或模型文件；未执行的现场项目继续标记为待验收，不虚报通过。
 
@@ -232,3 +232,12 @@ M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Wi
 - PR #10 已合并；merge commit 8cd07d899da9b67fc2ecb683fc6f2cdcd0fd07cc。
 - 合并前 Windows CI Run 47293741889、合并后 main Run 47294706817 均通过 473 .NET / 35 Node；Debug/Release/Publish、Babylon bundle、GLB 检查、WebView2 target framework 均通过，0 .NET warnings/errors。
 - 未完成的现场验收：真实用户 GLB 的 animation + skin + Morph 联合播放；预览保存与生产显示一致性；应用重启后 Transform 恢复；断网与 PNG fallback；透明窗口观感及目标设备资源/帧率。以上均保留为待现场验收，不从 CI 推断通过。
+
+### M7-5 真实 GLB 动画加载补充验证（2026-12-04）
+
+- PR #12 已合并（merge commit b04250e3）。
+- 新增 Node/Babylon NullEngine 测试，从仓库 assets/3d/bichon-companion.glb 读取真实 GLB，并通过 Babylon glTF Loader 导入 AssetContainer。
+- 测试验证真实动画组 “Gentle idle and tail wag” 与两个 targeted animation targets 保留在共享 Transform pivot 子树内；模型实例 Transform 应用后动画组可以启动并推进一次 Scene render。
+- GLTF Loader 会创建包装 root；测试按真实 parent ancestry 检查动画目标归属，而不假设 animation target 就是 container.rootNodes[0]。
+- PR #12 Windows CI Run 47297165938 通过 473 .NET / 36 Node，Debug/Release/Publish、bundle、GLB 检查全部通过，0 .NET warnings/errors。
+- 仓库内 Bichon GLB 只有 animation，不包含 skin 或 Morph targets；因此本测试不能替代用户 GLB 的 skin/Morph 联合播放现场验收。
