@@ -56,6 +56,11 @@ public partial class ThreeDPreviewWindow : Window
 
         TransformPanel.Visibility = Visibility.Visible;
         TransformColumn.Width = new GridLength(300);
+        ScaleSlider.ValueChanged += TransformSlider_ValueChanged;
+        OffsetXSlider.ValueChanged += TransformSlider_ValueChanged;
+        OffsetYSlider.ValueChanged += TransformSlider_ValueChanged;
+        OffsetZSlider.ValueChanged += TransformSlider_ValueChanged;
+        RotationYSlider.ValueChanged += TransformSlider_ValueChanged;
         var profile = _catalog!.GetAvatar(_avatarId!);
         var transform = AvatarModelTransformValidator.NormalizeOrDefault(profile?.ModelTransform);
         _updatingTransformControls = true;
