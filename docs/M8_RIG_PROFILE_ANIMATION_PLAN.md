@@ -23,7 +23,7 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 
 - AvatarProfile 新增 AvatarRigProfile，包含 IdleAnimationGroup、GreetingAnimationGroup、HappyAnimationGroup、ExcitedAnimationGroup、SleepyAnimationGroup。
 - 空字符串表示未映射；v4 → v5 迁移创建空映射，不猜测用户模型中的动画命名。
-- M8-1 当前已实现数据类、长度/控制字符校验、持久化更新方法和 v4 → v5 默认迁移；新增迁移、双角色隔离、无效输入及内置角色保护测试。Windows CI 尚待执行。
+- M8-1 已实现数据类、长度/控制字符校验、持久化更新方法和 v4 → v5 默认迁移；迁移、双角色隔离、无效输入及内置角色保护测试均已通过 Windows CI。PR #17 已合并。
 - 所有映射都按 GLB 中实际 animation group 名称精确匹配；运行时遇到缺失/过期名称时安全回退，不导致模型加载失败。
 - 只允许用户导入的 GLB 角色编辑 Rig Profile；图片-only 和内置比熊不写入用户 Rig Profile。
 - UpdateRigProfile 校验输入长度、空值和角色类型，并保证角色之间配置隔离。
@@ -76,6 +76,6 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 - M8-0 现状盘点与范围冻结完成。
 - M8-1 schema v5 数据层已进入实现：AvatarRigProfile 五状态映射、每角色持久化、v4 → v5 空映射迁移、最多 128 字符且拒绝控制字符。
 - UpdateRigProfile 仅允许用户导入的 GLB 角色；图片角色与内置比熊不允许写入映射。
-- Windows CI Run 47299226100 与最新 PR Run 47299740368 均通过；最新结果为 483/483 .NET、37/37 Node，Babylon bundle、JavaScript/GLB、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET warnings/errors。
-- PR #15 的 schema/validator 实现与自动化回归已完成，当前只待同步 M7-5 最新 main 文档变更并合并。预览映射 UI 和生产动画播放尚未接入。
-- 下一步：合并 M8-1 后开始 M8-2 预览动作映射 UI、试听、保存/取消。
+- PR #17 已合并（commit d79a6c75）。Windows CI Run 47303863158 通过 483/483 .NET、37/37 Node；Babylon bundle、JavaScript/GLB、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET warnings/errors。
+- M8-1 schema/validator 数据层已完成；预览映射 UI 和生产动画播放尚未接入。
+- 下一步：M8-2 预览动作映射 UI、试听、保存/取消。
