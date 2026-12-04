@@ -480,3 +480,10 @@ M6-5D documentation synchronization was merged to main in PR #2 on 2026-12-04. M
 M6-5 已按原定综合回归与技术选型目标关闭。保留的未执行项目包括人为 WebView2 进程终止、强制 WebGL context-loss 超时和损坏/删除 GLB 重启恢复；这些明确作为后续稳定性风险，不被记为通过。
 
 M7-0 模型产品化盘点已通过 PR #3 合并到 main（81c3d4069d25142778bb454efabc0cfcc50010bf）。现有 GLB 导入、资源检查、本地预览、生产显示和授权说明已实现；下一项 M7-1 将增加每角色持久化 ModelTransform（均匀缩放、位置偏移、Y 轴朝向），通过 schema v3 → v4 迁移保持历史角色数据。
+
+
+## 18. M7-1 数据层交付（2026-12-04）
+
+M7-1 已通过 PR #4 合并到 main（cd7ab36a3ba99e8013db0d418d8e9cc527269ecf）。AvatarProfile schema v3 → v4，新增 per-avatar ModelTransform，支持严格输入校验和旧数据安全归一化。Windows CI Run 47255028314：464 .NET / 18 Node 测试通过，Debug/Release/Publish 成功，0 .NET warnings/errors。
+
+下一项 M7-2 为独立预览中的实时模型变换控制；M7-3 再将同一变换应用到生产透明桌宠。
