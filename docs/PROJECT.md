@@ -312,4 +312,4 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - M7-4 正在实现独立 GLB 预览中的模型能力摘要：静态 GLB 结构、动画/通道、骨骼/关节、Morph、图像和估算资源占用。
 - Babylon runtime 在模型加载成功后上报网格、顶点、三角面、材质、纹理和动画组名称；共享 MorphTargetManager 只计数一次。
 - 资源估算明确标记为静态估算而非实测显存；运行时能力数据只描述 Babylon 当前加载模型。
-- 新增 .NET formatter 测试与 Node runtime diagnostics 测试；M7-4 当前待 Windows CI，未标记实机验收通过。
+- 新增 .NET formatter 测试与 Node runtime diagnostics 测试。Windows CI Run 47291467953 通过 472 .NET / 31 Node 测试，Debug/Release/Publish 与资源检查全部通过，0 .NET warnings/errors。PR #9 待合并；真实 GLB UI 与资源估算现场验收仍未执行。
