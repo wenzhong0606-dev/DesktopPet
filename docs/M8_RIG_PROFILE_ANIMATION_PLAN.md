@@ -74,12 +74,11 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 ## M8 当前实施状态（2026-12-04）
 
 - M8-0 现状盘点与范围冻结完成。
-- M8-1 schema v5 数据层已进入实现：AvatarRigProfile 五状态映射、每角色持久化、v4 → v5 空映射迁移、最多 128 字符且拒绝控制字符。
-- UpdateRigProfile 仅允许用户导入的 GLB 角色；图片角色与内置比熊不允许写入映射。
-- PR #17 已合并（commit d79a6c75）。Windows CI Run 47303863158 通过 483/483 .NET、37/37 Node；Babylon bundle、JavaScript/GLB、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET warnings/errors。
-- M8-1 schema/validator 数据层已完成；预览映射 UI 和生产动画播放尚未接入。
-- 下一步：M8-2 预览动作映射 UI、试听、保存/取消。
-
+- M8-1 AvatarRigProfile schema v5 数据层已合并（PR #17，commit d79a6c75）；v4 → v5 空映射迁移和角色/validator 测试通过。
+- M8-2 预览动作映射 UI、试听、缺失映射保留与 Transform/Rig Profile 原子保存已合并（PR #18，commit 580e7e75）。
+- Windows CI：M8-1 Run 47303863158 通过 483 .NET / 37 Node；M8-2 Run 47306572151 通过 487 .NET / 37 Node，Debug/Release/Publish 全部通过，0 warnings/errors。
+- M8-3 生产桌宠行为状态驱动尚未接入；目标 Windows 设备上的真实用户 GLB 试听、重启恢复和生产动画播放仍需现场验收。
+- 下一步：M8-3 将 PetBehaviorEngine 当前状态发送到生产 Babylon runtime，按每角色 Rig Profile 播放对应动画，并实现安全回退、循环/单次策略、LOD 重载与快速状态变化保护。
 
 ## M8-2 当前实施结果（2026-12-04）
 
