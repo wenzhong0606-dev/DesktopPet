@@ -226,24 +226,22 @@ async function loadModelFromSource(rootUrl, fileName, label) {
   }
 }
 
-async function loadImportedModel(relativePath) {
-  if (!/^[0-9a-f]{32}\/model\.glb$/i.test(relativePath)) {
-    throw new Error("导入模型相对路径不符合本地角色库格式。");
+async function loadImportedModel(session) {
+  if (!/^[0-9a-f]{32}$/i.test(session)) {
+    throw new Error("导入模型会话标识无效。");
   }
 
-  const avatarId = relativePath.split("/")[0];
   importedModelMode = true;
   lod0Button.hidden = true;
   lod1Button.hidden = true;
 
   const loaded = await loadModelFromSource(
-    "https://desktop-pet-avatars.local/" + avatarId + "/",
-    "model.glb",
+    "https://desktop-pet-avatars.local/",
+    "model.glb?session=" + session,
     "imported",
   );
   if (!loaded) throw new Error("Babylon.js 无法加载该 GLB 模型。");
 }
-
 function updateDiagnostics() {
   if (!scene || !engine || !currentContainer) return;
   const activeMeshes = scene.getActiveMeshes().length;
@@ -365,9 +363,15 @@ async function start() {
       dispose,
     };
 
-    const requestedModel = new URLSearchParams(window.location.search).get("model");
-    if (requestedModel) await loadImportedModel(requestedModel);
-    else await loadModel("lod0");
+    const query = new URLSearchParams(window.location.search);
+    const requestedModel = query.get("model");
+    if (requestedModel === "imported") {
+      await loadImportedModel(query.get("session") ?? "");
+    } else if (requestedModel !== null) {
+      throw new Error("预览页面收到不支持的模型请求。");
+    } else {
+      await loadModel("lod0");
+    }
   } catch (error) {
     setLoading(true, error instanceof Error ? error.message : String(error));
     setStatus("WebGL2 / Babylon.js 初始化失败。", true);
