@@ -58,7 +58,7 @@
                        FontWeight="SemiBold" />
             <TextBlock Text="只调整模型实例，不会重写原始 GLB。位置单位按模型最大包围盒尺寸归一化。"
                        Margin="0,7,0,16"
-                       Foreground="#FF9EAF C3"
+                       Foreground="#FF9EAFC3"
                        TextWrapping="Wrap"
                        FontSize="11" />
 
