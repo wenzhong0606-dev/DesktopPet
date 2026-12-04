@@ -67,7 +67,7 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
               <Slider x:Name="ScaleSlider" Minimum="0.1" Maximum="10" Value="1"
                       SmallChange="0.05" LargeChange="0.25" TickFrequency="0.05"
-                      ValueChanged="TransformSlider_ValueChanged" />
+                       />
               <TextBlock x:Name="ScaleValueText" Grid.Column="1" Text="1.00×"
                          Foreground="#FFB9C4D2" TextAlignment="Right" VerticalAlignment="Center" />
             </Grid>
@@ -77,7 +77,7 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
               <Slider x:Name="OffsetXSlider" Minimum="-2" Maximum="2" Value="0"
                       SmallChange="0.01" LargeChange="0.1" TickFrequency="0.1"
-                      ValueChanged="TransformSlider_ValueChanged" />
+                       />
               <TextBlock x:Name="OffsetXValueText" Grid.Column="1" Text="0.00"
                          Foreground="#FFB9C4D2" TextAlignment="Right" VerticalAlignment="Center" />
             </Grid>
@@ -87,7 +87,7 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
               <Slider x:Name="OffsetYSlider" Minimum="-2" Maximum="2" Value="0"
                       SmallChange="0.01" LargeChange="0.1" TickFrequency="0.1"
-                      ValueChanged="TransformSlider_ValueChanged" />
+                       />
               <TextBlock x:Name="OffsetYValueText" Grid.Column="1" Text="0.00"
                          Foreground="#FFB9C4D2" TextAlignment="Right" VerticalAlignment="Center" />
             </Grid>
@@ -97,7 +97,7 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
               <Slider x:Name="OffsetZSlider" Minimum="-2" Maximum="2" Value="0"
                       SmallChange="0.01" LargeChange="0.1" TickFrequency="0.1"
-                      ValueChanged="TransformSlider_ValueChanged" />
+                       />
               <TextBlock x:Name="OffsetZValueText" Grid.Column="1" Text="0.00"
                          Foreground="#FFB9C4D2" TextAlignment="Right" VerticalAlignment="Center" />
             </Grid>
@@ -107,7 +107,7 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="48" /></Grid.ColumnDefinitions>
               <Slider x:Name="RotationYSlider" Minimum="-180" Maximum="180" Value="0"
                       SmallChange="1" LargeChange="15" TickFrequency="15"
-                      ValueChanged="TransformSlider_ValueChanged" />
+                       />
               <TextBlock x:Name="RotationYValueText" Grid.Column="1" Text="0°"
                          Foreground="#FFB9C4D2" TextAlignment="Right" VerticalAlignment="Center" />
             </Grid>
