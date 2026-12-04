@@ -464,7 +464,9 @@ async function start() {
     if (importedModelRequest) await loadImportedModel(importedModelRequest);
     else await loadModel("lod0");
   } catch (error) {
-    setLoading(true, error instanceof Error ? error.message : String(error));
+    const message = error instanceof Error ? error.message : String(error);
+    notify("modelLoadFailed", { message });
+    setLoading(true, message);
     setStatus("WebGL2 / Babylon.js 初始化失败。", true);
   }
 }
