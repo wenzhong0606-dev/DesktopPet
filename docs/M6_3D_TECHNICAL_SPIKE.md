@@ -232,4 +232,13 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/Web
 - 用户确认冷启动、静置、旋转/拖动、隐藏/恢复、内置/图片/用户 GLB/PNG 切换、断网启动与模型切换、PNG/3D 对比测试通过。
 - M6-4 正式按用户决定关闭。独立 GPU 显存对比不适用；未单独归档集成显卡专用/共享内存截图。
 - M6-5A 代码审查覆盖 MainWindow 初始化与回退、角色切换/删除、CompanionIdentity 绑定、托盘隐藏/恢复、显式退出、WebView2 资源限制与 renderer teardown、Babylon render-loop 和模型加载生命周期。
-- 当前 M6-5A 没有发现足以支持直接修改生产代码的确定性缺陷；现有自动化测试与 CI 通过。WPF/WebView2 端到端自动化、渲染进程失败和 context-loss 故障注入仍是 M6-5B 的重点。
+- M6-5A 审查发现独立 GLB 预览曾映射整个 avatars 根目录；M6-5B 已将其收紧为当前角色 GUID 目录和 session-scoped model.glb allowlist，并增加查询参数拒绝测试。该修复等待当前 PR Windows CI 验证。WPF/WebView2 端到端自动化、渲染进程失败和 context-loss 故障注入仍是后续重点。
+
+
+## 23. M6-5B 独立 GLB 预览资源隔离（2026-12-04）
+
+- 代码审查发现独立预览窗口把整个 avatars 根目录映射给 WebView2，存在超出单模型预览所需范围的本地文件访问权限。
+- 已修改 ThreeDPreviewWindow：仅映射所选 GUID 角色目录；增加 WebResourceRequested allowlist；每窗口使用随机 session，只允许精确的 /model.glb?session=... 请求；限制页面导航并拦截新窗口。
+- Babylon preview viewer 改用 model=imported + session 参数，不再在 URL 中暴露整个角色库的相对路径。
+- ImportedRuntimeModelTests 增加额外 query 和 fragment 拒绝断言。
+- 该修复不改变生产 MainWindow 的 GLB renderer 或 PNG 回退路径；等待当前 PR Windows CI 验证。
