@@ -241,7 +241,7 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/Web
 - 已修改 ThreeDPreviewWindow：仅映射所选 GUID 角色目录；增加 WebResourceRequested allowlist；每窗口使用随机 session，只允许精确的 /model.glb?session=... 请求；限制页面导航并拦截新窗口。
 - Babylon preview viewer 改用 model=imported + session 参数，不再在 URL 中暴露整个角色库的相对路径。
 - ImportedRuntimeModelTests 增加额外 query 和 fragment 拒绝断言。
-- 该修复不改变生产 MainWindow 的 GLB renderer 或 PNG 回退路径。Windows CI Run 47251454667 与合并前最新 PR Run 47251933056 均已通过：455 .NET / 18 Node 测试通过，Debug/Release/Publish 成功，.NET 编译 0 warnings / 0 errors。PR #2 已 squash merge，merge commit fbf6f33f7aa45cf6e5bafb684a3c85db4df1d380。
+- 该修复不改变生产 MainWindow 的 GLB renderer 或 PNG 回退路径。Windows CI Run 47251454667 与合并前最新 PR Run 47251933056 与合并后 main Run 47252508194 均已通过：455 .NET / 18 Node 测试通过，Debug/Release/Publish 成功，.NET 编译 0 warnings / 0 errors。main 工作流已生成并提交 Babylon viewer bundle（09561c7）和 desktop-pet runtime bundle（2f45bb6）。PR #2 squash merge commit 为 fbf6f33f7aa45cf6e5bafb684a3c85db4df1d380。
 
 
 ## 24. M6-5C 渲染器技术选型结论（2026-12-04）
