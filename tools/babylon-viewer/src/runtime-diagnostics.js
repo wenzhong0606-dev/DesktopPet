@@ -17,16 +17,19 @@ export function collectRuntimeDiagnostics({
 }) {
   const meshes = container?.meshes ?? [];
   const skeletons = container?.skeletons ?? [];
+  const asCount = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
   const morphTargetManagers = new Set(
-    meshes.map((mesh) => mesh.morphTargetManager).filter(Boolean),
+    meshes.map((mesh) => mesh?.morphTargetManager).filter(Boolean),
   );
   const morphTargetCount = [...morphTargetManagers].reduce(
-    (total, manager) => total + (manager.numTargets ?? 0),
+    (total, manager) => total + asCount(manager?.numTargets),
     0,
   );
-  const animationNames = container?.animationGroups?.map((group) => group.name) ?? [];
+  const animationNames = (container?.animationGroups ?? [])
+    .map((group) => group?.name)
+    .filter((name) => typeof name === "string" && name.length > 0);
   const skinCount = skeletons.length;
-  const jointCount = skeletons.reduce((total, skeleton) => total + (skeleton.bones?.length ?? 0), 0);
+  const jointCount = skeletons.reduce((total, skeleton) => total + asCount(skeleton?.bones?.length), 0);
   const hasAnimations = animationNames.length > 0;
   const hasSkin = skinCount > 0;
   const hasMorphTargets = morphTargetCount > 0;
