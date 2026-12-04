@@ -15,7 +15,7 @@ AI Desktop Companion is a Windows desktop companion platform developed in small,
 - **M4-C — Proactive care:** implemented with shared delivery limits and local pause/resume.
 - **M4 — AI text, local memory, personality growth and proactive care:** implemented; M4 environment and provider acceptance items remain explicitly deferred in the M4 review documents.
 - **M5 — Voice interaction:** code candidate complete; latest CI passed 393/393 tests. Real Windows microphone/speaker, Beijing cloud accounts, mainland network and provider privacy acceptance remain deferred. Cloud ASR/TTS stay disabled by default.
-- **M6 — Single-character 3D integration:** M6-2C is user-accepted; M6-3A GLB import/resource validation, M6-3B production GLB integration and M6-3C compatibility checks are implemented with Windows CI coverage. The user confirmed M6-4 target-device performance and long-running acceptance on 2026-12-04 (device has no discrete GPU; no extra evidence upload required). M6-5 consolidated integration regression and technical review is now in progress.
+- **M6 — Single-character 3D integration:** M6-2C and M6-4 are user-accepted; M6-3A/B/C code and CI coverage are complete; M6-5 integration review and renderer selection are closed. Explicitly deferred WebView2/WebGL fault-injection scenarios remain documented as non-passed stability risks.
 
 ## Technology
 
@@ -151,3 +151,11 @@ M3-A/M3-B provide local behavior and per-avatar persona templates; M3-C adds per
 ## Current M6 status (2026-12-04)
 
 M6-4 has been accepted by the user on the target Windows device. M6-5 is the active milestone: integrated regression review first, then fault/recovery checks, renderer decision, and documentation closeout. M6 is not yet declared complete.
+
+
+## Current M7 status (2026-12-04)
+
+- M7-0 productization audit completed.
+- M7-1 per-avatar ModelTransform persistence merged (schema v4; 464 .NET / 18 Node tests passed).
+- M7-2 independent preview transform controls are in implementation and Windows CI validation: live uniform scale, normalized XYZ offset, Y-axis rotation, reset-to-auto-fit, save and cancel. Original GLB files remain unchanged.
+- M7-3 will apply the same saved transform to the production transparent desktop pet. No M7-2 real-device acceptance is claimed yet.
