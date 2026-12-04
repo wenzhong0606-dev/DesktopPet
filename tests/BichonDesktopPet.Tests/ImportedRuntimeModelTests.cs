@@ -18,6 +18,8 @@ public sealed class ImportedRuntimeModelTests
         Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource(model, null));
         Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource(model, Guid.NewGuid().ToString("N")));
         Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource("https://desktop-pet-avatars.local/model.glb", session));
+        Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource(model + "&other=1", session));
+        Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource(model + "#fragment", session));
         Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource("https://desktop-pet-avatars.local/catalog.json", session));
         Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource("https://desktop-pet-avatars.local/other/model.glb?session=" + session, session));
         Assert.IsFalse(ImportedRuntimeModel.IsAllowedResource("https://desktop-pet-avatars.local.evil.example/model.glb?session=" + session, session));
