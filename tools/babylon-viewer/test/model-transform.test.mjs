@@ -40,3 +40,12 @@ test("rejects invalid model bounds before applying normalized offsets", () => {
   assert.throws(() => resolveModelTransformPosition({ x: 0, y: 0, z: 0 }, 0, DEFAULT_MODEL_TRANSFORM));
   assert.throws(() => resolveModelTransformPosition({ x: Number.NaN, y: 0, z: 0 }, 1, DEFAULT_MODEL_TRANSFORM));
 });
+
+test("centered pivot cancels the model bounds center before user transforms", () => {
+  const center = { x: 1.25, y: -2, z: 3.5 };
+  const pivot = resolveModelTransformPivot(center);
+  assert.deepEqual(
+    { x: center.x + pivot.x, y: center.y + pivot.y, z: center.z + pivot.z },
+    { x: 0, y: 0, z: 0 },
+  );
+});
