@@ -339,7 +339,7 @@ public partial class ThreeDPreviewWindow : Window
                     : null;
                 RuntimeStatusText.Text = "模型加载失败，无法调整 Transform。" +
                     (string.IsNullOrWhiteSpace(message) ? string.Empty : Environment.NewLine + message);
-                ModelCapabilitiesText.Text = FormatModelCapabilities(null) +
+                ModelCapabilitiesText.Text = ModelCapabilitySummaryFormatter.Format(_glbInspection, null) +
                     Environment.NewLine + "运行时加载失败；以上仅为 GLB 结构检查结果。";
             }
         }
