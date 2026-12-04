@@ -15,6 +15,7 @@ import { resolveImportedModelRequest } from "./imported-model-routing.js";
 import {
   DEFAULT_MODEL_TRANSFORM,
   normalizeModelTransform,
+  resolveModelTransformPivot,
   resolveModelTransformPosition,
 } from "./model-transform.js";
 
@@ -111,7 +112,8 @@ function attachModelTransformRoot(container) {
     root = new TransformNode("desktop-pet-model-transform", scene);
     pivot = new TransformNode("desktop-pet-model-pivot", scene);
     root.position.copyFrom(bounds.center);
-    pivot.position.copyFromFloats(-bounds.center.x, -bounds.center.y, -bounds.center.z);
+    const pivotPosition = resolveModelTransformPivot(bounds.center);
+    pivot.position.copyFromFloats(pivotPosition.x, pivotPosition.y, pivotPosition.z);
     pivot.parent = root;
 
     // Keep every GLTF node's authored local transform intact. The extra pivot
