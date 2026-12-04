@@ -357,7 +357,7 @@ public sealed class AvatarCatalogServiceTests
         var legacyCatalog = new
         {
             SchemaVersion = 3,
-            Avatars = new[]
+            Avatars = new object[]
             {
                 new
                 {
