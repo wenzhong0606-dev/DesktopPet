@@ -153,7 +153,7 @@ CI 证明代码构建、自动化测试和打包资源检查通过，不证明�
 - 关闭预览窗口时解绑资源/导航/新窗口/导航完成/进程失败事件，再停止并释放 WebView2；导航失败、渲染进程失败或初始化异常时也会立即隐藏并释放预览 renderer。
 - ImportedRuntimeModelTests 增加额外 query 和 fragment 拒绝断言；新增 imported-model-routing.js 将 preview URL 解析为固定模型文件和 session，并用 Node 测试覆盖空查询、有效 session、缺失/错误 session、重复参数和未知参数。
 
-该修复不改变生产透明桌宠的 GLB 加载路径，也不影响 PNG 回退。Windows CI Run 47251454667 已通过；最新仅文档更新的 PR head 正在再次运行 CI。接下来继续其余 M6-5B 故障回归。
+该修复不改变生产透明桌宠的 GLB 加载路径，也不影响 PNG 回退。Windows CI Run 47251454667 与 47251933056 均已通过；PR #2 已 squash merge 到 main，merge commit 为 fbf6f33f7aa45cf6e5bafb684a3c85db4df1d380。接下来继续其余 M6-5B 故障回归。
 
 
 ## 9. M6-5B 预览失败释放与 URL 解析回归
@@ -164,7 +164,7 @@ CI 证明代码构建、自动化测试和打包资源检查通过，不证明�
 - DisposeRenderer 幂等执行：先标记 disposed，再解绑资源/导航/弹窗/完成/进程事件，停止 CoreWebView2 并释放 WebView2 控件。
 - Babylon preview 的 imported-model-routing.js 只接受无 query 的内置模型模式，或精确的 model=imported + 单个 32 位 session 参数；拒绝重复参数、未知参数和格式错误 session。
 - 新增 Node 测试覆盖内置模型 URL、合法 imported URL、缺失/错误 session 和额外 query。
-- Windows CI Run 47251454667 已验证这部分代码：18/18 Node 测试、455/455 .NET 测试通过，Debug/Release/Publish 成功。该 CI 不等同于用户 Windows UI 故障注入验收。
+- Windows CI Run 47251454667 与合并前最新 PR Windows CI Run 47251933056 均通过：18/18 Node 测试、455/455 .NET 测试通过，Debug/Release/Publish 成功，.NET 编译 0 warnings / 0 errors。该 CI 不等同于用户 Windows UI 故障注入验收。
 
 
 ## 10. M6-5C 技术选型决策（2026-12-04）
@@ -199,3 +199,15 @@ CI 证明代码构建、自动化测试和打包资源检查通过，不证明�
 - 出现无法通过资源隔离、权限收紧或 Babylon.js 升级缓解的安全问题。
 
 M6-5C 决策完成。M6-5B 的故障与资源隔离回归仍须通过 CI 和适用的 Windows 冒烟检查；技术选型决定不替代这些验收。
+
+
+## 11. M6-5D 文档收口记录（2026-12-04）
+
+- M6-4 用户验收状态已同步到 M6-4 验收文档、M6 技术计划、PROJECT、产品路线图和 README。
+- M6-3A/B 文档明确区分 M6-4 用户确认的常规模型切换/离线/交互场景，与未单独执行的导入 UI、损坏文件清理和故障注入用例。
+- M6-5A 集成审查、M6-5B 预览资源隔离修复、导入 staging 清理断言、URL/session 路由测试及 M6-5C 技术选型决策已合并。
+- PR #2：https://github.com/wenzhong0606-dev/DesktopPet/pull/2
+- Merge commit：fbf6f33f7aa45cf6e5bafb684a3c85db4df1d380
+- 合并前最新 Windows CI Run 47251933056 成功：455 .NET / 18 Node 测试通过；Debug/Release/Publish 成功，.NET 编译 0 warnings / 0 errors。
+
+M6-5D 文档同步完成；M6-5 整体仍未关闭。M6-5B 剩余工作是生产 renderer 的 WebView2 进程失败、WebGL context-loss 超时、快速切换与退出释放等故障专项验证。没有执行的现场故障注入不标记为通过。
