@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using BichonDesktopPet.Core.Models;
 using BichonDesktopPet.Core.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -411,6 +412,123 @@ public sealed class AvatarCatalogServiceTests
             AvatarCatalogService.CurrentSchemaVersion,
             document.RootElement.GetProperty("SchemaVersion").GetInt32());
         Assert.IsTrue(document.RootElement.GetProperty("Avatars")[1].TryGetProperty("ModelTransform", out _));
+    }
+
+    [TestMethod]
+    public void Load_WhenSchemaVersionFour_MigratesToFiveWithEmptyRigProfile()
+    {
+        var avatarId = CreateModelBackedCatalog(new AvatarModelTransform { Scale = 1.5 });
+        var catalogPath = Path.Combine(_userDataDirectory, "avatars", "catalog.json");
+        var document = JsonNode.Parse(File.ReadAllText(catalogPath))!.AsObject();
+        document["SchemaVersion"] = 4;
+        foreach (var avatar in document["Avatars"]!.AsArray())
+            avatar!.AsObject().Remove("RigProfile");
+        File.WriteAllText(catalogPath, document.ToJsonString());
+
+        var service = CreateService();
+        service.Load();
+        var migrated = service.GetAvatar(avatarId);
+
+        Assert.IsNotNull(migrated);
+        Assert.AreEqual(1.5, migrated.ModelTransform.Scale);
+        Assert.AreEqual(string.Empty, migrated.RigProfile.IdleAnimationGroup);
+        Assert.AreEqual(string.Empty, migrated.RigProfile.GreetingAnimationGroup);
+        Assert.AreEqual(string.Empty, migrated.RigProfile.HappyAnimationGroup);
+        Assert.AreEqual(string.Empty, migrated.RigProfile.ExcitedAnimationGroup);
+        Assert.AreEqual(string.Empty, migrated.RigProfile.SleepyAnimationGroup);
+
+        using var saved = JsonDocument.Parse(File.ReadAllText(catalogPath));
+        Assert.AreEqual(5, saved.RootElement.GetProperty("SchemaVersion").GetInt32());
+        Assert.IsTrue(saved.RootElement.GetProperty("Avatars")[1].TryGetProperty("RigProfile", out _));
+    }
+
+    [TestMethod]
+    public void UpdateRigProfile_PersistsIndependentlyPerAvatarAcrossReload()
+    {
+        var firstAvatarId = CreateModelBackedCatalog();
+        var secondAvatarId = AddSecondModelBackedAvatar();
+        var service = CreateService();
+        service.Load();
+
+        service.UpdateRigProfile(firstAvatarId, new AvatarRigProfile
+        {
+            IdleAnimationGroup = "Bichon_Idle",
+            HappyAnimationGroup = "Bichon_Happy"
+        });
+        service.UpdateRigProfile(secondAvatarId, new AvatarRigProfile
+        {
+            IdleAnimationGroup = "BorderCollie_Stand",
+            SleepyAnimationGroup = "BorderCollie_Sleep"
+        });
+
+        var reloaded = CreateService();
+        reloaded.Load();
+        var first = reloaded.GetAvatar(firstAvatarId);
+        var second = reloaded.GetAvatar(secondAvatarId);
+
+        Assert.IsNotNull(first);
+        Assert.IsNotNull(second);
+        Assert.AreEqual("Bichon_Idle", first.RigProfile.IdleAnimationGroup);
+        Assert.AreEqual("Bichon_Happy", first.RigProfile.HappyAnimationGroup);
+        Assert.AreEqual(string.Empty, first.RigProfile.SleepyAnimationGroup);
+        Assert.AreEqual("BorderCollie_Stand", second.RigProfile.IdleAnimationGroup);
+        Assert.AreEqual("BorderCollie_Sleep", second.RigProfile.SleepyAnimationGroup);
+        Assert.AreEqual(string.Empty, second.RigProfile.HappyAnimationGroup);
+    }
+
+    [TestMethod]
+    public void UpdateRigProfile_RejectsOversizedNamesAndPreservesPreviousProfile()
+    {
+        var avatarId = CreateModelBackedCatalog();
+        var service = CreateService();
+        service.Load();
+        service.UpdateRigProfile(avatarId, new AvatarRigProfile { IdleAnimationGroup = "Idle" });
+
+        Assert.ThrowsException<ArgumentException>(() => service.UpdateRigProfile(
+            avatarId,
+            new AvatarRigProfile { IdleAnimationGroup = new string('x', AvatarRigProfileValidator.MaximumAnimationGroupNameLength + 1) }));
+
+        var unchanged = service.GetAvatar(avatarId);
+        Assert.IsNotNull(unchanged);
+        Assert.AreEqual("Idle", unchanged.RigProfile.IdleAnimationGroup);
+    }
+
+    [TestMethod]
+    public void UpdateRigProfile_RejectsBuiltInAvatar()
+    {
+        var service = CreateService();
+        service.Load();
+
+        Assert.ThrowsException<InvalidOperationException>(() =>
+            service.UpdateRigProfile(
+                AvatarCatalogService.DefaultAvatarId,
+                new AvatarRigProfile { IdleAnimationGroup = "Idle" }));
+    }
+
+    [TestMethod]
+    public void Load_WhenPersistedRigProfileContainsInvalidNames_SanitizesThem()
+    {
+        var avatarId = CreateModelBackedCatalog();
+        var catalogPath = Path.Combine(_userDataDirectory, "avatars", "catalog.json");
+        var document = JsonNode.Parse(File.ReadAllText(catalogPath))!.AsObject();
+        var customAvatar = document["Avatars"]!.AsArray()
+            .Single(item => string.Equals(item!["Id"]!.GetValue<string>(), avatarId, StringComparison.Ordinal));
+        customAvatar!["RigProfile"] = new JsonObject
+        {
+            ["IdleAnimationGroup"] = new string('x', AvatarRigProfileValidator.MaximumAnimationGroupNameLength + 1),
+            ["GreetingAnimationGroup"] = "\u0001",
+            ["HappyAnimationGroup"] = "  Happy  "
+        };
+        File.WriteAllText(catalogPath, document.ToJsonString());
+
+        var service = CreateService();
+        service.Load();
+        var restored = service.GetAvatar(avatarId);
+
+        Assert.IsNotNull(restored);
+        Assert.AreEqual(string.Empty, restored.RigProfile.IdleAnimationGroup);
+        Assert.AreEqual(string.Empty, restored.RigProfile.GreetingAnimationGroup);
+        Assert.AreEqual("Happy", restored.RigProfile.HappyAnimationGroup);
     }
 
     [TestMethod]
