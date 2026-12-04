@@ -329,4 +329,11 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - 自动化结果：473 .NET / 35 Node，Babylon bundle、JavaScript/GLB、WebView2 target framework、Debug/Release/Publish 全部通过，0 .NET warnings/errors。
 - 预览和生产 runtime 现共用 Babylon Transform root/pivot attach/apply/dispose 模块；NullEngine 回归原始 GLTF root 局部变换与节点释放语义。
 - 双角色 Transform 独立持久化与重载已加入 AvatarCatalogService 测试。
-- 真实 GLB 联合动画/skin/Morph、预览与生产一致性、重启恢复、离线 PNG fallback、透明窗口观感与目标设备资源表现仍需现场验收，不标记为通过。
+- 仓库内真实 Bichon GLB 动画加载 smoke test 已合并；它不包含 skin/Morph。用户 GLB skin/Morph 联合播放、预览与生产一致性、重启恢复、离线 PNG fallback、透明窗口观感与目标设备资源表现仍需现场验收，不标记为通过。
+
+## 23. M7-5 真实 GLB 动画加载回归（2026-12-04）
+
+- PR #12 已合并（commit b04250e3）；在 Babylon NullEngine 中加载仓库真实 Bichon GLB。
+- 验证 GLB animation group、targeted nodes、原始局部变换及共享 Transform pivot 层级；动画组启动并执行 Scene render。
+- CI Run 47297165938：473 .NET / 36 Node 全部通过，Debug/Release/Publish 成功，0 .NET warnings/errors。
+- 该内置模型没有 skin/Morph；真实用户 GLB 的 skin/Morph、预览/生产一致性和目标设备体验继续列为现场验收。
