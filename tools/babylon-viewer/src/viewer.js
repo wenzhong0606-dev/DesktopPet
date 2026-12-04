@@ -7,10 +7,16 @@ import {
   HemisphericLight,
   Scene,
   SceneLoader,
+  TransformNode,
   Vector3,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
 import { resolveImportedModelRequest } from "./imported-model-routing.js";
+import {
+  DEFAULT_MODEL_TRANSFORM,
+  normalizeModelTransform,
+  resolveModelTransformPosition,
+} from "./model-transform.js";
 
 const canvas = document.getElementById("viewport");
 const statusElement = document.getElementById("status");
@@ -31,6 +37,11 @@ let engine;
 let scene;
 let camera;
 let currentContainer = null;
+let currentModelRoot = null;
+let modelTransformCenter = null;
+let modelTransformExtent = 1;
+let currentModelTransform = { ...DEFAULT_MODEL_TRANSFORM };
+let lastTransformRevision = -1;
 let currentLod = "lod0";
 let importedModelMode = false;
 let activeAnimation = null;
@@ -59,7 +70,7 @@ function createButton(label, onClick, className = "") {
   return button;
 }
 
-function fitCamera(meshes) {
+function inspectModelBounds(meshes) {
   let minimum = new Vector3(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
   let maximum = new Vector3(Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY);
   let found = false;
@@ -75,13 +86,79 @@ function fitCamera(meshes) {
 
   if (!found) throw new Error("GLB 已加载，但没有可渲染的网格。");
   const size = maximum.subtract(minimum);
+  const center = minimum.add(maximum).scale(0.5);
   const largestExtent = Math.max(size.x, size.y, size.z);
-  camera.setTarget(minimum.add(maximum).scale(0.5));
-  camera.radius = Math.max(1.8, largestExtent * 2.15);
-  camera.lowerRadiusLimit = Math.max(0.8, largestExtent * 0.9);
-  camera.upperRadiusLimit = Math.max(5, largestExtent * 5);
+  if (!Number.isFinite(largestExtent) || largestExtent <= 0)
+    throw new Error("GLB 模型包围盒无效。");
+  return { center, largestExtent };
+}
+
+function fitCamera(meshes) {
+  const bounds = inspectModelBounds(meshes);
+  camera.setTarget(bounds.center);
+  camera.radius = Math.max(1.8, bounds.largestExtent * 2.15);
+  camera.lowerRadiusLimit = Math.max(0.8, bounds.largestExtent * 0.9);
+  camera.upperRadiusLimit = Math.max(5, bounds.largestExtent * 5);
   camera.alpha = -Math.PI / 2;
   camera.beta = Math.PI / 2.25;
+}
+
+function attachModelTransformRoot(container) {
+  const bounds = inspectModelBounds(container.meshes);
+  const root = new TransformNode("desktop-pet-model-transform", scene);
+  root.position.copyFrom(bounds.center);
+  for (const node of container.rootNodes) {
+    node.position.subtractInPlace(bounds.center);
+    node.parent = root;
+  }
+  return {
+    root,
+    center: bounds.center.clone(),
+    largestExtent: bounds.largestExtent,
+  };
+}
+
+function disposeModelTransformRoot(root, container) {
+  if (!root) return;
+  for (const node of container?.rootNodes ?? []) {
+    if (node.parent === root) node.parent = null;
+  }
+  root.dispose();
+}
+
+function setModelTransform(value, revision = undefined) {
+  if (disposed || !currentModelRoot || !modelTransformCenter) return false;
+  if (Number.isSafeInteger(revision)) {
+    if (revision < lastTransformRevision) return false;
+    lastTransformRevision = revision;
+  }
+
+  const transform = normalizeModelTransform(value);
+  const position = resolveModelTransformPosition(
+    modelTransformCenter,
+    modelTransformExtent,
+    transform,
+  );
+  currentModelRoot.scaling.setAll(transform.scale);
+  currentModelRoot.position.copyFromFloats(position.x, position.y, position.z);
+  currentModelRoot.rotation.copyFromFloats(0, transform.rotationYDegrees * Math.PI / 180, 0);
+  currentModelTransform = transform;
+  scene?.render();
+  return true;
+}
+
+function resetModelTransform(revision = undefined) {
+  const reset = setModelTransform(DEFAULT_MODEL_TRANSFORM, revision);
+  if (reset && currentContainer) fitCamera(currentContainer.meshes);
+  return reset;
+}
+
+function notify(type, payload = {}) {
+  try {
+    window.chrome?.webview?.postMessage({ protocolVersion: 1, type, ...payload });
+  } catch {
+    // The preview can also be opened directly in a browser for local diagnostics.
+  }
 }
 
 function stopAnimations() {
@@ -174,6 +251,7 @@ async function loadModelFromSource(rootUrl, fileName, label) {
   lod1Button.disabled = true;
 
   let nextContainer = null;
+  let nextModelRoot = null;
   try {
     nextContainer = await SceneLoader.LoadAssetContainerAsync(
       rootUrl,
@@ -188,10 +266,17 @@ async function loadModelFromSource(rootUrl, fileName, label) {
     }
 
     nextContainer.addAllToScene();
+    nextModelRoot = attachModelTransformRoot(nextContainer);
     fitCamera(nextContainer.meshes);
 
     const previousContainer = currentContainer;
+    const previousModelRoot = currentModelRoot;
     currentContainer = nextContainer;
+    currentModelRoot = nextModelRoot.root;
+    modelTransformCenter = nextModelRoot.center;
+    modelTransformExtent = nextModelRoot.largestExtent;
+    currentModelTransform = { ...DEFAULT_MODEL_TRANSFORM };
+    lastTransformRevision = -1;
     currentLod = label;
     activeAnimation = null;
     paused = false;
@@ -205,19 +290,23 @@ async function loadModelFromSource(rootUrl, fileName, label) {
     else setStatus("模型已加载 · " + label.toUpperCase() + " · 未发现动画片段");
 
     if (previousContainer) {
+      disposeModelTransformRoot(previousModelRoot, previousContainer);
       previousContainer.removeAllFromScene();
       previousContainer.dispose();
     }
 
+    notify("modelLoaded", { lod: label });
     lod0Button.classList.toggle("active", label === "lod0");
     lod1Button.classList.toggle("active", label === "lod1");
     setLoading(false);
     return true;
   } catch (error) {
     if (nextContainer && nextContainer !== currentContainer) {
+      disposeModelTransformRoot(nextModelRoot?.root, nextContainer);
       nextContainer.removeAllFromScene();
       nextContainer.dispose();
     }
+    notify("modelLoadFailed", { message: error instanceof Error ? error.message : String(error) });
     setLoading(true, error instanceof Error ? error.message : String(error));
     setStatus("模型加载失败，请查看错误信息。", true);
     return false;
@@ -257,10 +346,13 @@ function dispose() {
   resizeObserver?.disconnect();
   if (engine) engine.stopRenderLoop();
   if (currentContainer) {
+    disposeModelTransformRoot(currentModelRoot, currentContainer);
+    currentModelRoot = null;
     currentContainer.removeAllFromScene();
     currentContainer.dispose();
     currentContainer = null;
   }
+  modelTransformCenter = null;
   scene?.dispose();
   engine?.dispose();
 }
@@ -330,6 +422,8 @@ async function start() {
     window.addEventListener("pagehide", dispose, { once: true });
     window.desktopPet3D = {
       selectAnimation,
+      setModelTransform,
+      resetModelTransform,
       setMorph(name, influence) {
         if (!currentContainer) return 0;
         const value = Math.max(0, Math.min(1, Number(influence) || 0));
