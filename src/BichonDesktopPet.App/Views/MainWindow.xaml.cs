@@ -221,6 +221,8 @@ public partial class MainWindow : Window
         try
         {
             var assetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "3d");
+            var activeAvatar = _avatarCatalogService.GetAvatar(avatarId);
+            var initialModelTransform = AvatarModelTransformValidator.NormalizeOrDefault(activeAvatar?.ModelTransform);
             var initialLod = MainWindow3DFeatureGate.ResolveInitialLod(
                 Environment.GetEnvironmentVariable(MainWindow3DFeatureGate.InitialLodEnvironmentVariable));
             string? importedModelDirectory = null;
@@ -242,7 +244,8 @@ public partial class MainWindow : Window
             Character3DSurfaceHost.Children.Add(surface);
             Character3DSurfaceHost.Visibility = Visibility.Visible;
             Character3DSurfaceHost.Opacity = 0;
-            renderer = new MainWindow3DRenderer(surface, assetDirectory, AppLogger.Log, initialLod, importedModelDirectory);
+            renderer = new MainWindow3DRenderer(
+                surface, assetDirectory, AppLogger.Log, initialLod, importedModelDirectory, initialModelTransform);
             _mainWindow3DRenderer = renderer;
             _mainWindow3DRendererFailedHandler = reason => MainWindow3DRenderer_RendererFailed(renderer, reason);
             _mainWindow3DRendererLodChangedHandler = lod => MainWindow3DRenderer_LodChanged(renderer, lod);
@@ -276,6 +279,16 @@ public partial class MainWindow : Window
             AppLogger.Log("M6-3B MainWindow 3D initialization failed; image fallback remains active.", exception);
             FailMainWindow3D("3D 渲染初始化异常。");
         }
+    }
+
+    private async Task ApplyAvatarModelTransformAsync(string avatarId, AvatarModelTransform transform)
+    {
+        if (!string.Equals(avatarId, _settings.ActiveAvatarId, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var renderer = _mainWindow3DRenderer;
+        if (!_mainWindow3DReady || renderer is null) return;
+        await renderer.SetModelTransformAsync(transform);
     }
 
     private void ResetMainWindow3D()
@@ -1318,7 +1331,8 @@ public partial class MainWindow : Window
             _avatarCatalogService,
             SetActiveAvatar,
             DeleteAvatar,
-            () => _settings.ActiveAvatarId)
+            () => _settings.ActiveAvatarId,
+            ApplyAvatarModelTransformAsync)
         {
             Owner = this
         };
