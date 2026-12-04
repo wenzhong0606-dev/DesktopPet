@@ -22,11 +22,12 @@ test("runtime diagnostics report model workload and WebGL capability limits", ()
     scene: { getActiveMeshes: () => ({ length: 2 }) },
     container: {
       meshes: [
-        { getTotalVertices: () => 3, getTotalIndices: () => 3 },
-        { getTotalVertices: () => 4, getTotalIndices: () => 6 },
+        { getTotalVertices: () => 3, getTotalIndices: () => 3, morphTargetManager: { numTargets: 2 } },
+        { getTotalVertices: () => 4, getTotalIndices: () => 6, morphTargetManager: { numTargets: 1 } },
       ],
       materials: [{}, {}],
       textures: [{}],
+      skeletons: [{ bones: [{}, {}] }, { bones: [{}] }],
       animationGroups: [{ name: "Idle" }],
     },
     currentLod: "imported",
@@ -50,6 +51,14 @@ test("runtime diagnostics report model workload and WebGL capability limits", ()
   assert.equal(result.activeMeshCount, 2);
   assert.equal(result.materialCount, 2);
   assert.equal(result.textureCount, 1);
+  assert.equal(result.skinCount, 2);
+  assert.equal(result.jointCount, 3);
+  assert.equal(result.morphTargetCount, 3);
+  assert.equal(result.hasAnimations, true);
+  assert.equal(result.hasSkin, true);
+  assert.equal(result.hasMorphTargets, true);
+  assert.equal(result.isStaticModel, false);
+  assert.deepEqual(result.animations, ["Idle"]);
   assert.equal(result.totalVertices, 7);
   assert.equal(result.triangleCount, 3);
   assert.equal(result.maxTextureSize, 8192);
@@ -72,5 +81,50 @@ test("runtime diagnostics represent unavailable browser metrics as null", () => 
   assert.equal(result.jsHeapUsedBytes, null);
   assert.equal(result.activeMeshCount, null);
   assert.equal(result.meshCount, 0);
+  assert.equal(result.skinCount, 0);
+  assert.equal(result.jointCount, 0);
+  assert.equal(result.morphTargetCount, 0);
+  assert.equal(result.hasAnimations, false);
+  assert.equal(result.hasSkin, false);
+  assert.equal(result.hasMorphTargets, false);
+  assert.equal(result.isStaticModel, true);
   assert.equal(result.triangleCount, 0);
+});
+
+test("runtime diagnostics count a shared MorphTargetManager only once", () => {
+  const sharedMorphManager = { numTargets: 4 };
+  const result = collectRuntimeDiagnostics({
+    container: {
+      meshes: [
+        { morphTargetManager: sharedMorphManager, getTotalVertices: () => 0, getTotalIndices: () => 0 },
+        { morphTargetManager: sharedMorphManager, getTotalVertices: () => 0, getTotalIndices: () => 0 },
+      ],
+      skeletons: [{ bones: [{}, {}] }],
+      animationGroups: [{ name: "Idle" }, { name: "" }, { name: 7 }],
+    },
+  });
+
+  assert.equal(result.morphTargetCount, 4);
+  assert.equal(result.hasMorphTargets, true);
+  assert.equal(result.jointCount, 2);
+  assert.deepEqual(result.animations, ["Idle"]);
+});
+
+test("runtime diagnostics normalize invalid capability counts", () => {
+  const result = collectRuntimeDiagnostics({
+    container: {
+      meshes: [
+        { morphTargetManager: { numTargets: Number.NaN }, getTotalVertices: () => 0, getTotalIndices: () => 0 },
+        { morphTargetManager: { numTargets: -2 }, getTotalVertices: () => 0, getTotalIndices: () => 0 },
+      ],
+      skeletons: [{ bones: { length: Number.POSITIVE_INFINITY } }],
+      animationGroups: [{ name: null }],
+    },
+  });
+
+  assert.equal(result.morphTargetCount, 0);
+  assert.equal(result.hasMorphTargets, false);
+  assert.equal(result.jointCount, 0);
+  assert.equal(result.hasAnimations, false);
+  assert.equal(result.isStaticModel, true);
 });
