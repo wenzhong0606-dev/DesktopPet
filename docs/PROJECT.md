@@ -272,6 +272,6 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - M6-2C：用户已确认实机验收通过。
 - M6-3A/3B/3C：代码与自动化回归已进入 main；M6-4 现场测试确认了部分用户 GLB 生产切换场景，但 GLB 导入软提示、损坏文件拒绝/清理及故障注入等专项仍未单独全部验证。
 - M6-4：用户明确确认目标 Windows 设备性能与长时间运行验收通过。设备没有独立显卡；约 64 分钟本地日志和其余现场测试已通过用户确认；用户决定不再追加上传资料。没有记录或推断未提供的 GPU 型号、驱动及专用/共享显存数值。
-- M6-5A：正在进行整体集成回归。代码审查覆盖 MainWindow、角色管理、聊天/身份关联、托盘生命周期、WebView2/Babylon renderer 和资源释放。最新 Windows CI Run 47070466352 成功：455 .NET 测试、14 Node 测试通过，Debug/Release/Publish 成功，0 warnings / 0 errors。
-- M6-5B：下一步聚焦 WebView2 进程失败、WebGL context-loss 超时、损坏/删除模型、快速角色切换和资源释放故障路径。
+- M6-5A：代码侧整体集成审查完成，覆盖 MainWindow、角色管理、聊天/身份关联、托盘生命周期、WebView2/Babylon renderer 和资源释放。审查发现独立预览映射整个角色库目录的权限范围问题，已在 M6-5B 修复。
+- M6-5B：进行中。已收紧独立预览为当前角色 GUID 目录，并以 session allowlist 仅允许 model.glb；补充 staging 清理与资源请求拒绝测试。当前 PR Windows CI 待验证。后续继续 WebView2 进程失败、WebGL context-loss 超时、快速角色切换和 renderer 释放回归。
 - 不把 M6-5A 的代码审查或 CI 通过等同于 WPF/WebView2 故障注入全部通过；未执行的项目继续明确标记。
