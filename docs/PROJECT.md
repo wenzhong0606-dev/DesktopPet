@@ -283,4 +283,4 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - M6-5B 的新增代码与测试通过 Windows CI；生产 WebView2 process failure、强制 WebGL context-loss 超时、损坏/删除模型重启恢复等人为故障注入没有执行，作为明确延期风险保留，不标记通过。
 - PR #2 已合并（M6 集成回归/安全加固）；PR #3 已合并（M7-0 模型产品化盘点）。
 - M7-0 已完成：确认当前 GLB 导入、预览、生产显示和授权字段已存在；主要缺口是 per-avatar scale/position/orientation Transform 未持久化，预览和生产未共享同一变换配置。
-- 下一项：M7-1，AvatarProfile schema v3 → v4，增加经过校验的 ModelTransform，并补齐迁移、保存/重载和历史角色兼容测试。
+- M7-1 已合并（PR #4，cd7ab36a），AvatarProfile schema v3 → v4，增加经过校验的 ModelTransform；Windows CI Run 47255028314 通过（464 .NET / 18 Node，Debug/Release/Publish 成功，0 .NET warnings/errors）。下一项：M7-2，独立预览 Transform 控件与保存/重置/取消。
