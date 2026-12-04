@@ -8,7 +8,6 @@ import {
   HemisphericLight,
   Scene,
   SceneLoader,
-  TransformNode,
   Vector3,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
@@ -17,11 +16,13 @@ import { shouldRunRenderLoop } from "./render-loop-policy.js";
 import { collectRuntimeDiagnostics } from "./runtime-diagnostics.js";
 import { createLatestRequestSequence } from "./latest-request-sequence.js";
 import {
+  attachModelTransformRoot,
+  applyModelTransformToRoot,
+  disposeModelTransformRoot,
+} from "./model-transform-node.js";
+import {
   DEFAULT_MODEL_TRANSFORM,
-  normalizeModelTransform,
   parseModelTransformJson,
-  resolveModelTransformPivot,
-  resolveModelTransformPosition,
   shouldApplyModelTransformRevision,
 } from "./model-transform.js";
 
@@ -116,46 +117,6 @@ function fitCamera(bounds) {
   camera.orthoRight = halfHeight * aspect;
 }
 
-function attachModelTransformRoot(container, bounds) {
-  let root = null;
-  let pivot = null;
-  try {
-    root = new TransformNode("desktop-pet-model-transform", scene);
-    pivot = new TransformNode("desktop-pet-model-pivot", scene);
-    root.position.copyFrom(bounds.center);
-    const pivotPosition = resolveModelTransformPivot(bounds.center);
-    pivot.position.copyFromFloats(pivotPosition.x, pivotPosition.y, pivotPosition.z);
-    pivot.parent = root;
-    // Preserve authored GLTF node transforms so animation, skin and Morph tracks remain valid.
-    for (const node of container.rootNodes) node.parent = pivot;
-    return { root, pivot };
-  } catch (error) {
-    for (const node of container.rootNodes) {
-      if (node.parent === pivot) node.parent = null;
-    }
-    pivot?.dispose();
-    root?.dispose();
-    throw error;
-  }
-}
-
-function disposeModelTransformRoot(root, pivot, container) {
-  for (const node of container?.rootNodes ?? []) {
-    if (node.parent === pivot) node.parent = null;
-  }
-  pivot?.dispose();
-  root?.dispose();
-}
-
-function applyModelTransformToRoot(root, bounds, value) {
-  const transform = normalizeModelTransform(value);
-  const position = resolveModelTransformPosition(bounds.center, bounds.largestExtent, transform);
-  root.scaling.setAll(transform.scale);
-  root.position.copyFromFloats(position.x, position.y, position.z);
-  root.rotation.copyFromFloats(0, transform.rotationYDegrees * Math.PI / 180, 0);
-  return transform;
-}
-
 function setModelTransform(value, revision = undefined) {
   if (disposed || !currentModelRoot || !currentModelBounds) return false;
   if (!shouldApplyModelTransformRevision(lastModelTransformRevision, revision)) return false;
@@ -226,7 +187,7 @@ async function loadModel(lod) {
     nextContainer.addAllToScene();
     addedToScene = true;
     nextModelBounds = inspectModelBounds(nextContainer.meshes);
-    nextModelRoot = attachModelTransformRoot(nextContainer, nextModelBounds);
+    nextModelRoot = attachModelTransformRoot(nextContainer, scene, nextModelBounds);
     fitCamera(nextModelBounds);
     const nextTransform = importedModelMode
       ? initialModelTransform
