@@ -138,7 +138,7 @@
                     BorderBrush="#FF43556D"
                     Foreground="#FFB9C4D2"
                     Click="CancelTransform_Click" />
-            <TextBlock Text="保存后，后续生产桌宠将使用相同 Transform。关闭窗口或选择取消不会保存未提交的修改。"
+            <TextBlock Text="设置会保存在本地角色资料中；生产桌宠应用此设置将在后续 M7-3 完成。关闭窗口或选择取消不会保存未提交的修改。"
                        Margin="0,14,0,0"
                        Foreground="#FF8999AC"
                        FontSize="10"
