@@ -1,6 +1,6 @@
 # M6-3B 用户 GLB 生产桌宠接入
 
-状态：M6-3B 代码与自动化回归通过（最新 Windows CI Run 47069201861，.NET 455/455、Node 14/14）；M6-3A 与 M6-3B 真实 Windows 验收仍按用户决定暂缓，未标记为实机通过。
+状态：M6-3B 代码与自动化回归通过（Windows CI Run 47069201861，.NET 455/455、Node 14/14）。用户于 2026-12-04 确认 M6-4 现场测试中的 GLB/图片/PNG 切换、隐藏恢复、拖动/旋转及离线模型使用测试通过；这覆盖 M6-3B 的部分生产场景，但故障注入和恢复专项仍未全部确认。
 
 - 角色管理允许 GLB-only 角色设为当前角色，保存 ActiveAvatarId；新选中的 GLB 默认启用 3D，重启保留显示偏好。
 - 生产透明 WebView2 + Babylon 使用本地 GLB；用户模型启动前重新检查文件和资源预算。
@@ -47,3 +47,22 @@
 - GLB inspector validates PBR and material texture references, sampler indices and legal filter/wrap values; it also rejects invalid node parentage, cycles, scene roots and default-scene indices.
 - Windows CI Run 47069201861 passed: 455 .NET tests and 14 Babylon.js Node tests; Debug / Release / Publish and static asset checks passed.
 - These results do not replace real Windows rendering, transparency, offline, interaction or soak acceptance.
+
+
+## 用户设备回归补充（2026-12-04）
+
+用户确认的 M6-4 现场测试同时覆盖了部分 M6-3B 生产路径：
+
+- 内置比熊、图片角色、用户 GLB 与 PNG/3D 显示模式切换通过。
+- 隐藏/恢复、拖动/旋转、断网启动与本地模型切换通过。
+- 性能日志支持约 64 分钟连续运行的观察。
+
+以下故障专项没有被本轮常规操作测试明确覆盖，继续保留为 M6-5B 的代码/故障回归重点：
+
+- 人为触发 WebView2 渲染进程失败后的 PNG 回退与重试。
+- 人为触发 WebGL context lost 且超过恢复期限后的回退。
+- 损坏或被删除的当前 GLB 在重启时的回退。
+- 快速连续切换角色时旧 renderer 回调、旧模型和旧事件处理器不得影响新角色。
+- GLB-only 角色的备用图片显示不得改变 CompanionIdentity / 聊天身份。
+
+因此，本记录只确认用户实际反馈覆盖的场景，不把未执行的故障注入测试标记为通过。
