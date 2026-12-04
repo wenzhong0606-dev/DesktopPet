@@ -230,7 +230,7 @@ public sealed class AvatarCatalogServiceTests
     }
 
     [TestMethod]
-    public void Load_WhenSchemaVersionTwo_MigratesToThreeWithoutLosingPersonaOrImageData()
+    public void Load_WhenSchemaVersionTwo_MigratesToFourWithoutLosingPersonaOrImageData()
     {
         var avatarId = Guid.NewGuid().ToString("N");
         var avatarDirectory = Path.Combine(_userDataDirectory, "avatars");
@@ -327,6 +327,9 @@ public sealed class AvatarCatalogServiceTests
         Assert.AreEqual(createdAt, migratedCustom.CreatedAtUtc);
         Assert.IsFalse(migratedCustom.Has3DModel);
         Assert.AreEqual(string.Empty, migratedCustom.ModelLicense);
+        Assert.AreEqual(1.0, migratedCustom.ModelTransform.Scale);
+        Assert.AreEqual(0.0, migratedCustom.ModelTransform.OffsetX);
+        Assert.AreEqual(0.0, migratedCustom.ModelTransform.RotationYDegrees);
         Assert.IsTrue(File.Exists(imagePath));
         Assert.AreEqual(settingsJson, File.ReadAllText(settingsPath));
 
@@ -337,6 +340,146 @@ public sealed class AvatarCatalogServiceTests
         Assert.AreEqual(
             string.Empty,
             document.RootElement.GetProperty("Avatars")[1].GetProperty("ModelPath").GetString());
+    }
+
+
+    [TestMethod]
+    public void Load_WhenSchemaVersionThree_MigratesToFourAndPreservesGlbMetadata()
+    {
+        var avatarId = Guid.NewGuid().ToString("N");
+        var avatarDirectory = Path.Combine(_userDataDirectory, "avatars", avatarId);
+        Directory.CreateDirectory(avatarDirectory);
+        var modelPath = Path.Combine(avatarDirectory, "model.glb");
+        File.WriteAllText(modelPath, "test GLB placeholder");
+
+        var catalogPath = Path.Combine(_userDataDirectory, "avatars", "catalog.json");
+        var createdAt = new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Utc);
+        var legacyCatalog = new
+        {
+            SchemaVersion = 3,
+            Avatars = new[]
+            {
+                new AvatarProfile
+                {
+                    Id = AvatarCatalogService.DefaultAvatarId,
+                    Name = "比熊",
+                    Species = "dog",
+                    Breed = "比熊",
+                    IsBuiltIn = true,
+                    CreatedAtUtc = DateTime.UnixEpoch
+                },
+                new AvatarProfile
+                {
+                    Id = avatarId,
+                    Name = "自定义3D",
+                    Species = "custom",
+                    ModelPath = avatarId + "/model.glb",
+                    ModelLicense = "CC0 1.0",
+                    IsBuiltIn = false,
+                    CreatedAtUtc = createdAt
+                }
+            }
+        };
+        File.WriteAllText(catalogPath, JsonSerializer.Serialize(legacyCatalog));
+
+        var settingsPath = Path.Combine(_userDataDirectory, "settings.json");
+        const string settingsJson = "{\"ActiveAvatarId\":\"preserve-v3-selection\"}";
+        Directory.CreateDirectory(_userDataDirectory);
+        File.WriteAllText(settingsPath, settingsJson);
+
+        var service = CreateService();
+        var avatars = service.Load();
+        var migrated = service.GetAvatar(avatarId);
+
+        Assert.AreEqual(2, avatars.Count);
+        Assert.IsNotNull(migrated);
+        Assert.AreEqual(avatarId, migrated.Id);
+        Assert.AreEqual(avatarId + "/model.glb", migrated.ModelPath);
+        Assert.AreEqual("CC0 1.0", migrated.ModelLicense);
+        Assert.AreEqual(createdAt, migrated.CreatedAtUtc);
+        Assert.IsTrue(migrated.Has3DModel);
+        Assert.AreEqual(1.0, migrated.ModelTransform.Scale);
+        Assert.AreEqual(0.0, migrated.ModelTransform.OffsetX);
+        Assert.AreEqual(0.0, migrated.ModelTransform.OffsetY);
+        Assert.AreEqual(0.0, migrated.ModelTransform.OffsetZ);
+        Assert.AreEqual(0.0, migrated.ModelTransform.RotationYDegrees);
+        Assert.AreEqual(settingsJson, File.ReadAllText(settingsPath));
+
+        using var document = JsonDocument.Parse(File.ReadAllText(catalogPath));
+        Assert.AreEqual(
+            AvatarCatalogService.CurrentSchemaVersion,
+            document.RootElement.GetProperty("SchemaVersion").GetInt32());
+        Assert.IsTrue(document.RootElement.GetProperty("Avatars")[1].TryGetProperty("ModelTransform", out _));
+    }
+
+    [TestMethod]
+    public void UpdateModelTransform_PersistsAcrossReload()
+    {
+        var avatarId = CreateModelBackedCatalog();
+        var service = CreateService();
+        service.Load();
+
+        var updated = service.UpdateModelTransform(avatarId, new AvatarModelTransform
+        {
+            Scale = 1.75,
+            OffsetX = 0.25,
+            OffsetY = -0.5,
+            OffsetZ = 0.75,
+            RotationYDegrees = 90
+        });
+
+        Assert.AreEqual(1.75, updated.ModelTransform.Scale);
+        Assert.AreEqual(0.25, updated.ModelTransform.OffsetX);
+
+        var reloaded = CreateService();
+        reloaded.Load();
+        var restored = reloaded.GetAvatar(avatarId);
+
+        Assert.IsNotNull(restored);
+        Assert.AreEqual(1.75, restored.ModelTransform.Scale);
+        Assert.AreEqual(0.25, restored.ModelTransform.OffsetX);
+        Assert.AreEqual(-0.5, restored.ModelTransform.OffsetY);
+        Assert.AreEqual(0.75, restored.ModelTransform.OffsetZ);
+        Assert.AreEqual(90.0, restored.ModelTransform.RotationYDegrees);
+    }
+
+    [TestMethod]
+    public void UpdateModelTransform_RejectsOutOfRangeValuesAndKeepsPreviousTransform()
+    {
+        var avatarId = CreateModelBackedCatalog();
+        var service = CreateService();
+        service.Load();
+
+        Assert.ThrowsException<ArgumentException>(() => service.UpdateModelTransform(
+            avatarId,
+            new AvatarModelTransform { Scale = 11.0 }));
+
+        var unchanged = service.GetAvatar(avatarId);
+        Assert.IsNotNull(unchanged);
+        Assert.AreEqual(1.0, unchanged.ModelTransform.Scale);
+        Assert.AreEqual(0.0, unchanged.ModelTransform.OffsetX);
+    }
+
+    [TestMethod]
+    public void Load_WhenPersistedModelTransformIsOutOfRange_ClampsToSafeBounds()
+    {
+        var avatarId = CreateModelBackedCatalog(new AvatarModelTransform
+        {
+            Scale = 100.0,
+            OffsetX = -100.0,
+            OffsetY = 100.0,
+            RotationYDegrees = 999.0
+        });
+
+        var service = CreateService();
+        service.Load();
+        var restored = service.GetAvatar(avatarId);
+
+        Assert.IsNotNull(restored);
+        Assert.AreEqual(AvatarModelTransformValidator.MaximumScale, restored.ModelTransform.Scale);
+        Assert.AreEqual(AvatarModelTransformValidator.MinimumOffset, restored.ModelTransform.OffsetX);
+        Assert.AreEqual(AvatarModelTransformValidator.MaximumOffset, restored.ModelTransform.OffsetY);
+        Assert.AreEqual(AvatarModelTransformValidator.MaximumRotationYDegrees, restored.ModelTransform.RotationYDegrees);
     }
 
     [TestMethod]
@@ -423,6 +566,48 @@ public sealed class AvatarCatalogServiceTests
         var unchanged = service.GetAvatar(AvatarCatalogService.DefaultAvatarId);
         Assert.IsNotNull(unchanged);
         Assert.AreEqual("比熊", unchanged.Name);
+    }
+
+
+    private string CreateModelBackedCatalog(AvatarModelTransform? transform = null)
+    {
+        var avatarId = Guid.NewGuid().ToString("N");
+        var avatarsDirectory = Path.Combine(_userDataDirectory, "avatars");
+        var avatarDirectory = Path.Combine(avatarsDirectory, avatarId);
+        Directory.CreateDirectory(avatarDirectory);
+        File.WriteAllText(Path.Combine(avatarDirectory, "model.glb"), "test GLB placeholder");
+
+        var catalog = new
+        {
+            SchemaVersion = AvatarCatalogService.CurrentSchemaVersion,
+            Avatars = new[]
+            {
+                new AvatarProfile
+                {
+                    Id = AvatarCatalogService.DefaultAvatarId,
+                    Name = "比熊",
+                    Species = "dog",
+                    Breed = "比熊",
+                    IsBuiltIn = true,
+                    CreatedAtUtc = DateTime.UnixEpoch
+                },
+                new AvatarProfile
+                {
+                    Id = avatarId,
+                    Name = "测试模型",
+                    Species = "custom",
+                    ModelPath = avatarId + "/model.glb",
+                    ModelLicense = "test",
+                    ModelTransform = transform ?? new AvatarModelTransform(),
+                    IsBuiltIn = false,
+                    CreatedAtUtc = DateTime.UtcNow
+                }
+            }
+        };
+        File.WriteAllText(
+            Path.Combine(avatarsDirectory, "catalog.json"),
+            JsonSerializer.Serialize(catalog));
+        return avatarId;
     }
 
     private AvatarCatalogService CreateService() =>
