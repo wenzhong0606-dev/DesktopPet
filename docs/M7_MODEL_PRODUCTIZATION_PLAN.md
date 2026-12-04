@@ -249,3 +249,9 @@ M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Wi
 - 测试使用 Babylon glTF Loader + NullEngine 实际导入 GLB，验证 skeleton/bones、animation group、MorphTargetManager 在共享 Transform root/pivot 挂接和应用变换后仍存在；动画 target 仍位于 pivot 子树下，动画可启动并执行一次 Scene render。
 - PR #13 Windows CI Run 47298154986 通过 473 .NET / 37 Node；Debug/Release/Publish、Babylon bundle、GLB 检查全部通过，0 .NET warnings/errors。
 - 这是受控合成 fixture 的自动化集成测试，不能代替用户真实模型在目标设备上的长时动画、复杂材质、多个 skin/morph 组合和帧率验收。
+
+### M7-5 现场验收执行材料（2026-12-04）
+
+- 新增 docs/M7_5_FIELD_ACCEPTANCE_CHECKLIST.md，覆盖历史 PNG 角色/catalog、内置双 LOD、PNG 回退、GLB 导入与能力摘要、Transform 保存/取消/重启恢复、animation/skin/Morph 联合播放、资源释放、离线运行和透明窗口。
+- 清单要求记录目标设备 OS/WebView2/GPU/commit 和模型 hash；无需上传用户 GLB 或个人诊断数据。
+- 现场项保持“未执行”，直到目标 Windows 设备真实操作完成。
