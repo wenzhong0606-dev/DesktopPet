@@ -38,6 +38,7 @@ let scene;
 let camera;
 let currentContainer = null;
 let currentModelRoot = null;
+let currentModelPivot = null;
 let modelTransformCenter = null;
 let modelTransformExtent = 1;
 let currentModelTransform = { ...DEFAULT_MODEL_TRANSFORM };
@@ -106,24 +107,25 @@ function fitCamera(meshes) {
 function attachModelTransformRoot(container) {
   const bounds = inspectModelBounds(container.meshes);
   const root = new TransformNode("desktop-pet-model-transform", scene);
+  const pivot = new TransformNode("desktop-pet-model-pivot", scene);
   root.position.copyFrom(bounds.center);
-  for (const node of container.rootNodes) {
-    node.position.subtractInPlace(bounds.center);
-    node.parent = root;
-  }
+  pivot.position.copyFromFloats(-bounds.center.x, -bounds.center.y, -bounds.center.z);
+  pivot.parent = root;
+  for (const node of container.rootNodes) node.parent = pivot;
   return {
     root,
+    pivot,
     center: bounds.center.clone(),
     largestExtent: bounds.largestExtent,
   };
 }
 
-function disposeModelTransformRoot(root, container) {
-  if (!root) return;
+function disposeModelTransformRoot(root, pivot, container) {
   for (const node of container?.rootNodes ?? []) {
-    if (node.parent === root) node.parent = null;
+    if (node.parent === pivot) node.parent = null;
   }
-  root.dispose();
+  pivot?.dispose();
+  root?.dispose();
 }
 
 function setModelTransform(value, revision = undefined) {
@@ -271,8 +273,10 @@ async function loadModelFromSource(rootUrl, fileName, label) {
 
     const previousContainer = currentContainer;
     const previousModelRoot = currentModelRoot;
+    const previousModelPivot = currentModelPivot;
     currentContainer = nextContainer;
     currentModelRoot = nextModelRoot.root;
+    currentModelPivot = nextModelRoot.pivot;
     modelTransformCenter = nextModelRoot.center;
     modelTransformExtent = nextModelRoot.largestExtent;
     currentModelTransform = { ...DEFAULT_MODEL_TRANSFORM };
@@ -290,7 +294,7 @@ async function loadModelFromSource(rootUrl, fileName, label) {
     else setStatus("模型已加载 · " + label.toUpperCase() + " · 未发现动画片段");
 
     if (previousContainer) {
-      disposeModelTransformRoot(previousModelRoot, previousContainer);
+      disposeModelTransformRoot(previousModelRoot, previousModelPivot, previousContainer);
       previousContainer.removeAllFromScene();
       previousContainer.dispose();
     }
@@ -302,7 +306,7 @@ async function loadModelFromSource(rootUrl, fileName, label) {
     return true;
   } catch (error) {
     if (nextContainer && nextContainer !== currentContainer) {
-      disposeModelTransformRoot(nextModelRoot?.root, nextContainer);
+      disposeModelTransformRoot(nextModelRoot?.root, nextModelRoot?.pivot, nextContainer);
       nextContainer.removeAllFromScene();
       nextContainer.dispose();
     }
@@ -327,7 +331,9 @@ async function loadImportedModel(request) {
     "imported",
   );
   if (!loaded) throw new Error("Babylon.js 无法加载该 GLB 模型。");
-}function updateDiagnostics() {
+}
+
+function updateDiagnostics() {
   if (!scene || !engine || !currentContainer) return;
   const activeMeshes = scene.getActiveMeshes().length;
   let triangles = 0;
@@ -346,8 +352,9 @@ function dispose() {
   resizeObserver?.disconnect();
   if (engine) engine.stopRenderLoop();
   if (currentContainer) {
-    disposeModelTransformRoot(currentModelRoot, currentContainer);
+    disposeModelTransformRoot(currentModelRoot, currentModelPivot, currentContainer);
     currentModelRoot = null;
+    currentModelPivot = null;
     currentContainer.removeAllFromScene();
     currentContainer.dispose();
     currentContainer = null;
