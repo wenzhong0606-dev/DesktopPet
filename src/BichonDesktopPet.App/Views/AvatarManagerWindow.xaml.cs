@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
@@ -21,12 +22,14 @@ public partial class AvatarManagerWindow : Window
     private readonly Func<string, (bool Success, bool Saved)> _setActiveAvatar;
     private readonly Func<string, (bool Success, bool Saved)> _deleteAvatar;
     private readonly Func<string> _getActiveAvatarId;
+    private readonly Func<string, AvatarModelTransform, Task> _applyAvatarModelTransform;
 
     public AvatarManagerWindow(
         AvatarCatalogService catalog,
         Func<string, (bool Success, bool Saved)> setActiveAvatar,
         Func<string, (bool Success, bool Saved)> deleteAvatar,
-        Func<string> getActiveAvatarId)
+        Func<string> getActiveAvatarId,
+        Func<string, AvatarModelTransform, Task> applyAvatarModelTransform)
     {
         InitializeComponent();
 
@@ -34,6 +37,7 @@ public partial class AvatarManagerWindow : Window
         _setActiveAvatar = setActiveAvatar;
         _deleteAvatar = deleteAvatar;
         _getActiveAvatarId = getActiveAvatarId;
+        _applyAvatarModelTransform = applyAvatarModelTransform;
 
         RefreshAvatars();
     }
@@ -183,7 +187,7 @@ public partial class AvatarManagerWindow : Window
         }
     }
 
-    private void Preview3D_Click(object sender, RoutedEventArgs e)
+    private async void Preview3D_Click(object sender, RoutedEventArgs e)
     {
         if (AvatarListBox.SelectedItem is not AvatarProfile selected) return;
         var modelPath = _catalog.ResolveModelPath(selected.Id);
@@ -197,8 +201,24 @@ public partial class AvatarManagerWindow : Window
         {
             Owner = this
         };
-        preview.ShowDialog();
+        var saved = preview.ShowDialog() == true;
         RefreshAvatars(selected.Id);
+        if (saved)
+        {
+            var updatedAvatar = _catalog.GetAvatar(selected.Id);
+            if (updatedAvatar is not null)
+            {
+                try
+                {
+                    await _applyAvatarModelTransform(selected.Id, updatedAvatar.ModelTransform);
+                }
+                catch (Exception exception)
+                {
+                    AppLogger.Log("Unable to update the active production renderer after saving its Transform.", exception);
+                    StatusText.Text = "设置已保存；当前桌宠将在下次初始化时应用该 Transform。";
+                }
+            }
+        }
     }
 
     private static void ValidateImageCanBeDecoded(string imagePath)
