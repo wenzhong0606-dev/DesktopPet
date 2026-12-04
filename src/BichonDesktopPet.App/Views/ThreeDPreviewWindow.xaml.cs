@@ -9,7 +9,7 @@ using System.Windows.Media;
 using SelectionChangedEventArgs = System.Windows.Controls.SelectionChangedEventArgs;
 using WpfButton = System.Windows.Controls.Button;
 using WpfComboBox = System.Windows.Controls.ComboBox;
-using WpfComboBoxItem = System.Windows.Controls.ComboBoxItem;
+using WpfWpfComboBoxItem = System.Windows.Controls.WpfComboBoxItem;
 using System.Windows.Threading;
 using BichonDesktopPet.App.Services;
 using BichonDesktopPet.Core.Models;
@@ -118,19 +118,19 @@ public partial class ThreeDPreviewWindow : Window
     };
 
     private static string ReadSelectedAnimationGroup(WpfComboBox combo) =>
-        (combo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty;
+        (combo.SelectedItem as WpfComboBoxItem)?.Tag as string ?? string.Empty;
 
     private void PopulateRigProfileCombo(WpfComboBox combo, string selectedName)
     {
         combo.Items.Clear();
-        combo.Items.Add(new WpfComboBoxItem { Content = "未映射", Tag = string.Empty });
+        combo.Items.Add(new WpfWpfComboBoxItem { Content = "未映射", Tag = string.Empty });
         foreach (var name in _availableAnimationGroups)
-            combo.Items.Add(new ComboBoxItem { Content = name, Tag = name });
+            combo.Items.Add(new WpfComboBoxItem { Content = name, Tag = name });
 
         if (!string.IsNullOrWhiteSpace(selectedName) &&
             !_availableAnimationGroups.Contains(selectedName, StringComparer.Ordinal))
         {
-            combo.Items.Add(new ComboBoxItem
+            combo.Items.Add(new WpfComboBoxItem
             {
                 Content = "缺失映射：" + selectedName,
                 Tag = selectedName,
@@ -139,7 +139,7 @@ public partial class ThreeDPreviewWindow : Window
         }
 
         combo.SelectedItem = combo.Items
-            .OfType<WpfComboBoxItem>()
+            .OfType<WpfWpfComboBoxItem>()
             .FirstOrDefault(item => string.Equals(item.Tag as string, selectedName, StringComparison.Ordinal))
             ?? combo.Items[0];
     }
