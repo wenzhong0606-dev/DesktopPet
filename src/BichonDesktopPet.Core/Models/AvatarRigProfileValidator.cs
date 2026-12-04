@@ -1,3 +1,6 @@
+using System;
+using System.Linq;
+
 namespace BichonDesktopPet.Core.Models;
 
 public static class AvatarRigProfileValidator
@@ -53,5 +56,11 @@ public static class AvatarRigProfileValidator
         return true;
     }
 
-    private static string NormalizeName(string? value) => value?.Trim() ?? string.Empty;
+    private static string NormalizeName(string? value)
+    {
+        var normalized = value?.Trim() ?? string.Empty;
+        return normalized.Length <= MaximumAnimationGroupNameLength && !normalized.Any(char.IsControl)
+            ? normalized
+            : string.Empty;
+    }
 }
