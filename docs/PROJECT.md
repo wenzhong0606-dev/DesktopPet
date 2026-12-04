@@ -322,3 +322,12 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - AvatarCatalogService 新增多用户 GLB 角色 Transform 隔离与重载测试，确保每个角色只持有自己的显示设置。
 - 既有回归继续覆盖 schema v1/v2/v3 迁移、PNG fallback、内置双 LOD、GLB 资源预算、skin/animation/Morph 结构、session 资源 allowlist 和 renderer lifecycle。
 - Windows CI Run 47293741889 通过 473 .NET / 35 Node 测试，Debug/Release/Publish 成功，0 .NET warnings/errors。真实用户 GLB 动画/skin/Morph 播放、预览与生产一致性、重启恢复和目标设备视觉/性能仍未实机验收；PR #10 待合并。
+
+
+## 22. M8-0 Rig Profile 与角色专属动画映射盘点（2026-12-04）
+
+- M7-5 代码回归已合并；目标设备真实 GLB 动画/skin/Morph、重启恢复与透明窗口观感仍保留实机验收待办。
+- 现有 PetBehaviorEngine 已提供 Idle、Greeting、Happy、Excited、Sleepy 五种语义状态；PetBehaviorPresentationResolver 将状态映射到当前 WPF 整图动效。
+- GLB 预览可枚举并手动播放 animation groups；生产 Babylon runtime 当前仅优先播放名称为 Idle 的动画组，否则选择第一个动画组。
+- AvatarProfile 已有 PersonaProfile 与 ModelTransform，尚无 per-avatar animation map；M8 采用 schema v5 新增 AvatarRigProfile，首版只把语义状态映射到模型已有 animation group，不做自动骨骼重定向。
+- M8-0 计划文档已建立；下一步 M8-1 实现 AvatarRigProfile 与 v4 → v5 迁移。
