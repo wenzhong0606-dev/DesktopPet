@@ -322,3 +322,11 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - AvatarCatalogService 新增多用户 GLB 角色 Transform 隔离与重载测试，确保每个角色只持有自己的显示设置。
 - 既有回归继续覆盖 schema v1/v2/v3 迁移、PNG fallback、内置双 LOD、GLB 资源预算、skin/animation/Morph 结构、session 资源 allowlist 和 renderer lifecycle。
 - Windows CI Run 47293741889 通过 473 .NET / 35 Node 测试，Debug/Release/Publish 成功，0 .NET warnings/errors。真实用户 GLB 动画/skin/Morph 播放、预览与生产一致性、重启恢复和目标设备视觉/性能仍未实机验收；PR #10 待合并。
+
+## 22. M7-5 自动化回归收口（2026-12-04）
+
+- PR #10 已合并（merge commit 8cd07d89）；合并前 PR CI 与合并后 main CI 均通过。
+- 自动化结果：473 .NET / 35 Node，Babylon bundle、JavaScript/GLB、WebView2 target framework、Debug/Release/Publish 全部通过，0 .NET warnings/errors。
+- 预览和生产 runtime 现共用 Babylon Transform root/pivot attach/apply/dispose 模块；NullEngine 回归原始 GLTF root 局部变换与节点释放语义。
+- 双角色 Transform 独立持久化与重载已加入 AvatarCatalogService 测试。
+- 真实 GLB 联合动画/skin/Morph、预览与生产一致性、重启恢复、离线 PNG fallback、透明窗口观感与目标设备资源表现仍需现场验收，不标记为通过。
