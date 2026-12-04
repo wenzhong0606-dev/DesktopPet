@@ -466,7 +466,7 @@ M6-4 target-device performance and long-running acceptance is user-accepted. The
 The project is now progressing through M6-5 consolidated integration regression and technical review:
 - M6-5A code-side integration review is complete across the WPF shell, PNG and GLB avatar selection, companion identity/chat, tray lifecycle, WebView2/Babylon renderer lifecycle, and local resource boundaries.
 - M6-5B is in progress: a broad local-avatar-directory mapping in the isolated GLB preview was narrowed to the selected avatar directory and a per-window session-scoped model.glb request; staging cleanup and allowlist tests were strengthened. CI is pending. Remaining work covers WebView2 process failure, WebGL context loss timeout, rapid avatar switching, and disposal.
-- M6-5C will make the renderer decision from observed evidence; a renderer rewrite is not justified without a demonstrated limitation.
+- M6-5C decision: retain WPF + WebView2 + locally bundled Babylon.js and the PNG fallback. The user-accepted target-device performance and normal offline/interaction tests provide no evidence that a native WPF 3D rewrite would improve the product. Reassess only if later target-device evidence shows a reproducible runtime, compatibility, performance, or security limitation.
 - M6-5D will consolidate documentation and exit criteria.
 
 M6-3A-specific import-warning, malformed-file cleanup, and deletion scenarios, plus M6-3B forced-failure recovery, remain distinct from the M6-4 tests and are not silently marked as user-accepted.
