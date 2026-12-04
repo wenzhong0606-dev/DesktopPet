@@ -330,3 +330,12 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - 预览和生产 runtime 现共用 Babylon Transform root/pivot attach/apply/dispose 模块；NullEngine 回归原始 GLTF root 局部变换与节点释放语义。
 - 双角色 Transform 独立持久化与重载已加入 AvatarCatalogService 测试。
 - 真实 GLB 联合动画/skin/Morph、预览与生产一致性、重启恢复、离线 PNG fallback、透明窗口观感与目标设备资源表现仍需现场验收，不标记为通过。
+
+
+## 23. M8-1 AvatarRigProfile schema v5（2026-12-04）
+
+- AvatarProfile 新增 AvatarRigProfile，按角色存储 Idle/Greeting/Happy/Excited/Sleepy 五个 animation group 名称。
+- AvatarCatalogService.CurrentSchemaVersion 提升到 v5；v4 → v5 自动迁移为空映射，保留原有 ModelTransform、Persona 和模型文件。
+- AvatarRigProfileValidator 将缺失/超长/含控制字符的持久化名称安全归一化为空；显式更新拒绝超长和控制字符名称。
+- UpdateRigProfile 只允许用户导入的 GLB 角色，拒绝内置比熊和图片角色；保存失败时回滚内存数据。
+- 新增 catalog migration、双角色隔离、内置角色保护和 validator 测试；M8-1 Windows CI 尚待执行。
