@@ -23,6 +23,9 @@ public static class ImportedRuntimeModel
         return directory;
     }
 
+    public static bool ShouldAllowResourceRequest(string url, string? modelSession, bool rendererActive) =>
+        rendererActive && IsAllowedResource(url, modelSession);
+
     public static bool IsAllowedResource(string url, string? modelSession)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
