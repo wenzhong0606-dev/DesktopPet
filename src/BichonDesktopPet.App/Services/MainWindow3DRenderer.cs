@@ -311,10 +311,17 @@ public sealed class MainWindow3DRenderer : IDisposable
 
     private void Core_WebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
-        if (_disposed || _core is null) return;
-        if (ImportedRuntimeModel.IsAllowedResource(e.Request.Uri, _importedModelDirectory is not null ? _modelSession : null))
+        var core = sender as CoreWebView2 ?? _core;
+        if (core is null) return;
+        if (ImportedRuntimeModel.ShouldAllowResourceRequest(
+            e.Request.Uri,
+            _importedModelDirectory is not null ? _modelSession : null,
+            rendererActive: !_disposed))
+        {
             return;
-        e.Response = _core.Environment.CreateWebResourceResponse(null, 403, "Forbidden", "Content-Type: text/plain");
+        }
+
+        e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Forbidden", "Content-Type: text/plain");
     }
 
     private void Core_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
@@ -472,8 +479,9 @@ public sealed class MainWindow3DRenderer : IDisposable
             ? DateTimeOffset.UtcNow - lostAt
             : MainWindow3DRecoveryPolicy.ContextRestoreTimeout;
 
-        if (!MainWindow3DRecoveryPolicy.HasTimedOut(elapsed))
+        if (!MainWindow3DRecoveryPolicy.ShouldFallbackToPng(_disposed, _webGlContextRecoveryPending, elapsed))
         {
+            if (_disposed || !_webGlContextRecoveryPending) return;
             _contextRecoveryTimer.Interval = MainWindow3DRecoveryPolicy.ContextRestoreTimeout - elapsed;
             _contextRecoveryTimer.Start();
             return;
