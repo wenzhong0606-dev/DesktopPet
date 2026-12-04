@@ -76,5 +76,6 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 - M8-0 现状盘点与范围冻结完成。
 - M8-1 schema v5 数据层已进入实现：AvatarRigProfile 五状态映射、每角色持久化、v4 → v5 空映射迁移、最多 128 字符且拒绝控制字符。
 - UpdateRigProfile 仅允许用户导入的 GLB 角色；图片角色与内置比熊不允许写入映射。
-- Windows CI Run 47299226100 已通过：483/483 .NET、37/37 Node；Babylon bundle、JavaScript/GLB、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET warnings/errors。PR #15 待合并。尚未接入预览 UI 和生产动画播放，不宣称 M8-1 完整验收。
-- 下一步：完成 schema/validator 回归，随后 M8-2 预览动作映射 UI。
+- Windows CI Run 47299226100 与最新 PR Run 47299740368 均通过；最新结果为 483/483 .NET、37/37 Node，Babylon bundle、JavaScript/GLB、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET warnings/errors。
+- PR #15 的 schema/validator 实现与自动化回归已完成，当前只待同步 M7-5 最新 main 文档变更并合并。预览映射 UI 和生产动画播放尚未接入。
+- 下一步：合并 M8-1 后开始 M8-2 预览动作映射 UI、试听、保存/取消。
