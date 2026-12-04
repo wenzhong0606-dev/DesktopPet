@@ -359,16 +359,17 @@ public sealed class AvatarCatalogServiceTests
             SchemaVersion = 3,
             Avatars = new[]
             {
-                new AvatarProfile
+                new
                 {
                     Id = AvatarCatalogService.DefaultAvatarId,
                     Name = "比熊",
                     Species = "dog",
                     Breed = "比熊",
+                    ImagePath = "characters/bichon/base/bichon-idle.png",
                     IsBuiltIn = true,
                     CreatedAtUtc = DateTime.UnixEpoch
                 },
-                new AvatarProfile
+                new
                 {
                     Id = avatarId,
                     Name = "自定义3D",
