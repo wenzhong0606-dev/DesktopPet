@@ -161,3 +161,10 @@ M6-4 target-device acceptance and M6-5 code/architecture closeout are complete. 
 - M7-3 production transform application merged (PR #8, commit 3420f1a8); Windows CI passed 466 .NET / 29 Node tests and Debug/Release/Publish.
 - M7-4 model capability summary merged (PR #9, commit 20694d26); Windows CI passed 472 .NET / 31 Node tests, Debug/Release/Publish, 0 .NET warnings/errors. Real-device UI and resource-estimate acceptance remain pending.
 - M7-5 compatibility regression merged (PR #10, commit 8cd07d89); real bundled GLB animation smoke test merged (PR #12, commit b04250e3). Windows CI passed 473 .NET / 36 Node tests, Debug/Release/Publish, 0 .NET warnings/errors. Real user-GLB skin/Morph and target-device visual acceptance remain pending.
+
+
+## M8 implementation status
+
+- M8-0 scope audit is documented in docs/M8_RIG_PROFILE_ANIMATION_PLAN.md.
+- M8-1 schema v5 work is in progress: per-avatar AvatarRigProfile stores existing GLB animation group names for Idle/Greeting/Happy/Excited/Sleepy; v4 catalogs migrate to empty mappings.
+- M8-1 Windows CI is pending. Preview mapping UI and production state-driven playback are later M8 slices.
