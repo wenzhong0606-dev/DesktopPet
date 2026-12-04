@@ -1,9 +1,16 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
+using SelectionChangedEventArgs = System.Windows.Controls.SelectionChangedEventArgs;
+using WpfButton = System.Windows.Controls.Button;
+using WpfComboBox = System.Windows.Controls.ComboBox;
+using WpfComboBoxItem = System.Windows.Controls.ComboBoxItem;
+using WpfBrushes = System.Windows.Media.Brushes;
 using System.Windows.Threading;
 using BichonDesktopPet.App.Services;
 using BichonDesktopPet.Core.Models;
@@ -27,6 +34,9 @@ public partial class ThreeDPreviewWindow : Window
     private bool _rendererDisposed;
     private bool _previewModelReady;
     private bool _updatingTransformControls;
+    private bool _updatingRigProfileControls;
+    private AvatarRigProfile _initialRigProfile = new();
+    private string[] _availableAnimationGroups = [];
     private int _transformRevision;
 
     public ThreeDPreviewWindow(
@@ -64,6 +74,7 @@ public partial class ThreeDPreviewWindow : Window
         RotationYSlider.ValueChanged += TransformSlider_ValueChanged;
         var profile = _catalog!.GetAvatar(_avatarId!);
         var transform = AvatarModelTransformValidator.NormalizeOrDefault(profile?.ModelTransform);
+        _initialRigProfile = AvatarRigProfileValidator.NormalizeOrDefault(profile?.RigProfile);
         _updatingTransformControls = true;
         ScaleSlider.Value = transform.Scale;
         OffsetXSlider.Value = transform.OffsetX;
@@ -84,6 +95,164 @@ public partial class ThreeDPreviewWindow : Window
         RotationYSlider.IsEnabled = enabled;
         ResetTransformButton.IsEnabled = enabled;
         SaveTransformButton.IsEnabled = enabled;
+        SetRigProfileControlsEnabled(enabled);
+    }
+
+    private WpfComboBox GetRigProfileCombo(string state) => state switch
+    {
+        "Idle" => IdleAnimationComboBox,
+        "Greeting" => GreetingAnimationComboBox,
+        "Happy" => HappyAnimationComboBox,
+        "Excited" => ExcitedAnimationComboBox,
+        "Sleepy" => SleepyAnimationComboBox,
+        _ => throw new ArgumentOutOfRangeException(nameof(state))
+    };
+
+    private WpfButton GetRigProfilePreviewButton(string state) => state switch
+    {
+        "Idle" => IdlePreviewButton,
+        "Greeting" => GreetingPreviewButton,
+        "Happy" => HappyPreviewButton,
+        "Excited" => ExcitedPreviewButton,
+        "Sleepy" => SleepyPreviewButton,
+        _ => throw new ArgumentOutOfRangeException(nameof(state))
+    };
+
+    private static string ReadSelectedAnimationGroup(WpfComboBox combo) =>
+        (combo.SelectedItem as WpfComboBoxItem)?.Tag as string ?? string.Empty;
+
+    private void PopulateRigProfileCombo(WpfComboBox combo, string selectedName)
+    {
+        combo.Items.Clear();
+        combo.Items.Add(new WpfComboBoxItem { Content = "未映射", Tag = string.Empty });
+        foreach (var name in _availableAnimationGroups)
+            combo.Items.Add(new WpfComboBoxItem { Content = name, Tag = name });
+
+        if (!string.IsNullOrWhiteSpace(selectedName) &&
+            !_availableAnimationGroups.Contains(selectedName, StringComparer.Ordinal))
+        {
+            combo.Items.Add(new WpfComboBoxItem
+            {
+                Content = "缺失映射：" + selectedName,
+                Tag = selectedName,
+                Foreground = WpfBrushes.OrangeRed
+            });
+        }
+
+        combo.SelectedItem = combo.Items
+            .OfType<WpfComboBoxItem>()
+            .FirstOrDefault(item => string.Equals(item.Tag as string, selectedName, StringComparison.Ordinal))
+            ?? combo.Items[0];
+    }
+
+    private void ConfigureRigProfileControls(string[] animationNames)
+    {
+        _availableAnimationGroups = animationNames
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        _updatingRigProfileControls = true;
+        PopulateRigProfileCombo(IdleAnimationComboBox, _initialRigProfile.IdleAnimationGroup);
+        PopulateRigProfileCombo(GreetingAnimationComboBox, _initialRigProfile.GreetingAnimationGroup);
+        PopulateRigProfileCombo(HappyAnimationComboBox, _initialRigProfile.HappyAnimationGroup);
+        PopulateRigProfileCombo(ExcitedAnimationComboBox, _initialRigProfile.ExcitedAnimationGroup);
+        PopulateRigProfileCombo(SleepyAnimationComboBox, _initialRigProfile.SleepyAnimationGroup);
+        _updatingRigProfileControls = false;
+
+        UpdateRigProfileStatus();
+        UpdateRigProfilePreviewButtons();
+    }
+
+    private void UpdateRigProfileStatus()
+    {
+        var selectedMappings = new[]
+        {
+            ReadSelectedAnimationGroup(IdleAnimationComboBox),
+            ReadSelectedAnimationGroup(GreetingAnimationComboBox),
+            ReadSelectedAnimationGroup(HappyAnimationComboBox),
+            ReadSelectedAnimationGroup(ExcitedAnimationComboBox),
+            ReadSelectedAnimationGroup(SleepyAnimationComboBox)
+        }.Where(name => !string.IsNullOrWhiteSpace(name)).ToArray();
+        var missing = selectedMappings
+            .Where(name => !_availableAnimationGroups.Contains(name, StringComparer.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        RigProfileStatusText.Text = missing.Length > 0
+            ? "当前选择中有模型不存在的旧映射（以红色保留，不会自动清除）：" + string.Join("、", missing)
+            : _availableAnimationGroups.Length == 0
+                ? "此模型没有动画组；可以清除旧映射，生产角色将保持静止。"
+                : $"检测到 {_availableAnimationGroups.Length} 个动画组。选择后可试听；未映射状态不会被自动猜测。";
+    }
+
+    private void SetRigProfileControlsEnabled(bool enabled)
+    {
+        IdleAnimationComboBox.IsEnabled = enabled;
+        GreetingAnimationComboBox.IsEnabled = enabled;
+        HappyAnimationComboBox.IsEnabled = enabled;
+        ExcitedAnimationComboBox.IsEnabled = enabled;
+        SleepyAnimationComboBox.IsEnabled = enabled;
+        UpdateRigProfilePreviewButtons();
+    }
+
+    private void UpdateRigProfilePreviewButtons()
+    {
+        foreach (var state in new[] { "Idle", "Greeting", "Happy", "Excited", "Sleepy" })
+        {
+            var name = ReadSelectedAnimationGroup(GetRigProfileCombo(state));
+            GetRigProfilePreviewButton(state).IsEnabled =
+                _previewModelReady && _availableAnimationGroups.Contains(name, StringComparer.Ordinal);
+        }
+    }
+
+    private AvatarRigProfile ReadRigProfileControls() => new()
+    {
+        IdleAnimationGroup = ReadSelectedAnimationGroup(IdleAnimationComboBox),
+        GreetingAnimationGroup = ReadSelectedAnimationGroup(GreetingAnimationComboBox),
+        HappyAnimationGroup = ReadSelectedAnimationGroup(HappyAnimationComboBox),
+        ExcitedAnimationGroup = ReadSelectedAnimationGroup(ExcitedAnimationComboBox),
+        SleepyAnimationGroup = ReadSelectedAnimationGroup(SleepyAnimationComboBox)
+    };
+
+    private void RigProfileSelection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_updatingRigProfileControls)
+        {
+            UpdateRigProfileStatus();
+            UpdateRigProfilePreviewButtons();
+        }
+    }
+
+    private async void PreviewRigProfileAnimation_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_previewModelReady || _rendererDisposed || sender is not WpfButton button ||
+            button.Tag is not string state)
+            return;
+
+        var animationName = ReadSelectedAnimationGroup(GetRigProfileCombo(state));
+        if (string.IsNullOrWhiteSpace(animationName) ||
+            !_availableAnimationGroups.Contains(animationName, StringComparer.Ordinal))
+        {
+            RigProfileStatusText.Text = "请先为该状态选择当前模型中存在的动画组。";
+            return;
+        }
+
+        try
+        {
+            var encodedName = JsonSerializer.Serialize(animationName);
+            var result = await Renderer.ExecuteScriptAsync(
+                "window.desktopPet3D?.selectAnimation?.(" + encodedName + ");");
+            if (string.Equals(result, "false", StringComparison.OrdinalIgnoreCase))
+                RigProfileStatusText.Text = "预览器未能播放所选动画组，请重新加载模型后再试。";
+            else
+                RuntimeStatusText.Text = $"正在试听 {state} 映射：{animationName}。试听不会保存设置。";
+        }
+        catch (Exception exception)
+        {
+            AppLogger.Log("Unable to audition a mapped GLB animation group.", exception);
+            RigProfileStatusText.Text = "试听失败；动作映射尚未保存。";
+        }
     }
 
     private void UpdateTransformValueLabels()
@@ -161,8 +330,8 @@ public partial class ThreeDPreviewWindow : Window
 
         try
         {
-            _catalog.UpdateModelTransform(_avatarId, ReadTransformControls());
-            RuntimeStatusText.Text = "设置已保存；关闭预览后会同步当前活动角色，未就绪时在下次成功初始化时应用。原始 GLB 文件未修改。";
+            _catalog.UpdateModelPresentation(_avatarId, ReadTransformControls(), ReadRigProfileControls());
+            RuntimeStatusText.Text = "模型显示设置与五种行为动作映射已一起保存；原始 GLB 文件未修改。";
             DialogResult = true;
         }
         catch (Exception exception)
@@ -327,6 +496,18 @@ public partial class ThreeDPreviewWindow : Window
                     capabilities.ValueKind == JsonValueKind.Object)
                 {
                     ModelCapabilitiesText.Text = ModelCapabilitySummaryFormatter.Format(_glbInspection, capabilities);
+                    var animationNames = capabilities.TryGetProperty("animations", out var animations) &&
+                        animations.ValueKind == JsonValueKind.Array
+                        ? animations.EnumerateArray()
+                            .Where(item => item.ValueKind == JsonValueKind.String)
+                            .Select(item => item.GetString() ?? string.Empty)
+                            .ToArray()
+                        : Array.Empty<string>();
+                    ConfigureRigProfileControls(animationNames);
+                }
+                else
+                {
+                    ConfigureRigProfileControls(Array.Empty<string>());
                 }
                 _ = ApplyCurrentTransformAsync();
             }
@@ -334,6 +515,7 @@ public partial class ThreeDPreviewWindow : Window
             {
                 _previewModelReady = false;
                 SetTransformControlsEnabled(false);
+                RigProfileStatusText.Text = "模型加载失败，无法读取动画组或试听动作。";
                 var message = root.TryGetProperty("message", out var messageElement)
                     ? messageElement.GetString()
                     : null;

@@ -494,6 +494,114 @@ public sealed class AvatarCatalogServiceTests
         Assert.AreEqual("Idle", unchanged.RigProfile.IdleAnimationGroup);
     }
 
+
+    [TestMethod]
+    public void UpdateModelPresentation_PersistsTransformAndRigProfileTogetherAcrossReload()
+    {
+        var avatarId = CreateModelBackedCatalog(new AvatarModelTransform { Scale = 1.25 });
+        var service = CreateService();
+        service.Load();
+
+        var updated = service.UpdateModelPresentation(
+            avatarId,
+            new AvatarModelTransform
+            {
+                Scale = 1.8,
+                OffsetX = 0.2,
+                OffsetY = -0.1,
+                OffsetZ = 0.3,
+                RotationYDegrees = 45
+            },
+            new AvatarRigProfile
+            {
+                IdleAnimationGroup = "Stand",
+                GreetingAnimationGroup = "Wave",
+                HappyAnimationGroup = "Happy"
+            });
+
+        Assert.AreEqual(1.8, updated.ModelTransform.Scale);
+        Assert.AreEqual("Stand", updated.RigProfile.IdleAnimationGroup);
+
+        var reloaded = CreateService();
+        reloaded.Load();
+        var restored = reloaded.GetAvatar(avatarId);
+
+        Assert.IsNotNull(restored);
+        Assert.AreEqual(1.8, restored.ModelTransform.Scale);
+        Assert.AreEqual(0.2, restored.ModelTransform.OffsetX);
+        Assert.AreEqual(-0.1, restored.ModelTransform.OffsetY);
+        Assert.AreEqual(0.3, restored.ModelTransform.OffsetZ);
+        Assert.AreEqual(45, restored.ModelTransform.RotationYDegrees);
+        Assert.AreEqual("Stand", restored.RigProfile.IdleAnimationGroup);
+        Assert.AreEqual("Wave", restored.RigProfile.GreetingAnimationGroup);
+        Assert.AreEqual("Happy", restored.RigProfile.HappyAnimationGroup);
+    }
+
+    [TestMethod]
+    public void UpdateModelPresentation_WhenCatalogIsReadOnly_RollsBackBothSettings()
+    {
+        var avatarId = CreateModelBackedCatalog(new AvatarModelTransform { Scale = 1.25 });
+        var catalogPath = Path.Combine(_userDataDirectory, "avatars", "catalog.json");
+        var document = JsonNode.Parse(File.ReadAllText(catalogPath))!.AsObject();
+        document["SchemaVersion"] = AvatarCatalogService.CurrentSchemaVersion + 1;
+        File.WriteAllText(catalogPath, document.ToJsonString());
+
+        var service = CreateService();
+        service.Load();
+
+        Assert.ThrowsException<IOException>(() => service.UpdateModelPresentation(
+            avatarId,
+            new AvatarModelTransform { Scale = 2.5 },
+            new AvatarRigProfile { IdleAnimationGroup = "Changed" }));
+
+        var unchanged = service.GetAvatar(avatarId);
+        Assert.IsNotNull(unchanged);
+        Assert.AreEqual(1.25, unchanged.ModelTransform.Scale);
+        Assert.AreEqual(string.Empty, unchanged.RigProfile.IdleAnimationGroup);
+    }
+
+    [TestMethod]
+    public void UpdateModelPresentation_RejectsBuiltInAndImageOnlyAvatars()
+    {
+        var service = CreateService();
+        service.Load();
+
+        Assert.ThrowsException<InvalidOperationException>(() => service.UpdateModelPresentation(
+            AvatarCatalogService.DefaultAvatarId,
+            new AvatarModelTransform(),
+            new AvatarRigProfile()));
+
+        var sourcePath = Path.Combine(_testDirectory, "presentation-image-only.png");
+        File.WriteAllBytes(sourcePath, Convert.FromBase64String(OnePixelPngBase64));
+        var imageAvatar = service.ImportImage(sourcePath, "图片角色", "custom");
+
+        Assert.ThrowsException<InvalidOperationException>(() => service.UpdateModelPresentation(
+            imageAvatar.Id,
+            new AvatarModelTransform(),
+            new AvatarRigProfile()));
+    }
+
+    [TestMethod]
+    public void UpdateModelPresentation_RejectsInvalidRigProfileWithoutChangingTransform()
+    {
+        var avatarId = CreateModelBackedCatalog(new AvatarModelTransform { Scale = 1.4 });
+        var service = CreateService();
+        service.Load();
+
+        Assert.ThrowsException<ArgumentException>(() => service.UpdateModelPresentation(
+            avatarId,
+            new AvatarModelTransform { Scale = 2.0 },
+            new AvatarRigProfile
+            {
+                IdleAnimationGroup = new string('x', AvatarRigProfileValidator.MaximumAnimationGroupNameLength + 1)
+            }));
+
+        var unchanged = service.GetAvatar(avatarId);
+        Assert.IsNotNull(unchanged);
+        Assert.AreEqual(1.4, unchanged.ModelTransform.Scale);
+        Assert.AreEqual(string.Empty, unchanged.RigProfile.IdleAnimationGroup);
+    }
+
     [TestMethod]
     public void UpdateRigProfile_RejectsBuiltInAvatar()
     {

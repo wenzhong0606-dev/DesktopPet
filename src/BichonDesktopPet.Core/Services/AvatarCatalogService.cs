@@ -461,6 +461,55 @@ public sealed class AvatarCatalogService
         return Clone(updated);
     }
 
+
+    /// <summary>
+    /// Atomically persists the model display transform and semantic animation-group mapping.
+    /// </summary>
+    public AvatarProfile UpdateModelPresentation(
+        string id,
+        AvatarModelTransform transform,
+        AvatarRigProfile rigProfile)
+    {
+        EnsureLoaded();
+
+        var index = _avatars.FindIndex(item =>
+            string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+
+        if (index < 0)
+        {
+            throw new KeyNotFoundException("找不到要保存模型显示设置的角色。");
+        }
+
+        if (_avatars[index].IsBuiltIn || !_avatars[index].Has3DModel)
+        {
+            throw new InvalidOperationException("只有用户导入的 3D 角色可以保存模型显示设置和动作映射。");
+        }
+
+        if (!AvatarModelTransformValidator.TryNormalize(transform, out var normalizedTransform, out var transformError))
+        {
+            throw new ArgumentException(transformError, nameof(transform));
+        }
+
+        if (!AvatarRigProfileValidator.TryNormalize(rigProfile, out var normalizedRigProfile, out var rigProfileError))
+        {
+            throw new ArgumentException(rigProfileError, nameof(rigProfile));
+        }
+
+        var original = Clone(_avatars[index]);
+        var updated = Clone(original);
+        updated.ModelTransform = normalizedTransform;
+        updated.RigProfile = normalizedRigProfile;
+        _avatars[index] = updated;
+
+        if (!SaveCatalog())
+        {
+            _avatars[index] = original;
+            throw new IOException("无法保存模型显示设置和动作映射，请检查本地目录权限和应用日志。");
+        }
+
+        return Clone(updated);
+    }
+
     public bool Delete(string id)
     {
         EnsureLoaded();
