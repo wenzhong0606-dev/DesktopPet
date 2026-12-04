@@ -370,3 +370,15 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - UpdateRigProfile 只允许用户导入的 GLB 角色，拒绝内置比熊和图片角色；保存失败时回滚内存数据。
 - 新增 catalog migration、双角色隔离、内置/图片角色保护和 validator 测试。PR #17 已合并（commit d79a6c75）；Windows CI Run 47303863158 通过 483 .NET / 37 Node，Debug/Release/Publish 成功，0 .NET warnings/errors。
 - M8-1 数据层完成；预览映射 UI、试听和生产状态驱动播放不属于本增量，分别由 M8-2 / M8-3 实施。
+
+
+## 28. M8-2 预览动作映射与试听（2026-12-04）
+
+- PR #18 已合并（commit 580e7e75）。
+- 独立 GLB 预览从 Babylon modelLoaded 的真实 animation group 列表填充 Idle、Greeting、Happy、Excited、Sleepy 五个状态下拉框；不自动猜测或创建动画。
+- 每个状态可单独试听；试听只改变当前预览播放，不写入 catalog 或原始 GLB。
+- 已保存但当前模型不存在的旧映射以红色缺失项保留；用户可以明确清除。没有动画组的静态模型不会被伪造动画。
+- 新增 AvatarCatalogService.UpdateModelPresentation，Transform 与 Rig Profile 通过一次 catalog 保存提交；失败时两者一起回滚。
+- 新增持久化重载、只读 catalog 回滚、无效映射和内置/图片角色保护测试。
+- Windows CI Run 47306572151 通过 487 .NET / 37 Node，Debug/Release/Publish 成功，0 .NET warnings/errors。
+- M8-3 生产桌宠行为状态驱动尚未实现；真实用户 GLB 试听和目标设备播放体验仍需现场验收。
