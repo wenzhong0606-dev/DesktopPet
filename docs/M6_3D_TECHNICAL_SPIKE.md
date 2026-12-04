@@ -276,4 +276,4 @@ M6-5 已按原定“综合回归与技术选型审查”目标关闭：
 
 人为终止 WebView2 renderer、强制 WebGL context-loss 超时、损坏/删除当前模型后的重启恢复及完整 WPF 导入 UI 故障注入没有执行，明确延期，不标记通过。它们作为后续稳定性风险保留。
 
-M7-0 已合并（PR #3，commit 81c3d4069d25142778bb454efabc0cfcc50010bf）。下一项为 M7-1：AvatarProfile schema v4 与每角色 ModelTransform 持久化。
+M7-0 已合并（PR #3，commit 81c3d4069d25142778bb454efabc0cfcc50010bf）。M7-1 已完成并合并（PR #4，cd7ab36a），Windows CI Run 47255028314 通过（464 .NET / 18 Node，Debug/Release/Publish 成功）。下一项为 M7-2：预览 Transform 控件。
