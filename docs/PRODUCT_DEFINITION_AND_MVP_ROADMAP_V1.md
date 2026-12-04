@@ -457,3 +457,16 @@ No third-party model or runtime may be fetched from a remote CDN at application 
 M6-3A local GLB import/resource checks, M6-3B production GLB integration and M6-3C complexity/compatibility automation are implemented. Windows CI Run 47069201861 passed Debug / Release / Publish, 455 .NET tests and 14 Babylon.js Node tests with 0 warnings / 0 errors. This is code/CI status only: the user explicitly deferred M6-3A / M6-3B real Windows acceptance, so transparency, actual user-model rendering, role switching, offline operation, recovery and soak remain unverified.
 
 M6-4 local performance snapshots are implemented. The runtime records FPS, WebGL capability limits and model workload; the host records CPU, working set and private memory to a local-only log. AMD/Intel reference-device performance, GPU memory observation and 30-minute stability testing remain outstanding. See [M6_4_PERFORMANCE_ACCEPTANCE.md](M6_4_PERFORMANCE_ACCEPTANCE.md).
+
+
+## 16. Current status override（2026-12-04）
+
+M6-4 target-device performance and long-running acceptance is user-accepted. The user reports that the device has no discrete GPU and confirms the remaining manual test scenarios passed; no additional evidence upload is required. The previously reviewed local performance log covered approximately 64 minutes and 64 periodic snapshots. No GPU vendor, driver, or dedicated/shared memory figures are inferred where they were not separately recorded.
+
+The project is now progressing through M6-5 consolidated integration regression and technical review:
+- M6-5A reviews the production integration paths across the WPF shell, PNG and GLB avatar selection, companion identity/chat, tray lifecycle, WebView2/Babylon renderer lifecycle, and local resource boundaries.
+- M6-5B will focus on fault injection and recovery paths, including WebView2 process failure, WebGL context loss timeout, damaged/deleted GLB, rapid avatar switching, and disposal.
+- M6-5C will make the renderer decision from observed evidence; a renderer rewrite is not justified without a demonstrated limitation.
+- M6-5D will consolidate documentation and exit criteria.
+
+M6-3A-specific import-warning, malformed-file cleanup, and deletion scenarios, plus M6-3B forced-failure recovery, remain distinct from the M6-4 tests and are not silently marked as user-accepted.
