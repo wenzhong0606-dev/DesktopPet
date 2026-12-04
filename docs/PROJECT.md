@@ -352,3 +352,21 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - 覆盖历史 catalog/PNG、双 LOD、用户 GLB 导入、能力摘要、Transform 预览保存与取消、生产一致性、重启恢复、animation/skin/Morph 联合播放、离线和资源释放。
 - 清单要求目标设备证据和本地模型 hash；无需把用户 GLB 或个人诊断日志上传到 GitHub。
 - 现场验收未执行项仍标记为未执行。
+
+
+## 26. M8-0 Rig Profile 与角色专属动画映射盘点（2026-12-04）
+
+- M7-5 自动化回归与目标设备验收清单已合并；真实用户 GLB 的目标设备验收仍单独保留。
+- 现有 PetBehaviorEngine 已提供 Idle、Greeting、Happy、Excited、Sleepy 五种语义状态；PetBehaviorPresentationResolver 将状态映射到当前 WPF 整图动效。
+- GLB 预览可枚举并手动播放 animation groups；生产 Babylon runtime 当前仅优先播放名称为 Idle 的动画组，否则选择第一个动画组。
+- AvatarProfile 已有 PersonaProfile 与 ModelTransform，尚无 per-avatar animation map；M8 首版只把语义状态映射到模型已有 animation group，不做自动骨骼重定向。
+- M8-0 计划文档已建立；M8-1 数据层实现随后进入 PR #15。
+
+## 27. M8-1 AvatarRigProfile schema v5（2026-12-04）
+
+- AvatarProfile 新增 AvatarRigProfile，按角色存储 Idle/Greeting/Happy/Excited/Sleepy 五个 animation group 名称。
+- AvatarCatalogService.CurrentSchemaVersion 提升到 v5；v4 → v5 自动迁移为空映射，保留原有 ModelTransform、Persona 和模型文件。
+- AvatarRigProfileValidator 将缺失/超长/含控制字符的持久化名称安全归一化为空；显式更新拒绝超长和控制字符名称。
+- UpdateRigProfile 只允许用户导入的 GLB 角色，拒绝内置比熊和图片角色；保存失败时回滚内存数据。
+- 新增 catalog migration、双角色隔离、内置/图片角色保护和 validator 测试。PR #15 Windows CI Run 47299740368 通过 483 .NET / 37 Node，Debug/Release/Publish 成功，0 .NET warnings/errors。
+- PR #15 仍待同步最新 main 并合并；预览映射 UI 和生产状态驱动播放不属于 M8-1 数据层范围。
