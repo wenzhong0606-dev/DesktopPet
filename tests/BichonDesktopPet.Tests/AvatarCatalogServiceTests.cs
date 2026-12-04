@@ -561,6 +561,27 @@ public sealed class AvatarCatalogServiceTests
     }
 
     [TestMethod]
+    public void UpdateModelPresentation_RejectsBuiltInAndImageOnlyAvatars()
+    {
+        var service = CreateService();
+        service.Load();
+
+        Assert.ThrowsException<InvalidOperationException>(() => service.UpdateModelPresentation(
+            AvatarCatalogService.DefaultAvatarId,
+            new AvatarModelTransform(),
+            new AvatarRigProfile()));
+
+        var sourcePath = Path.Combine(_testDirectory, "presentation-image-only.png");
+        File.WriteAllBytes(sourcePath, Convert.FromBase64String(OnePixelPngBase64));
+        var imageAvatar = service.ImportImage(sourcePath, "图片角色", "custom");
+
+        Assert.ThrowsException<InvalidOperationException>(() => service.UpdateModelPresentation(
+            imageAvatar.Id,
+            new AvatarModelTransform(),
+            new AvatarRigProfile()));
+    }
+
+    [TestMethod]
     public void UpdateModelPresentation_RejectsInvalidRigProfileWithoutChangingTransform()
     {
         var avatarId = CreateModelBackedCatalog(new AvatarModelTransform { Scale = 1.4 });
