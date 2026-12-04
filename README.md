@@ -158,4 +158,5 @@ M6-4 target-device acceptance and M6-5 code/architecture closeout are complete. 
 - M7-0 productization audit completed.
 - M7-1 per-avatar ModelTransform persistence merged (schema v4; 464 .NET / 18 Node tests passed).
 - M7-2 independent preview transform controls merged (PR #7, commit 6f7ae467); Windows CI passed 466 .NET / 27 Node tests, Debug/Release/Publish, 0 .NET warnings/errors.
-- M7-3 production transform application is in implementation: initial load, active-avatar live update after save, and root/pivot application that preserves GLTF node transforms. Windows CI and real-device visual acceptance are pending.
+- M7-3 production transform application merged (PR #8, commit 3420f1a8); Windows CI passed 466 .NET / 29 Node tests and Debug/Release/Publish.
+- M7-4 model capability summary is in implementation: GLB structure, animation/skin/Morph support, runtime mesh/material/texture counts, and clearly labeled static resource estimates. Windows CI and real-device acceptance are pending.
