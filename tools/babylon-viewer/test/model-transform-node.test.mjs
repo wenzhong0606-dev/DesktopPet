@@ -91,7 +91,7 @@ test("disposing the transform hierarchy detaches model nodes without disposing t
     disposeModelTransformRoot(root, pivot, { rootNodes: [node] });
 
     assert.equal(node.parent, null);
-    assert.equal(node.isDisposed(), false);
+    assert.equal(runtime.scene.getTransformNodeByName("authored-root"), node);
   } finally {
     runtime.dispose();
   }
