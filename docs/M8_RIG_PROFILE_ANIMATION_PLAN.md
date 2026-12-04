@@ -79,3 +79,14 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 - PR #17 已合并（commit d79a6c75）。Windows CI Run 47303863158 通过 483/483 .NET、37/37 Node；Babylon bundle、JavaScript/GLB、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET warnings/errors。
 - M8-1 schema/validator 数据层已完成；预览映射 UI 和生产动画播放尚未接入。
 - 下一步：M8-2 预览动作映射 UI、试听、保存/取消。
+
+
+## M8-2 当前实施结果（2026-12-04）
+
+- PR #18 已合并（commit 580e7e75）。
+- 预览 UI 读取 Babylon modelLoaded.capabilities.animations 的真实 animation group 名称，为 Idle/Greeting/Happy/Excited/Sleepy 提供映射选择和独立试听。
+- 缺失的历史动画组名称保留为显式缺失选项，不会静默清空；静态模型可以清除旧映射但不会产生动画。
+- Transform 与 Rig Profile 使用 AvatarCatalogService.UpdateModelPresentation 单次持久化，避免两个设置部分保存；取消不写入。
+- Windows CI Run 47306572151：487/487 .NET、37/37 Node；Babylon bundle、GLB 检查、WebView2 target framework、Debug/Release/Publish 全部通过，0 warnings/errors。
+- M8-2 自动化代码回归完成；目标 Windows 设备上的真实 GLB 映射试听、保存后重启和生产窗口显示仍需现场验收。
+- 下一步 M8-3：把 PetBehaviorEngine 的当前状态发送给生产 Babylon runtime，按每角色 Rig Profile 播放对应动画，并实现映射缺失回退、transient/loop 策略、LOD 重载和快速状态变化保护。
