@@ -55,6 +55,9 @@ public sealed class AvatarProfile
     /// <summary>Per-avatar display transform; does not modify the source GLB file.</summary>
     public AvatarModelTransform ModelTransform { get; set; } = new();
 
+    /// <summary>Per-avatar mapping from behavior states to existing GLB animation groups.</summary>
+    public AvatarRigProfile RigProfile { get; set; } = new();
+
     [JsonIgnore]
     public bool Has3DModel => !string.IsNullOrWhiteSpace(ModelPath);
 
