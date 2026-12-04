@@ -167,6 +167,6 @@ M6-4 target-device acceptance and M6-5 code/architecture closeout are complete. 
 ## M8 implementation status
 
 - M8-0 scope audit is documented in docs/M8_RIG_PROFILE_ANIMATION_PLAN.md.
-- M8-1 schema v5 implementation is in PR #15: per-avatar AvatarRigProfile stores existing GLB animation group names for Idle/Greeting/Happy/Excited/Sleepy; v4 catalogs migrate to empty mappings.
-- Windows CI Run 47299740368 passed 483 .NET / 37 Node tests; Debug/Release/Publish succeeded with 0 .NET warnings/errors. PR #15 is being synchronized with the latest main after the M7-5 field-checklist merge.
-- Preview mapping UI and production state-driven playback remain later M8 slices.
+- M8-1 per-avatar AvatarRigProfile schema v5 merged in PR #17 (commit d79a6c75); v4 catalogs migrate to empty mappings for Idle/Greeting/Happy/Excited/Sleepy animation-group slots.
+- Windows CI Run 47303863158 passed 483 .NET / 37 Node tests; Debug/Release/Publish succeeded with 0 .NET warnings/errors.
+- Next: M8-2 preview mapping UI, audition, save and cancel. Production state-driven playback remains M8-3.
