@@ -1,0 +1,128 @@
+# M6-5A：整体集成回归审查
+
+日期：2026-12-04  
+审查基线：main commit 7450dabb2341a9e4e5634ff0f5717048c4b4605b  
+工作分支：m6-5a-integration-review  
+状态：代码侧集成审查完成；未发现需要立即修改生产代码的确定性回归。M6-5A 不等于 M6-5 整体完成。
+
+## 1. 审查范围与方法
+
+本轮检查了以下实现和测试：
+
+- WPF 主窗口初始化、显示模式选择和 PNG/矢量回退。
+- 内置比熊、图片角色和 GLB-only 角色的切换、删除与重启恢复路径。
+- CompanionIdentity 与聊天窗口的角色绑定。
+- 本地记忆、主动关怀初始化与异常隔离。
+- 托盘隐藏/恢复、窗口关闭和显式退出。
+- WebView2 运行时探测、本地资源映射、导航与资源请求限制。
+- Babylon.js render-loop、模型加载并发、LOD 与资源释放。
+- GLB staging 导入、资源预算提示、硬限制和角色库持久化。
+- 已有 .NET 与 Node 自动化测试及最近一次 Windows CI。
+
+本轮是代码和 CI 审查；没有在本会话中访问用户本地工作区，也没有重新运行 M6-4 现场性能测试。
+
+## 2. 集成路径审查结果
+
+### 2.1 启动与 PNG 回退
+
+- MainWindow 在构造阶段检查本地 3D runtime 与模型资产，并读取 BICHON_M6_3D_MAIN_WINDOW 开关。
+- Window_Loaded 先加载设置、角色目录、伙伴身份和本地记忆，再加载当前角色图片并异步初始化 3D。
+- 如果当前角色没有模型、3D 资产缺失、WebView2 不可用或 3D 初始化失败，界面保留图片/矢量显示路径。
+- GLB-only 角色没有专属图片时使用内置比熊 PNG 作为视觉备用；角色 ID 与 CompanionIdentity 不因此改变。
+
+审查判断：主路径与降级路径在代码中保持分离，没有发现 3D 初始化失败会直接阻断原有图片桌宠启动的确定性问题。
+
+### 2.2 角色切换与删除
+
+- SetActiveAvatar 在角色确实发生变化时先 ResetMainWindow3D，关闭聊天窗口，更新 ActiveAvatarId 和 CompanionIdentity，再加载图片、更新显示模式并初始化新 renderer。
+- DeleteAvatar 在删除当前角色前关闭聊天并释放 3D renderer；删除成功后归档伙伴身份并切回内置比熊。
+- MainWindow3DRenderer 的失败、LOD 变化回调捕获其所属 renderer 实例；旧 renderer 的延迟回调不会覆盖新角色状态。
+- ImportedRuntimeModel 将用户模型路径限制在当前 GUID 角色目录中的 model.glb。
+
+审查判断：角色身份、模型资源目录和 renderer 实例具有明确关联。快速切换与异常回调仍需在 M6-5B 做故障注入，不以静态代码审查替代运行时验证。
+
+### 2.3 聊天、人格、记忆与主动关怀
+
+- 当前角色切换时同步更新 CompanionIdentity，并关闭旧 ChatWindow，避免旧角色会话继续显示。
+- ChatHistoryStore、CompanionMemoryStore 与 PersonalityGrowthStore 使用本地数据库；初始化失败分别记录日志并隔离可选功能。
+- 主动关怀逻辑仍由原有策略与用户设置控制；3D renderer 不参与记忆、人格或提醒策略。
+- GLB-only 角色的备用图片仅影响视觉呈现，不复用内置比熊的身份记录。
+
+审查判断：3D 表现层与 Core 伙伴身份/记忆边界保持分离；未发现 3D 接入要求上传本地模型、聊天或记忆数据的路径。
+
+### 2.4 托盘、隐藏/恢复与退出
+
+- HideToTray 在隐藏窗口前将 renderer 设为 inactive，并关闭设置、角色管理、聊天和预览子窗口。
+- ShowFromTray 恢复窗口并重新激活 3D render-loop。
+- 普通窗口 Closing 被拦截并转为隐藏到托盘；只有显式 ExitApplication 才执行真正退出。
+- ExitApplication 停止行为/诊断/点击定时器，取消天气请求，释放 3D renderer、动画、雪花、音频与 HTTP 资源，再关闭应用。
+
+审查判断：托盘生命周期与显式退出路径清晰；常规隐藏不销毁当前角色数据，退出会执行 renderer teardown。
+
+### 2.5 WebView2 与 Babylon.js renderer
+
+- renderer 初始化前检查 WebView2 Runtime、本地 HTML/JS bundle 和 GLB 资产。
+- 页面与模型从本地虚拟主机读取；拒绝非本地导航，屏蔽新窗口，并通过资源 allowlist 限制当前模型请求。
+- WebGL context lost 后暂停渲染并等待恢复；超过 8 秒恢复期限才触发 PNG 回退。
+- Dispose 会取消初始化与待处理 LOD 请求、停止 context recovery timer、解绑 WebView2 事件、请求 JS runtime dispose、停止并释放 WebView2 控件。
+- Babylon.js render-loop 只有在 host active、document visible、context 未丢失且 runtime 未 dispose 时运行。
+- 模型加载使用 request ID 识别过期请求；过期模型容器会被释放。runtime dispose 会停止 render-loop、停止动画并释放模型容器、scene 和 engine。
+
+审查判断：生命周期控制具备明确的 stop/dispose 逻辑。JS dispose 请求是 best-effort 异步调用，最终还依赖 WebView2 控件释放；M6-5B 应覆盖快速切换、关闭和进程失败时的资源回收行为。
+
+### 2.6 GLB 导入与资源边界
+
+- GlbAvatarImportService 先将源文件复制到本地 staging，再检查 staging 副本，避免检查源文件后导入另一份内容。
+- 20 MiB 为资源软提示，100 MiB 为硬上限；用户确认软提示后会再次检查 staging 副本，不绕过硬限制。
+- GLB inspector 覆盖外部 URI、Sparse Accessor、材质纹理/sampler、节点图、骨骼、动画、Morph、顶点/三角面和估算资源预算。
+- AvatarCatalogService 仅保存 GUID 角色目录下的 model.glb，并限制路径穿越和重解析点风险。
+
+审查判断：导入链路具备 staging、检查、用户确认和本地存储边界。真实导入 UI 的软提示确认、损坏文件清理和删除后文件清理仍需单独现场确认。
+
+## 3. 自动化测试与 CI 证据
+
+现有测试覆盖包括：
+
+- .NET：AvatarCatalogService schema 迁移与图片/模型角色管理、GlbAssetInspector 结构与资源预算、ImportedRuntimeModel URL/path allowlist、MainWindow3DFeatureGate、MainWindow3DRecoveryPolicy、MainWindow3DRotationMath。
+- Node：render-loop policy、runtime diagnostics、adaptive LOD policy。
+- Windows CI Run 47070466352：455/455 .NET 测试通过，14/14 Babylon.js Node 测试通过；Debug、Release、Publish 均成功；0 warnings / 0 errors。
+
+CI 证明代码构建、自动化测试和打包资源检查通过，不证明所有 WPF/WebView2/GPU 故障场景均已端到端验证。
+
+## 4. 用户实机反馈的适用范围
+
+用户于 2026-12-04 明确确认 M6-4 验收通过，并决定不再追加上传资料。用户设备没有独立显卡。用户确认冷启动、静置、旋转/拖动、隐藏/恢复、内置比熊/图片/用户 GLB/PNG 模式切换、断网启动与模型切换、PNG/3D 对比测试通过。
+
+之前上传的性能日志约覆盖 64 分钟和 64 条周期快照。对话中分析的 FPS 中位数约 59.98、CPU 中位数约 2.4%、JS Heap 中位数约 83.28 MiB；采样期间未见 WebGL context lost。没有将日志、GPU 截图或未提供的 GPU 型号/驱动/显存数值复制或推断进仓库。
+
+这些用户反馈为 M6-5A 的常规交互集成提供了实机证据；不代表 M6-3A 的所有导入器专项用例或 M6-3B 的故障注入场景均已执行。
+
+## 5. 审查结论与遗留风险
+
+### 结论
+
+- MainWindow、角色切换、身份/聊天绑定、托盘生命周期、WebView2/Babylon renderer 与 GLB 导入路径均已完成代码审查。
+- 未发现需要在本轮立即修改生产代码的确定性回归。
+- 本轮没有修改生产代码；变更仅用于同步验收状态与审查记录。
+- M6-5A 代码侧审查通过，但不代表 M6-5 整体完成。
+
+### 保留的验证缺口
+
+1. WPF MainWindow 与 WebView2CompositionControl 缺少完整的自动化端到端 UI 测试。
+2. WebView2 renderer process failure、WebGL context loss 超时和初始化中断需要故障注入。
+3. 快速切换角色、旧异步回调、关闭窗口与退出时的 JS/WebView2 资源释放需要专项回归。
+4. M6-3A 的大于 20 MiB 软提示确认、损坏 GLB 拒绝/清理、删除角色文件清理没有由 M6-4 常规测试自动覆盖。
+5. M6-3B 的强制 renderer failure、WebGL 恢复超时、损坏/删除当前 GLB 后重启回退仍需验证。
+
+## 6. 下一步：M6-5B
+
+继续进行代码侧异常与稳定性回归，优先检查并补强：
+
+- 初始化取消、超时和窗口提前关闭。
+- renderer failure 回调与快速角色切换竞态。
+- WebView2 process failure 与 WebGL context restore timeout。
+- 模型加载并发、旧容器释放和 LOD 请求取消。
+- 应用退出时事件解绑、定时器停止与资源释放。
+- GLB 导入失败时 staging 清理与角色目录一致性。
+
+只有确实需要用户本机执行的故障场景才提出操作要求；不得把未执行的故障注入标记为通过。
