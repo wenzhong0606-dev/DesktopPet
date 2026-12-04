@@ -16,7 +16,7 @@ export function collectRuntimeDiagnostics({
   memory,
 }) {
   const meshes = container?.meshes ?? [];
-  const skeletons = container?.skeletons ?? [];
+  const skeletons = (container?.skeletons ?? []).filter((skeleton) => Array.isArray(skeleton?.bones));
   const asCount = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
   const morphTargetManagers = new Set(
     meshes.map((mesh) => mesh?.morphTargetManager).filter(Boolean),
