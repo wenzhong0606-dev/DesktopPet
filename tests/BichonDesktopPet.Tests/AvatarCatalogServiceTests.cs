@@ -432,16 +432,38 @@ public sealed class AvatarCatalogServiceTests
         Assert.AreEqual(1.75, updated.ModelTransform.Scale);
         Assert.AreEqual(0.25, updated.ModelTransform.OffsetX);
 
+        var editedProfile = service.GetAvatar(avatarId);
+        Assert.IsNotNull(editedProfile);
+        editedProfile.Name = "更新后的测试模型";
+        service.UpdateProfile(avatarId, editedProfile);
+
         var reloaded = CreateService();
         reloaded.Load();
         var restored = reloaded.GetAvatar(avatarId);
 
         Assert.IsNotNull(restored);
+        Assert.AreEqual("更新后的测试模型", restored.Name);
         Assert.AreEqual(1.75, restored.ModelTransform.Scale);
         Assert.AreEqual(0.25, restored.ModelTransform.OffsetX);
         Assert.AreEqual(-0.5, restored.ModelTransform.OffsetY);
         Assert.AreEqual(0.75, restored.ModelTransform.OffsetZ);
         Assert.AreEqual(90.0, restored.ModelTransform.RotationYDegrees);
+    }
+
+    [TestMethod]
+    public void GetAvatar_ReturnsIndependentModelTransform()
+    {
+        var avatarId = CreateModelBackedCatalog();
+        var service = CreateService();
+        service.Load();
+
+        var first = service.GetAvatar(avatarId);
+        Assert.IsNotNull(first);
+        first.ModelTransform.Scale = 5.0;
+
+        var second = service.GetAvatar(avatarId);
+        Assert.IsNotNull(second);
+        Assert.AreEqual(1.0, second.ModelTransform.Scale);
     }
 
     [TestMethod]
