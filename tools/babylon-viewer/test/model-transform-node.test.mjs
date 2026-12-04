@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { NullEngine, Scene, TransformNode, Vector3 } from "@babylonjs/core";
+import { FreeCamera, NullEngine, Scene, SceneLoader, TransformNode, Vector3 } from "@babylonjs/core";
+import "@babylonjs/loaders/glTF/index.js";
 import {
   applyModelTransformToRoot,
   attachModelTransformRoot,
@@ -112,6 +114,75 @@ test("invalid bounds fail before a model transform can be applied", () => {
       /包围盒无效/,
     );
   } finally {
+    runtime.dispose();
+  }
+});
+
+test("bundled Bichon GLB animation tracks remain attached under the shared transform hierarchy", async () => {
+  const runtime = createScene();
+  let container = null;
+  let hierarchy = null;
+  try {
+    const glb = await readFile(new URL("../../../assets/3d/bichon-companion.glb", import.meta.url));
+    const dataUrl = `data:application/octet-stream;base64,${glb.toString("base64")}`;
+    container = await SceneLoader.LoadAssetContainerAsync(
+      "",
+      dataUrl,
+      runtime.scene,
+      undefined,
+      ".glb",
+    );
+    container.addAllToScene();
+    const camera = new FreeCamera("glb-smoke-camera", new Vector3(0, 1, -5), runtime.scene);
+    camera.setTarget(Vector3.Zero());
+    runtime.scene.activeCamera = camera;
+
+    assert.equal(container.animationGroups.length, 1);
+    const animationGroup = container.animationGroups[0];
+    assert.equal(animationGroup.name, "Gentle idle and tail wag");
+    assert.equal(animationGroup.targetedAnimations.length, 2);
+
+    const rootNode = container.rootNodes[0];
+    assert.ok(rootNode);
+    const animatedRoot = animationGroup.targetedAnimations
+      .map(({ target }) => target)
+      .find((target) => target.name === "Bichon Companion");
+    assert.ok(animatedRoot);
+    const authoredPosition = animatedRoot.position.asArray();
+    const authoredRotation = animatedRoot.rotation.asArray();
+    const authoredScaling = animatedRoot.scaling.asArray();
+    const bounds = { center: new Vector3(0, 1, 0), largestExtent: 2 };
+
+    hierarchy = attachModelTransformRoot(container, runtime.scene, bounds);
+    assert.equal(rootNode.parent, hierarchy.pivot);
+    assert.deepEqual(animatedRoot.position.asArray(), authoredPosition);
+    assert.deepEqual(animatedRoot.rotation.asArray(), authoredRotation);
+    assert.deepEqual(animatedRoot.scaling.asArray(), authoredScaling);
+    assert.ok(animationGroup.targetedAnimations.every(({ target }) => {
+      for (let node = target; node; node = node.parent) {
+        if (node === hierarchy.pivot) return true;
+      }
+      return false;
+    }));
+
+    applyModelTransformToRoot(hierarchy.root, bounds, {
+      scale: 1.25,
+      offsetX: 0.1,
+      offsetY: 0,
+      offsetZ: -0.1,
+      rotationYDegrees: 20,
+    });
+    animationGroup.start(true);
+    runtime.scene.render();
+
+    assert.equal(animationGroup.isStarted, true);
+    assert.deepEqual(animatedRoot.position.asArray(), authoredPosition);
+    assert.equal(rootNode.parent, hierarchy.pivot);
+  } finally {
+    if (container && hierarchy) {
+      disposeModelTransformRoot(hierarchy.root, hierarchy.pivot, container);
+    }
+    container?.dispose();
     runtime.dispose();
   }
 });
