@@ -266,6 +266,16 @@ public partial class MainWindow : Window
             }
 
             _mainWindow3DReady = true;
+            // Re-read after the asynchronous renderer initialization so a transform saved
+            // while WebView2 was starting cannot be overwritten by an older snapshot.
+            var latestAvatar = _avatarCatalogService.GetAvatar(avatarId);
+            await renderer.SetModelTransformAsync(latestAvatar?.ModelTransform ?? initialModelTransform);
+            if (_allowExit || !IsLoaded || !ReferenceEquals(_mainWindow3DRenderer, renderer) ||
+                !string.Equals(avatarId, _settings.ActiveAvatarId, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
             ApplyMainWindow3DPresentation();
             var diagnostics = await renderer.GetDiagnosticsJsonAsync();
             if (ReferenceEquals(_mainWindow3DRenderer, renderer) && !string.IsNullOrWhiteSpace(diagnostics))
