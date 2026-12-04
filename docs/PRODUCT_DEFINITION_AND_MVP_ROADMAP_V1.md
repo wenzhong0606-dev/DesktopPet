@@ -473,3 +473,10 @@ M6-3A-specific import-warning, malformed-file cleanup, and deletion scenarios, p
 
 
 M6-5D documentation synchronization was merged to main in PR #2 on 2026-12-04. M6-5 as a whole remains open until the remaining M6-5B renderer failure/recovery and disposal scenarios are covered; no unexecuted Windows fault-injection case is treated as passed.
+
+
+## 17. M6-5 关闭与 M7-1 下一步（2026-12-04）
+
+M6-5 已按原定综合回归与技术选型目标关闭。保留的未执行项目包括人为 WebView2 进程终止、强制 WebGL context-loss 超时和损坏/删除 GLB 重启恢复；这些明确作为后续稳定性风险，不被记为通过。
+
+M7-0 模型产品化盘点已通过 PR #3 合并到 main（81c3d4069d25142778bb454efabc0cfcc50010bf）。现有 GLB 导入、资源检查、本地预览、生产显示和授权说明已实现；下一项 M7-1 将增加每角色持久化 ModelTransform（均匀缩放、位置偏移、Y 轴朝向），通过 schema v3 → v4 迁移保持历史角色数据。
