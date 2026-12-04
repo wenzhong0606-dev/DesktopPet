@@ -2,7 +2,7 @@
 
 日期：2026-12-04  
 基线：main 1c7d0b0d8b48f4ef690d3aaabd95b64d1d3a03d4  
-状态：M7-0 盘点完成，M7-1 Schema v4、M7-2 预览 Transform 控件、M7-3 生产桌宠 Transform 接入均已合并并通过 Windows CI；M7-4 模型能力摘要与资源/动画信息展示正在实现，待 Windows CI 验证。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
+状态：M7-0 盘点完成，M7-1 Schema v4、M7-2 预览 Transform 控件、M7-3 生产桌宠 Transform 接入均已合并并通过 Windows CI；M7-4 模型能力摘要与资源/动画信息展示已完成代码实现并通过 Windows CI，待 PR 合并与实机验收。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
 
 ## 1. 当前已有能力
 
@@ -200,7 +200,8 @@ M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Wi
 
 ### 自动化覆盖与验收边界
 
-- 新增 6 个 .NET formatter 测试和 2 个 Node runtime-diagnostics 测试；当前分支预期测试基线为 472 .NET / 31 Node，最终以 CI 实际结果为准。
-- M7-4 当前代码已进入独立分支，尚未完成 Windows CI；不得把预期测试数写成通过结果。
+- 新增 6 个 .NET formatter 测试和 2 个 Node runtime-diagnostics 测试。
+- Windows CI Run 47291467953 已通过：472/472 .NET、31/31 Node；Babylon bundle、JavaScript/GLB 检查、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET 编译警告/错误。
+- CI 的 Node 环境仍输出依赖链的 punycode deprecation 提示，不影响测试结果。
 - 尚未进行真实 GLB 的 UI 可读性、资源估算对照和动画组名称现场验收；不标记实机验收通过。
-- 下一步：运行 Windows CI，修复编译/测试问题，完成 PR 审查后再合并。
+- PR #9 已创建，待合并；下一阶段 M7-5 进行兼容性与回归验收。
