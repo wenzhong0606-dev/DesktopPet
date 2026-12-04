@@ -472,6 +472,42 @@ public sealed class AvatarCatalogServiceTests
     }
 
     [TestMethod]
+    public void UpdateModelTransform_IsolatedPerAvatarAcrossReload()
+    {
+        var firstAvatarId = CreateModelBackedCatalog();
+        var secondAvatarId = AddSecondModelBackedAvatar();
+        var service = CreateService();
+        service.Load();
+
+        service.UpdateModelTransform(firstAvatarId, new AvatarModelTransform
+        {
+            Scale = 2.0,
+            OffsetX = 0.5,
+            RotationYDegrees = 45
+        });
+        service.UpdateModelTransform(secondAvatarId, new AvatarModelTransform
+        {
+            Scale = 0.5,
+            OffsetZ = -0.75,
+            RotationYDegrees = -90
+        });
+
+        var reloaded = CreateService();
+        reloaded.Load();
+        var first = reloaded.GetAvatar(firstAvatarId);
+        var second = reloaded.GetAvatar(secondAvatarId);
+
+        Assert.IsNotNull(first);
+        Assert.IsNotNull(second);
+        Assert.AreEqual(2.0, first.ModelTransform.Scale);
+        Assert.AreEqual(0.5, first.ModelTransform.OffsetX);
+        Assert.AreEqual(45.0, first.ModelTransform.RotationYDegrees);
+        Assert.AreEqual(0.5, second.ModelTransform.Scale);
+        Assert.AreEqual(-0.75, second.ModelTransform.OffsetZ);
+        Assert.AreEqual(-90.0, second.ModelTransform.RotationYDegrees);
+    }
+
+    [TestMethod]
     public void UpdateModelTransform_RejectsOutOfRangeValuesAndKeepsPreviousTransform()
     {
         var avatarId = CreateModelBackedCatalog();
@@ -608,6 +644,42 @@ public sealed class AvatarCatalogServiceTests
         Assert.AreEqual("比熊", unchanged.Name);
     }
 
+
+    private string AddSecondModelBackedAvatar()
+    {
+        var avatarId = Guid.NewGuid().ToString("N");
+        var avatarsDirectory = Path.Combine(_userDataDirectory, "avatars");
+        var avatarDirectory = Path.Combine(avatarsDirectory, avatarId);
+        Directory.CreateDirectory(avatarDirectory);
+        File.WriteAllText(Path.Combine(avatarDirectory, "model.glb"), "test GLB placeholder");
+
+        var catalogPath = Path.Combine(avatarsDirectory, "catalog.json");
+        using var document = JsonDocument.Parse(File.ReadAllText(catalogPath));
+        var profiles = new List<AvatarProfile>();
+        foreach (var element in document.RootElement.GetProperty("Avatars").EnumerateArray())
+        {
+            var profile = JsonSerializer.Deserialize<AvatarProfile>(element.GetRawText());
+            if (profile is not null) profiles.Add(profile);
+        }
+
+        profiles.Add(new AvatarProfile
+        {
+            Id = avatarId,
+            Name = "第二个测试模型",
+            Species = "custom",
+            ModelPath = avatarId + "/model.glb",
+            ModelLicense = "test",
+            ModelTransform = new AvatarModelTransform(),
+            IsBuiltIn = false,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+        File.WriteAllText(catalogPath, JsonSerializer.Serialize(new
+        {
+            SchemaVersion = AvatarCatalogService.CurrentSchemaVersion,
+            Avatars = profiles
+        }));
+        return avatarId;
+    }
 
     private string CreateModelBackedCatalog(AvatarModelTransform? transform = null)
     {
