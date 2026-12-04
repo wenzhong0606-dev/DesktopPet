@@ -11,12 +11,14 @@ import {
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
 import { resolveImportedModelRequest } from "./imported-model-routing.js";
-import { attachModelTransformRoot as createModelTransformRoot, disposeModelTransformRoot } from "./model-transform-node.js";
+import {
+  applyModelTransformToRoot,
+  attachModelTransformRoot as createModelTransformRoot,
+  disposeModelTransformRoot,
+} from "./model-transform-node.js";
 import { collectRuntimeDiagnostics } from "./runtime-diagnostics.js";
 import {
   DEFAULT_MODEL_TRANSFORM,
-  normalizeModelTransform,
-  resolveModelTransformPosition,
   shouldApplyModelTransformRevision,
 } from "./model-transform.js";
 
@@ -121,15 +123,10 @@ function setModelTransform(value, revision = undefined) {
   if (!shouldApplyModelTransformRevision(lastTransformRevision, revision)) return false;
   if (Number.isSafeInteger(revision)) lastTransformRevision = revision;
 
-  const transform = normalizeModelTransform(value);
-  const position = resolveModelTransformPosition(
-    modelTransformCenter,
-    modelTransformExtent,
-    transform,
-  );
-  currentModelRoot.scaling.setAll(transform.scale);
-  currentModelRoot.position.copyFromFloats(position.x, position.y, position.z);
-  currentModelRoot.rotation.copyFromFloats(0, transform.rotationYDegrees * Math.PI / 180, 0);
+  applyModelTransformToRoot(currentModelRoot, {
+    center: modelTransformCenter,
+    largestExtent: modelTransformExtent,
+  }, value);
   scene?.render();
   return true;
 }
