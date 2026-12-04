@@ -338,11 +338,12 @@ public partial class ThreeDPreviewWindow : Window
 
     private void Core_WebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
-        var core = _core;
+        var core = sender as CoreWebView2 ?? _core;
         if (core is null) return;
-        if (ImportedRuntimeModel.IsAllowedResource(
+        if (ImportedRuntimeModel.ShouldAllowResourceRequest(
             e.Request.Uri,
-            _requestedModelPath is null ? null : _modelSession))
+            _requestedModelPath is null ? null : _modelSession,
+            rendererActive: !_rendererDisposed))
         {
             return;
         }
