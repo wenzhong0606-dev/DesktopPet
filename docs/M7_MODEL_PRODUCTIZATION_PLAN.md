@@ -2,7 +2,7 @@
 
 日期：2026-12-04  
 基线：main 1c7d0b0d8b48f4ef690d3aaabd95b64d1d3a03d4  
-状态：M7-0 盘点完成，M7-1 Schema v4、M7-2 预览 Transform 控件、M7-3 生产桌宠 Transform 接入均已合并并通过 Windows CI；M7-4 模型能力摘要与资源/动画信息展示已完成代码实现并通过 Windows CI，待 PR 合并与实机验收。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
+状态：M7-0 盘点完成，M7-1 Schema v4、M7-2 预览 Transform 控件、M7-3 生产桌宠 Transform 接入均已合并并通过 Windows CI；M7-4 模型能力摘要与资源/动画信息展示已合并并通过 Windows CI；M7-5 兼容性与整体回归正在进行，实机验收边界单独保留。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
 
 ## 1. 当前已有能力
 
@@ -204,4 +204,22 @@ M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Wi
 - Windows CI Run 47291467953 已通过：472/472 .NET、31/31 Node；Babylon bundle、JavaScript/GLB 检查、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET 编译警告/错误。
 - CI 的 Node 环境仍输出依赖链的 punycode deprecation 提示，不影响测试结果。
 - 尚未进行真实 GLB 的 UI 可读性、资源估算对照和动画组名称现场验收；不标记实机验收通过。
-- PR #9 已创建，待合并；下一阶段 M7-5 进行兼容性与回归验收。
+- PR #9 已合并；下一阶段 M7-5 进行兼容性与回归验收。
+
+
+## 13. M7-5 兼容性与整体回归（2026-12-04）
+
+### 自动化回归覆盖
+
+- AvatarCatalogService：schema v1/v2/v3 迁移、GLB 元数据保留、Transform 保存/重载、范围校验、内置角色保护；本轮新增两个用户模型角色之间 Transform 独立保存/重载测试。
+- MainWindow 3D feature gate：默认 3D 选择、PNG 显式回退、运行时页面/bundle/双 LOD 资产检查、初始 LOD 选择。
+- ImportedRuntimeModel：当前 session 仅允许当前用户 GLB 与本地打包资源，拒绝其他文件、错误 token、异常路径和非本地 URL。
+- GlbAssetInspector：GLB 2.0 结构、纹理/几何预算、skin/joints、animation、Morph、索引、稀疏 accessor、节点图与 PBR sampler 兼容性。
+- Babylon Transform root/pivot：预览与生产 runtime 统一复用 model-transform-node.js；新增 NullEngine 测试验证 authored node-local transforms 不被改写、root 统一缩放/偏移/旋转、释放时 detach 节点而不 dispose 原始模型节点。
+- Renderer lifecycle：已有 context-loss recovery、disposed/stale timer、single failure signal、latest model request、render-loop stop 与 dispose 测试。
+
+### 验收边界
+
+- M7-5 Windows CI Run 47293741889 已通过：473/473 .NET、35/35 Node；Babylon bundle、JavaScript/GLB、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET 编译警告/错误。
+- PR #10 已创建，待合并。自动化测试不等于真实 GLB 播放验收；真实用户模型的动画、skin、Morph 同时播放、预览保存后生产画面一致、重启恢复、离线切换、透明窗口观感和目标设备资源表现仍需实机确认。
+- 不要求用户上传日志或模型文件；未执行的现场项目继续标记为待验收，不虚报通过。

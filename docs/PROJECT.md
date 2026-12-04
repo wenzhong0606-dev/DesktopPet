@@ -312,4 +312,13 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - M7-4 正在实现独立 GLB 预览中的模型能力摘要：静态 GLB 结构、动画/通道、骨骼/关节、Morph、图像和估算资源占用。
 - Babylon runtime 在模型加载成功后上报网格、顶点、三角面、材质、纹理和动画组名称；共享 MorphTargetManager 只计数一次。
 - 资源估算明确标记为静态估算而非实测显存；运行时能力数据只描述 Babylon 当前加载模型。
-- 新增 .NET formatter 测试与 Node runtime diagnostics 测试。Windows CI Run 47291467953 通过 472 .NET / 31 Node 测试，Debug/Release/Publish 与资源检查全部通过，0 .NET warnings/errors。PR #9 待合并；真实 GLB UI 与资源估算现场验收仍未执行。
+- 新增 .NET formatter 测试与 Node runtime diagnostics 测试。PR #9 已合并（commit 20694d26）；Windows CI Run 47292047721 通过 472 .NET / 31 Node 测试，Debug/Release/Publish 与资源检查全部通过，0 .NET warnings/errors。真实 GLB UI 与资源估算现场验收仍未执行。
+
+
+## 21. M7-5 兼容性与整体回归（2026-12-04）
+
+- M7-5 已开始：新增共享 Babylon model transform root/pivot 模块，预览和生产 runtime 共用同一 attach/apply/dispose 实现。
+- Node NullEngine 测试覆盖 GLTF root authored position/rotation/scaling 不变、居中 pivot 的世界坐标抵消、统一 scale/XYZ offset/Y rotation，以及释放时 detach 原始模型节点。
+- AvatarCatalogService 新增多用户 GLB 角色 Transform 隔离与重载测试，确保每个角色只持有自己的显示设置。
+- 既有回归继续覆盖 schema v1/v2/v3 迁移、PNG fallback、内置双 LOD、GLB 资源预算、skin/animation/Morph 结构、session 资源 allowlist 和 renderer lifecycle。
+- Windows CI Run 47293741889 通过 473 .NET / 35 Node 测试，Debug/Release/Publish 成功，0 .NET warnings/errors。真实用户 GLB 动画/skin/Morph 播放、预览与生产一致性、重启恢复和目标设备视觉/性能仍未实机验收；PR #10 待合并。
