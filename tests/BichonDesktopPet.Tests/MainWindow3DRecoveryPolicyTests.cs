@@ -31,3 +31,19 @@ public sealed class MainWindow3DRecoveryPolicyTests
         Assert.IsFalse(MainWindow3DRecoveryPolicy.HasTimedOut(TimeSpan.FromSeconds(-1)));
     }
 }
+
+
+    [TestMethod]
+    public void DisposedOrRecoveredRendererNeverFallsBackFromAStaleContextLossTimer()
+    {
+        var timeout = MainWindow3DRecoveryPolicy.ContextRestoreTimeout;
+
+        Assert.IsFalse(MainWindow3DRecoveryPolicy.ShouldFallbackToPng(
+            rendererDisposed: true, recoveryPending: true, timeout));
+        Assert.IsFalse(MainWindow3DRecoveryPolicy.ShouldFallbackToPng(
+            rendererDisposed: false, recoveryPending: false, timeout));
+        Assert.IsFalse(MainWindow3DRecoveryPolicy.ShouldFallbackToPng(
+            rendererDisposed: false, recoveryPending: true, timeout - TimeSpan.FromMilliseconds(1)));
+        Assert.IsTrue(MainWindow3DRecoveryPolicy.ShouldFallbackToPng(
+            rendererDisposed: false, recoveryPending: true, timeout));
+    }
