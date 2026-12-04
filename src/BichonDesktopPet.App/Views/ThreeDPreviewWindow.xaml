@@ -138,7 +138,7 @@
                     BorderBrush="#FF43556D"
                     Foreground="#FFB9C4D2"
                     Click="CancelTransform_Click" />
-            <TextBlock Text="保存后会写入本地角色资料；若当前桌宠正在显示该角色，会同步应用，其他角色在下次切换时生效。原始 GLB 不会被修改。取消或关闭不会保存未提交的修改。"
+            <TextBlock Text="保存后会写入本地角色资料；如果生产桌宠已加载该角色，会即时同步，否则在下次成功初始化时应用。原始 GLB 不会被修改。取消或关闭不会保存未提交的修改。"
                        Margin="0,14,0,0"
                        Foreground="#FF8999AC"
                        FontSize="10"
