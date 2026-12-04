@@ -165,3 +165,37 @@ CI 证明代码构建、自动化测试和打包资源检查通过，不证明�
 - Babylon preview 的 imported-model-routing.js 只接受无 query 的内置模型模式，或精确的 model=imported + 单个 32 位 session 参数；拒绝重复参数、未知参数和格式错误 session。
 - 新增 Node 测试覆盖内置模型 URL、合法 imported URL、缺失/错误 session 和额外 query。
 - 这部分仍等待当前 PR Windows CI；未将 CI 前的代码修改标记为通过。
+
+
+## 10. M6-5C 技术选型决策（2026-12-04）
+
+### 决策
+
+**继续采用 WPF + WebView2 + 本地打包 Babylon.js；不迁移到 WPF Viewport3D，也不启动 3D 渲染器重写。** PNG/矢量显示继续作为无模型、运行时不可用和渲染失败时的降级路径。
+
+### 决策依据
+
+- 目标 Windows 设备上的 M6-4 性能与长时间运行验收已由用户明确确认通过；已分析日志约 64 分钟、64 条周期快照，FPS 中位数约 59.98，CPU 中位数约 2.4%，采样期间未见 WebGL context lost。
+- 用户确认内置比熊、图片角色、用户 GLB、PNG/3D 切换、隐藏/恢复、拖动/旋转、离线启动与模型切换等常规场景通过。
+- 当前 Babylon.js 路径已覆盖本项目需要的 GLB、PBR 材质、骨骼、Morph Target、动画、LOD 与模型资源预算；没有观察到必须迁移渲染器才能解决的实际性能或功能问题。
+- WebView2 作为 WPF 隔离渲染层，已有运行时探测、本地资源打包、导航/资源 allowlist、WebGL context 恢复期限和 PNG 回退。
+- 转向原生 WPF 3D 会新增 GLB/glTF loader、PBR、骨骼、Morph、动画和模型资源生命周期实现成本；当前没有足够证据证明这笔重写成本能换来目标设备上的实际收益。
+
+### 必须保持的架构约束
+
+1. Babylon.js 与 glTF loader 固定版本并随应用本地打包；运行时不得依赖 CDN、远程脚本或远程模型。
+2. WebView2 Runtime 不可用或初始化失败时，原有 WPF PNG 桌宠必须继续可用。
+3. 用户 GLB 只从当前角色本地目录加载；预览和生产 renderer 均执行精确资源 allowlist。
+4. GLB 导入继续执行结构与资源预算校验；软提示不能绕过硬限制。
+5. 不将 WebGL capability 上限或模型估算内存误报为实际 GPU 显存。
+
+### 重新评估触发条件
+
+只有在后续真实模型和设备测试中出现以下证据，才重新评估引擎：
+
+- WebView2 Runtime 无法以可维护方式离线部署或更新。
+- 多个目标设备出现可复现的 WebView2/WebGL 稳定性或兼容性缺陷。
+- 在模型预算和 LOD 优化后仍无法达到用户体验要求。
+- 出现无法通过资源隔离、权限收紧或 Babylon.js 升级缓解的安全问题。
+
+M6-5C 决策完成。M6-5B 的故障与资源隔离回归仍须通过 CI 和适用的 Windows 冒烟检查；技术选型决定不替代这些验收。
