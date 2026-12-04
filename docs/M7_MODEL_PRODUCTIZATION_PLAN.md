@@ -241,3 +241,11 @@ M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Wi
 - GLTF Loader 会创建包装 root；测试按真实 parent ancestry 检查动画目标归属，而不假设 animation target 就是 container.rootNodes[0]。
 - PR #12 Windows CI Run 47297165938 通过 473 .NET / 36 Node，Debug/Release/Publish、bundle、GLB 检查全部通过，0 .NET warnings/errors。
 - 仓库内 Bichon GLB 只有 animation，不包含 skin 或 Morph targets；因此本测试不能替代用户 GLB 的 skin/Morph 联合播放现场验收。
+
+### M7-5 skin / joint animation / Morph GLB 集成回归（2026-12-04）
+
+- PR #13 已合并（merge commit 96a6b92c）。
+- 新增程序化构造的最小 GLB 2.0 fixture，包含 POSITION、JOINTS_0、WEIGHTS_0、2-joint skin、joint rotation animation 与 1 个 Morph target。
+- 测试使用 Babylon glTF Loader + NullEngine 实际导入 GLB，验证 skeleton/bones、animation group、MorphTargetManager 在共享 Transform root/pivot 挂接和应用变换后仍存在；动画 target 仍位于 pivot 子树下，动画可启动并执行一次 Scene render。
+- PR #13 Windows CI Run 47298154986 通过 473 .NET / 37 Node；Debug/Release/Publish、Babylon bundle、GLB 检查全部通过，0 .NET warnings/errors。
+- 这是受控合成 fixture 的自动化集成测试，不能代替用户真实模型在目标设备上的长时动画、复杂材质、多个 skin/morph 组合和帧率验收。
