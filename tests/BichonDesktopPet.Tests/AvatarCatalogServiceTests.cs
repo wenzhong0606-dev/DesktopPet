@@ -244,7 +244,7 @@ public sealed class AvatarCatalogServiceTests
         var legacyCatalog = new
         {
             SchemaVersion = 2,
-            Avatars = new[]
+            Avatars = new object[]
             {
                 new
                 {
@@ -435,7 +435,12 @@ public sealed class AvatarCatalogServiceTests
         var editedProfile = service.GetAvatar(avatarId);
         Assert.IsNotNull(editedProfile);
         editedProfile.Name = "更新后的测试模型";
-        service.UpdateProfile(avatarId, editedProfile);
+        service.UpdateProfile(
+            avatarId,
+            editedProfile.Name,
+            editedProfile.Species,
+            editedProfile.Breed,
+            editedProfile.Persona);
 
         var reloaded = CreateService();
         reloaded.Load();
