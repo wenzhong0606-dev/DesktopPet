@@ -90,3 +90,41 @@ test("runtime diagnostics represent unavailable browser metrics as null", () => 
   assert.equal(result.isStaticModel, true);
   assert.equal(result.triangleCount, 0);
 });
+
+test("runtime diagnostics count a shared MorphTargetManager only once", () => {
+  const sharedMorphManager = { numTargets: 4 };
+  const result = collectRuntimeDiagnostics({
+    container: {
+      meshes: [
+        { morphTargetManager: sharedMorphManager, getTotalVertices: () => 0, getTotalIndices: () => 0 },
+        { morphTargetManager: sharedMorphManager, getTotalVertices: () => 0, getTotalIndices: () => 0 },
+      ],
+      skeletons: [{ bones: [{}, {}] }],
+      animationGroups: [{ name: "Idle" }, { name: "" }, { name: 7 }],
+    },
+  });
+
+  assert.equal(result.morphTargetCount, 4);
+  assert.equal(result.hasMorphTargets, true);
+  assert.equal(result.jointCount, 2);
+  assert.deepEqual(result.animations, ["Idle"]);
+});
+
+test("runtime diagnostics normalize invalid capability counts", () => {
+  const result = collectRuntimeDiagnostics({
+    container: {
+      meshes: [
+        { morphTargetManager: { numTargets: Number.NaN }, getTotalVertices: () => 0, getTotalIndices: () => 0 },
+        { morphTargetManager: { numTargets: -2 }, getTotalVertices: () => 0, getTotalIndices: () => 0 },
+      ],
+      skeletons: [{ bones: { length: Number.POSITIVE_INFINITY } }],
+      animationGroups: [{ name: null }],
+    },
+  });
+
+  assert.equal(result.morphTargetCount, 0);
+  assert.equal(result.hasMorphTargets, false);
+  assert.equal(result.jointCount, 0);
+  assert.equal(result.hasAnimations, false);
+  assert.equal(result.isStaticModel, true);
+});
