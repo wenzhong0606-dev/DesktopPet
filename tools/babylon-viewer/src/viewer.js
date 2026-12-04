@@ -12,6 +12,7 @@ import {
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
 import { resolveImportedModelRequest } from "./imported-model-routing.js";
+import { collectRuntimeDiagnostics } from "./runtime-diagnostics.js";
 import {
   DEFAULT_MODEL_TRANSFORM,
   normalizeModelTransform,
@@ -313,7 +314,14 @@ async function loadModelFromSource(rootUrl, fileName, label) {
       previousContainer.dispose();
     }
 
-    notify("modelLoaded", { lod: label });
+    const capabilities = collectRuntimeDiagnostics({
+      engine,
+      scene,
+      container: currentContainer,
+      currentLod: label,
+      cameraAlpha: camera.alpha,
+    });
+    notify("modelLoaded", { lod: label, capabilities });
     lod0Button.classList.toggle("active", label === "lod0");
     lod1Button.classList.toggle("active", label === "lod1");
     setLoading(false);
