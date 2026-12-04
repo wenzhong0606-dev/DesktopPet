@@ -11,6 +11,10 @@ public partial class ThreeDPreviewWindow : Window
 {
     private readonly string? _requestedModelPath;
     private readonly string? _userAvatarsDirectory;
+    private readonly string _modelSession = Guid.NewGuid().ToString("N");
+    private CoreWebView2? _core;
+    private EventHandler<CoreWebView2NavigationCompletedEventArgs>? _navigationCompletedHandler;
+    private EventHandler<CoreWebView2ProcessFailedEventArgs>? _processFailedHandler;
     private bool _rendererDisposed;
 
     public ThreeDPreviewWindow(string? requestedModelPath = null, string? userAvatarsDirectory = null)
@@ -36,29 +40,27 @@ public partial class ThreeDPreviewWindow : Window
                 : Path.Combine(assetDirectory, "runtime", "desktop_pet_runtime_lod0.glb");
             var viewerPath = Path.Combine(assetDirectory, "babylon-preview.html");
             var bundlePath = Path.Combine(assetDirectory, "babylon-viewer.bundle.js");
-            string? importedModelRelativePath = null;
+            string? importedModelDirectory = null;
 
             if (isImportedModel)
             {
                 if (string.IsNullOrWhiteSpace(_userAvatarsDirectory))
                     throw new InvalidOperationException("缺少本地角色模型存储目录。");
+
                 var avatarsRoot = Path.GetFullPath(_userAvatarsDirectory);
                 var rootPrefix = avatarsRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                     + Path.DirectorySeparatorChar;
                 if (!modelPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("模型路径不在本地角色库目录内。");
 
-                var modelDirectory = new DirectoryInfo(Path.GetDirectoryName(modelPath)!);
-                var modelFile = new FileInfo(modelPath);
-                if ((modelDirectory.Attributes & FileAttributes.ReparsePoint) != 0 ||
-                    (modelFile.Attributes & FileAttributes.ReparsePoint) != 0)
-                    throw new InvalidDataException("不允许通过符号链接或重解析点加载外部模型文件。");
-
-                importedModelRelativePath = Path.GetRelativePath(avatarsRoot, modelPath).Replace('\\', '/');
-                var segments = importedModelRelativePath.Split('/');
+                var relativePath = Path.GetRelativePath(avatarsRoot, modelPath).Replace('\\', '/');
+                var segments = relativePath.Split('/');
                 if (segments.Length != 2 || !Guid.TryParseExact(segments[0], "N", out _) ||
                     !string.Equals(segments[1], "model.glb", StringComparison.Ordinal))
                     throw new InvalidDataException("模型相对路径格式无效。");
+
+                // Map only the selected avatar directory, never the whole avatar library.
+                importedModelDirectory = ImportedRuntimeModel.ResolveDirectory(avatarsRoot, segments[0], modelPath);
             }
 
             var inspection = GlbAssetInspector.InspectFile(modelPath);
@@ -81,6 +83,7 @@ public partial class ThreeDPreviewWindow : Window
 
             var core = Renderer.CoreWebView2
                 ?? throw new InvalidOperationException("WebView2 initialization did not produce a CoreWebView2 instance.");
+            _core = core;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
@@ -88,14 +91,20 @@ public partial class ThreeDPreviewWindow : Window
             core.Settings.IsWebMessageEnabled = false;
             core.SetVirtualHostNameToFolderMapping(
                 "desktop-pet.local", assetDirectory, CoreWebView2HostResourceAccessKind.DenyCors);
-            if (isImportedModel)
+            if (importedModelDirectory is not null)
             {
                 core.SetVirtualHostNameToFolderMapping(
-                    "desktop-pet-avatars.local",
-                    _userAvatarsDirectory!,
+                    ImportedRuntimeModel.HostName,
+                    importedModelDirectory,
                     CoreWebView2HostResourceAccessKind.Allow);
             }
-            core.NavigationCompleted += (_, args) =>
+
+            core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += Core_WebResourceRequested;
+            core.NavigationStarting += Core_NavigationStarting;
+            core.NewWindowRequested += Core_NewWindowRequested;
+
+            _navigationCompletedHandler = (_, args) =>
             {
                 if (args.IsSuccess)
                 {
@@ -109,20 +118,22 @@ public partial class ThreeDPreviewWindow : Window
                 }
                 else
                 {
-                    RuntimeStatusText.Text = "本地 Babylon.js 页面加载失败：" + args.WebErrorStatus;
                     AppLogger.Log("M6 Babylon preview navigation failed: " + args.WebErrorStatus);
+                    ShowInitializationFailure();
                 }
             };
-            core.ProcessFailed += (_, args) =>
+            _processFailedHandler = (_, args) =>
             {
-                RuntimeStatusText.Text = "WebView2 渲染子进程异常：" + args.ProcessFailedKind;
                 AppLogger.Log("M6 Babylon preview WebView2 process failed: " + args.ProcessFailedKind);
+                ShowInitializationFailure();
             };
+            core.NavigationCompleted += _navigationCompletedHandler;
+            core.ProcessFailed += _processFailedHandler;
 
             Renderer.Visibility = Visibility.Visible;
             var previewUrl = "https://desktop-pet.local/babylon-preview.html";
-            if (importedModelRelativePath is not null)
-                previewUrl += "?model=" + Uri.EscapeDataString(importedModelRelativePath);
+            if (isImportedModel)
+                previewUrl += "?model=imported&session=" + _modelSession;
             core.Navigate(previewUrl);
             RuntimeStatusText.Text = runtime.Message + (isImportedModel
                 ? " · 用户 GLB 结构和资源预算检查通过，正在加载本地预览。"
@@ -134,6 +145,35 @@ public partial class ThreeDPreviewWindow : Window
             AppLogger.Log("M6 Babylon preview initialization failed.", exception);
         }
     }
+
+    private void Core_WebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var core = _core;
+        if (core is null) return;
+        if (ImportedRuntimeModel.IsAllowedResource(
+            e.Request.Uri,
+            _requestedModelPath is null ? null : _modelSession))
+        {
+            return;
+        }
+
+        e.Response = core.Environment.CreateWebResourceResponse(
+            null, 403, "Forbidden", "Content-Type: text/plain");
+    }
+
+    private static void Core_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) ||
+            !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(uri.Host, "desktop-pet.local", StringComparison.OrdinalIgnoreCase) ||
+            uri.AbsolutePath != "/babylon-preview.html" || !uri.IsDefaultPort)
+        {
+            e.Cancel = true;
+        }
+    }
+
+    private static void Core_NewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e) =>
+        e.Handled = true;
 
     private void Dispatcher_UnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
@@ -164,6 +204,7 @@ public partial class ThreeDPreviewWindow : Window
         try { Renderer.Visibility = Visibility.Collapsed; }
         catch (Exception exception) { AppLogger.Log("Unable to hide failed M6 Babylon renderer.", exception); }
 
+        DisposeRenderer();
         RuntimeStatusText.Text =
             "3D 预览初始化失败，已停止预览组件；桌宠仍会继续运行。请查看本地日志获取异常详情。";
     }
@@ -171,11 +212,28 @@ public partial class ThreeDPreviewWindow : Window
     private void Window_Closed(object? sender, EventArgs e)
     {
         Dispatcher.UnhandledException -= Dispatcher_UnhandledException;
+        DisposeRenderer();
+    }
+
+    private void DisposeRenderer()
+    {
         if (_rendererDisposed) return;
         _rendererDisposed = true;
 
-        try { Renderer.CoreWebView2?.Stop(); }
-        catch (Exception exception) { AppLogger.Log("M6 Babylon renderer stop failed.", exception); }
+        var core = _core;
+        _core = null;
+        if (core is not null)
+        {
+            core.WebResourceRequested -= Core_WebResourceRequested;
+            core.NavigationStarting -= Core_NavigationStarting;
+            core.NewWindowRequested -= Core_NewWindowRequested;
+            if (_navigationCompletedHandler is not null)
+                core.NavigationCompleted -= _navigationCompletedHandler;
+            if (_processFailedHandler is not null)
+                core.ProcessFailed -= _processFailedHandler;
+            try { core.Stop(); }
+            catch (Exception exception) { AppLogger.Log("M6 Babylon renderer stop failed.", exception); }
+        }
 
         try { Renderer.Dispose(); }
         catch (Exception exception) { AppLogger.Log("M6 Babylon renderer disposal failed.", exception); }

@@ -133,3 +133,31 @@ CI 记录：2026-12-03，Windows CI Run 47069201861 成功；Debug、Release、P
 - 新增节点层级和 scene 校验：拒绝 self-child、重复 child、多父节点、循环引用、非法 scene root 和无效默认 scene。
 - Windows CI Run 47069201861：Debug / Release / Publish 成功；.NET 455/455；Babylon.js 14/14 Node 测试；0 warnings / 0 errors。
 - M6-3A / M6-3B 的真实 Windows GLB 外观、透明窗口、角色切换、离线和长时间运行验收仍按用户决定暂缓，未标记通过。
+
+
+## 11. 后续用户设备测试状态（2026-12-04）
+
+用户在 M6-4 现场测试中确认模型切换流程包含用户 GLB 角色，且切换相关测试通过。这为生产使用路径提供了部分实机证据，但不等于 M6-3A 全部导入验收用例完成。
+
+以下专属于导入器的现场场景尚未被单独确认，不据此标记通过：
+
+- 大于 20 MiB 且低于 100 MiB 的模型触发软提示、用户确认后导入。
+- 损坏 GLB 被拒绝且不留下角色目录或 staging 残留。
+- 导入角色删除后模型文件与目录清理。
+- 真实用户模型材质、骨骼、Morph 和动画兼容性检查。
+
+M6-4 性能验收已由用户明确确认通过；以上导入专项边界仍保留为后续可选补充验收，不阻断已确认的 M6-4 关闭。
+
+
+## 12. 独立预览资源隔离加固（2026-12-04）
+
+M6-5B 代码审查发现独立 GLB 预览窗口此前将整个本地 avatars 根目录映射给 WebView2，超出了单模型预览的最小权限需求。已调整为：
+
+- 先用 ImportedRuntimeModel.ResolveDirectory 校验所选 GUID 和 model.glb 的精确路径、文件存在性及重解析点。
+- WebView2 虚拟主机只映射所选角色目录，不映射整个角色库。
+- 每个预览窗口生成独立随机 session；Babylon.js 只请求 /model.glb?session=<session>。
+- WebResourceRequested 仅允许打包预览资源、data/blob 和当前 session 的精确 model.glb 请求；拒绝其他角色路径、catalog.json、其他文件和外部 URL。
+- 导航仅允许本地 babylon-preview.html，且屏蔽新窗口。
+- 关闭窗口时解绑事件并停止、释放 WebView2。
+
+对应 allowlist 测试增加额外 query 与 fragment 拒绝断言。该修复只收紧隔离预览，不改变正式桌宠的生产渲染路径。

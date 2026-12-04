@@ -1,7 +1,7 @@
 # M6 3D 技术验证计划与架构决策
 
 日期：2026-12-01
-当前阶段：M6-1B 用户本机验收通过；M6-3A / M6-3B 代码与自动化回归通过，但真实 Windows 验收由用户暂缓；M6-3C 复杂度/兼容性回归通过 CI；M6-4 本地性能诊断采集已实现，真实 AMD/Intel 设备性能与 30 分钟 soak 尚待测量。
+当前阶段（2026-12-04）：M6-1B 与 M6-2C 用户验收通过；M6-3A/3B/3C 代码和 CI 回归通过；用户确认 M6-4 目标设备性能与长时间运行验收通过（设备无独立显卡，约 64 分钟日志及其余现场测试通过）；当前推进 M6-5 综合集成回归与技术选型审查。M6-3A 导入专项边界和 M6-3B 故障注入场景仍保留为未单独验证项。
 基线：main `5fda8056`；CI Run `46550603431`（393 passed / 0 failed / 0 skipped）
 
 ## 1. 目标与边界
@@ -77,12 +77,14 @@ M6 沿用产品路线图中已定义的目标：以一个合法、可离线使�
 | M6-1C-B | 对比当前轻量子集渲染器与本地打包的 Babylon.js glTF Loader；评估纹理、PBR、skins、morph targets、动画、扩展、部署体积和集成显卡性能 | 形成可复核的能力/体积/性能矩阵；固定版本和完整性校验；运行时零 CDN/零外网请求；再决定是否引入 |
 | M6-1D | 模型错误、GPU/Runtime 不可用、关闭/切换/取消与资源释放 | 失败不崩溃，重复开关无持续资源增长 |
 | M6-2 | 透明、置顶、拖动、鼠标命中测试 | 与现有 280×360 DIP 桌宠行为兼容 |
-| M6-3A | 用户 GLB 导入、隔离预览与本地资源预算 | 结构/资源预算校验、持久化和旧图片角色回归；实机验收独立记录 |
-| M6-3B | 用户 GLB 接入生产透明桌宠 | 本地加载、角色切换、PNG 回退、失败重试；真实 Windows 验收仍需完成 |
-| M6-3C | GLB 兼容性、复杂度边界与稳定性测试 | 三角面/几何/骨骼/动画/Morph、Schema v2 迁移、材质纹理与节点图边界自动化通过；真实模型和长期运行仍待实机验收 |
-| M6-4 | AMD/Intel 集成显卡性能与长时间运行 | 本地性能快照已实现；目标设备硬件/驱动、FPS、CPU、工作集、GPU 行为和 30 分钟 soak 仍待现场记录 |
-| M6-4 | AMD/Intel 集成显卡性能与长时间运行 | 记录硬件、驱动、FPS、CPU、工作集、GPU 内存和趋势；设定实际预算 |
-| M6-5 | 综合回归与技术选型审查 | 决定继续 Babylon/WebView2、转原生方案或保留图片模式 |
+| M6-3A | 用户 GLB 导入、隔离预览与本地资源预算 | 代码/CI 通过；M6-4 已覆盖部分用户 GLB 切换，软提示确认、损坏文件清理和删除清理仍未单独确认 |
+| M6-3B | 用户 GLB 接入生产透明桌宠 | 代码/CI 通过；用户确认常规 GLB/图片/PNG 切换、隐藏恢复、拖动和离线测试通过；故障注入仍待 M6-5B |
+| M6-3C | GLB 兼容性、复杂度边界与稳定性测试 | 三角面/几何/骨骼/动画/Morph、Schema v2 迁移、材质纹理与节点图边界自动化通过 |
+| M6-4 | 性能与长时间运行验收 | 用户于 2026-12-04 确认目标设备验收通过；约 64 分钟日志；设备无独立显卡，不要求追加资料 |
+| M6-5A | 整体集成回归 | 代码侧审查完成；发现独立预览映射整个角色库的权限范围问题，已由 M6-5B 修复 |
+| M6-5B | 异常与稳定性回归 | 已收紧独立预览为当前角色目录与 session-scoped model.glb allowlist，并补充 staging/allowlist 测试；当前 CI 待验证，后续继续故障注入 |
+| M6-5C | 技术选型审查 | 已决定保留 WPF + WebView2 + 本地 Babylon.js 与 PNG 回退；没有证据支持原生 WPF 3D 重写 |
+| M6-5D | 文档与阶段收口 | 同步验收状态、遗留风险和 M7 入口 |
 
 ### 必须通过的验收
 1. 断开网络后，样机仍能加载本地 GLB、材质和动画。
@@ -220,3 +222,38 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/Web
 - Snapshots are written locally to `%LOCALAPPDATA%\BichonDesktopPet\logs\3d-performance.log` every 60 seconds while the 3D desktop pet is visible and active; the file rotates at 5 MiB with one backup.
 - No telemetry, remote request, unmasked GPU renderer string or GPU-memory estimate is collected. Exact GPU memory behavior must be observed locally through Windows tooling.
 - CI Run 47069201861 passed: 455 .NET tests and 14 Node tests; real target-device measurements and 30-minute soak remain pending.
+
+
+## 22. M6-4 用户实机验收确认与 M6-5 开始（2026-12-04）
+
+- 用户明确确认 M6-4 验收通过，并决定不再追加上传资料。
+- 用户设备没有独立显卡；本轮不虚构 GPU 型号、驱动或显存数据，也不要求为验收更换硬件。
+- 用户上传日志曾覆盖约 64 分钟、64 条周期快照；对话中分析的 FPS 中位数约 59.98、CPU 中位数约 2.4%、JS Heap 中位数约 83.28 MiB，采样期间未见 WebGL context lost。
+- 用户确认冷启动、静置、旋转/拖动、隐藏/恢复、内置/图片/用户 GLB/PNG 切换、断网启动与模型切换、PNG/3D 对比测试通过。
+- M6-4 正式按用户决定关闭。独立 GPU 显存对比不适用；未单独归档集成显卡专用/共享内存截图。
+- M6-5A 代码审查覆盖 MainWindow 初始化与回退、角色切换/删除、CompanionIdentity 绑定、托盘隐藏/恢复、显式退出、WebView2 资源限制与 renderer teardown、Babylon render-loop 和模型加载生命周期。
+- M6-5A 审查发现独立 GLB 预览曾映射整个 avatars 根目录；M6-5B 已将其收紧为当前角色 GUID 目录和 session-scoped model.glb allowlist，并增加查询参数拒绝测试。该修复等待当前 PR Windows CI 验证。WPF/WebView2 端到端自动化、渲染进程失败和 context-loss 故障注入仍是后续重点。
+
+
+## 23. M6-5B 独立 GLB 预览资源隔离（2026-12-04）
+
+- 代码审查发现独立预览窗口把整个 avatars 根目录映射给 WebView2，存在超出单模型预览所需范围的本地文件访问权限。
+- 已修改 ThreeDPreviewWindow：仅映射所选 GUID 角色目录；增加 WebResourceRequested allowlist；每窗口使用随机 session，只允许精确的 /model.glb?session=... 请求；限制页面导航并拦截新窗口。
+- Babylon preview viewer 改用 model=imported + session 参数，不再在 URL 中暴露整个角色库的相对路径。
+- ImportedRuntimeModelTests 增加额外 query 和 fragment 拒绝断言。
+- 该修复不改变生产 MainWindow 的 GLB renderer 或 PNG 回退路径。Windows CI Run 47251454667 已通过：455 .NET / 18 Node 测试通过，Debug/Release/Publish 成功，.NET 编译 0 warnings / 0 errors。最新文档更新提交的 CI 正在运行。
+
+
+## 24. M6-5C 渲染器技术选型结论（2026-12-04）
+
+决策：继续采用 WPF + WebView2 + 本地打包 Babylon.js；不迁移到 WPF Viewport3D，不启动渲染器重写。PNG/矢量路径保留为长期降级能力。
+
+依据：用户已确认目标设备 M6-4 性能与长时间运行验收通过；约 64 分钟日志的 FPS 中位数约 59.98、CPU 中位数约 2.4%，采样期间未见 WebGL context lost；用户也确认常规 GLB/图片/PNG 切换、离线使用、隐藏恢复和拖动/旋转测试通过。当前 Babylon.js 路径已经提供本项目需要的 GLB、PBR、骨骼、Morph、动画和 LOD 能力。没有实际证据证明原生 WPF 3D 重写能改善用户体验。
+
+保持约束：
+- 固定 Babylon.js/glTF loader 版本并本地打包，运行时零 CDN/零远程模型。
+- WebView2 不可用、GLB 不可用或渲染失败时继续使用 PNG/矢量回退。
+- 用户模型仅从当前角色 GUID 目录加载，并受 session-scoped 资源 allowlist 约束。
+- 继续执行 GLB 结构/资源预算检查，不把估算内存或 WebGL 上限误报为真实 GPU 显存。
+
+只有在后续目标设备出现可复现的 WebView2 兼容性/稳定性问题、离线 Runtime 无法维护、资源预算内仍无法达到体验要求，或存在无法通过局部修复缓解的安全问题时，才重新评估原生方案。

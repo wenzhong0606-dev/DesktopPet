@@ -10,6 +10,7 @@ import {
   Vector3,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
+import { resolveImportedModelRequest } from "./imported-model-routing.js";
 
 const canvas = document.getElementById("viewport");
 const statusElement = document.getElementById("status");
@@ -226,25 +227,18 @@ async function loadModelFromSource(rootUrl, fileName, label) {
   }
 }
 
-async function loadImportedModel(relativePath) {
-  if (!/^[0-9a-f]{32}\/model\.glb$/i.test(relativePath)) {
-    throw new Error("导入模型相对路径不符合本地角色库格式。");
-  }
-
-  const avatarId = relativePath.split("/")[0];
+async function loadImportedModel(request) {
   importedModelMode = true;
   lod0Button.hidden = true;
   lod1Button.hidden = true;
 
   const loaded = await loadModelFromSource(
-    "https://desktop-pet-avatars.local/" + avatarId + "/",
-    "model.glb",
+    request.rootUrl,
+    request.fileName,
     "imported",
   );
   if (!loaded) throw new Error("Babylon.js 无法加载该 GLB 模型。");
-}
-
-function updateDiagnostics() {
+}function updateDiagnostics() {
   if (!scene || !engine || !currentContainer) return;
   const activeMeshes = scene.getActiveMeshes().length;
   let triangles = 0;
@@ -365,8 +359,8 @@ async function start() {
       dispose,
     };
 
-    const requestedModel = new URLSearchParams(window.location.search).get("model");
-    if (requestedModel) await loadImportedModel(requestedModel);
+    const importedModelRequest = resolveImportedModelRequest(window.location.search);
+    if (importedModelRequest) await loadImportedModel(importedModelRequest);
     else await loadModel("lod0");
   } catch (error) {
     setLoading(true, error instanceof Error ? error.message : String(error));
