@@ -304,3 +304,12 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - 保存当前活动角色的 Transform 后，AvatarManagerWindow 回调 MainWindow3DRenderer 即时更新；非活动角色在下次切换时生效。取消/关闭不触发保存或生产更新。
 - M7-3 代码已进入独立分支，Windows CI 尚待执行；用户实机视觉与动画验收未执行，不标记通过。
 - 下一项 M7-4：模型能力摘要与资源/动画信息展示。
+
+
+## 20. M7-3 收口与 M7-4 当前进度（2026-12-04）
+
+- M7-3 已合并（PR #8，commit 3420f1a8）。Windows CI 通过 466 .NET / 29 Node 测试，Debug/Release/Publish 成功；未把 CI 视为真实用户 GLB 的现场视觉/动画验收。
+- M7-4 正在实现独立 GLB 预览中的模型能力摘要：静态 GLB 结构、动画/通道、骨骼/关节、Morph、图像和估算资源占用。
+- Babylon runtime 在模型加载成功后上报网格、顶点、三角面、材质、纹理和动画组名称；共享 MorphTargetManager 只计数一次。
+- 资源估算明确标记为静态估算而非实测显存；运行时能力数据只描述 Babylon 当前加载模型。
+- 新增 .NET formatter 测试与 Node runtime diagnostics 测试；M7-4 当前待 Windows CI，未标记实机验收通过。
