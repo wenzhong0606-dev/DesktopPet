@@ -8,7 +8,7 @@
         MinWidth="820"
         MinHeight="600"
         Background="#FF151B24"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="CenterOwner"
         Loaded="Window_Loaded"
         Closed="Window_Closed">
   <Grid Margin="18">
