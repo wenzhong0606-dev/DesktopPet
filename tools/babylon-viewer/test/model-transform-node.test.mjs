@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { NullEngine, Scene, SceneLoader, TransformNode, Vector3 } from "@babylonjs/core";
+import { FreeCamera, NullEngine, Scene, SceneLoader, TransformNode, Vector3 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF/index.js";
 import {
   applyModelTransformToRoot,
@@ -133,6 +133,9 @@ test("bundled Bichon GLB animation tracks remain attached under the shared trans
       ".glb",
     );
     container.addAllToScene();
+    const camera = new FreeCamera("glb-smoke-camera", new Vector3(0, 1, -5), runtime.scene);
+    camera.setTarget(Vector3.Zero());
+    runtime.scene.activeCamera = camera;
 
     assert.equal(container.animationGroups.length, 1);
     const animationGroup = container.animationGroups[0];
