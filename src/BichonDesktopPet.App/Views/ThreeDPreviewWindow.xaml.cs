@@ -5,8 +5,11 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
+using SelectionChangedEventArgs = System.Windows.Controls.SelectionChangedEventArgs;
+using WpfButton = System.Windows.Controls.Button;
+using WpfComboBox = System.Windows.Controls.ComboBox;
+using WpfComboBoxItem = System.Windows.Controls.ComboBoxItem;
 using System.Windows.Threading;
 using BichonDesktopPet.App.Services;
 using BichonDesktopPet.Core.Models;
@@ -94,7 +97,7 @@ public partial class ThreeDPreviewWindow : Window
         SetRigProfileControlsEnabled(enabled);
     }
 
-    private ComboBox GetRigProfileCombo(string state) => state switch
+    private WpfComboBox GetRigProfileCombo(string state) => state switch
     {
         "Idle" => IdleAnimationComboBox,
         "Greeting" => GreetingAnimationComboBox,
@@ -104,7 +107,7 @@ public partial class ThreeDPreviewWindow : Window
         _ => throw new ArgumentOutOfRangeException(nameof(state))
     };
 
-    private Button GetRigProfilePreviewButton(string state) => state switch
+    private WpfButton GetRigProfilePreviewButton(string state) => state switch
     {
         "Idle" => IdlePreviewButton,
         "Greeting" => GreetingPreviewButton,
@@ -114,13 +117,13 @@ public partial class ThreeDPreviewWindow : Window
         _ => throw new ArgumentOutOfRangeException(nameof(state))
     };
 
-    private static string ReadSelectedAnimationGroup(ComboBox combo) =>
+    private static string ReadSelectedAnimationGroup(WpfComboBox combo) =>
         (combo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty;
 
-    private void PopulateRigProfileCombo(ComboBox combo, string selectedName)
+    private void PopulateRigProfileCombo(WpfComboBox combo, string selectedName)
     {
         combo.Items.Clear();
-        combo.Items.Add(new ComboBoxItem { Content = "未映射", Tag = string.Empty });
+        combo.Items.Add(new WpfComboBoxItem { Content = "未映射", Tag = string.Empty });
         foreach (var name in _availableAnimationGroups)
             combo.Items.Add(new ComboBoxItem { Content = name, Tag = name });
 
@@ -136,7 +139,7 @@ public partial class ThreeDPreviewWindow : Window
         }
 
         combo.SelectedItem = combo.Items
-            .OfType<ComboBoxItem>()
+            .OfType<WpfComboBoxItem>()
             .FirstOrDefault(item => string.Equals(item.Tag as string, selectedName, StringComparison.Ordinal))
             ?? combo.Items[0];
     }
@@ -222,7 +225,7 @@ public partial class ThreeDPreviewWindow : Window
 
     private async void PreviewRigProfileAnimation_Click(object sender, RoutedEventArgs e)
     {
-        if (!_previewModelReady || _rendererDisposed || sender is not Button button ||
+        if (!_previewModelReady || _rendererDisposed || sender is not WpfButton button ||
             button.Tag is not string state)
             return;
 
