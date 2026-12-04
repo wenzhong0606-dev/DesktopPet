@@ -302,14 +302,14 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - 生产 root/pivot 保留原始 GLTF 节点局部变换，不重写 animation、skin、Morph track；resize 使用原始模型 bounds，避免重新 fit camera 抵消用户 Scale。
 - WebView2 初始化结束后重新读取 catalog，防止启动期间保存的新 Transform 被旧快照覆盖。
 - 保存当前活动角色的 Transform 后，AvatarManagerWindow 回调 MainWindow3DRenderer 即时更新；非活动角色在下次切换时生效。取消/关闭不触发保存或生产更新。
-- M7-3 代码已进入独立分支，Windows CI 尚待执行；用户实机视觉与动画验收未执行，不标记通过。
+- M7-3 已合并（PR #8，commit 3420f1a8）；Windows CI 通过 466 .NET / 29 Node 测试，Debug/Release/Publish 成功。用户实机视觉与动画验收未执行，不标记通过。
 - 下一项 M7-4：模型能力摘要与资源/动画信息展示。
 
 
 ## 20. M7-3 收口与 M7-4 当前进度（2026-12-04）
 
 - M7-3 已合并（PR #8，commit 3420f1a8）。Windows CI 通过 466 .NET / 29 Node 测试，Debug/Release/Publish 成功；未把 CI 视为真实用户 GLB 的现场视觉/动画验收。
-- M7-4 正在实现独立 GLB 预览中的模型能力摘要：静态 GLB 结构、动画/通道、骨骼/关节、Morph、图像和估算资源占用。
+- M7-4 已合并（PR #9，commit 20694d26）；Windows CI 通过 472 .NET / 31 Node 测试，Debug/Release/Publish 成功。真实 GLB UI 与资源估算现场验收仍待执行。
 - Babylon runtime 在模型加载成功后上报网格、顶点、三角面、材质、纹理和动画组名称；共享 MorphTargetManager 只计数一次。
 - 资源估算明确标记为静态估算而非实测显存；运行时能力数据只描述 Babylon 当前加载模型。
 - 新增 .NET formatter 测试与 Node runtime diagnostics 测试。PR #9 已合并（commit 20694d26）；Windows CI Run 47292047721 通过 472 .NET / 31 Node 测试，Debug/Release/Publish 与资源检查全部通过，0 .NET warnings/errors。真实 GLB UI 与资源估算现场验收仍未执行。
@@ -321,7 +321,7 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - Node NullEngine 测试覆盖 GLTF root authored position/rotation/scaling 不变、居中 pivot 的世界坐标抵消、统一 scale/XYZ offset/Y rotation，以及释放时 detach 原始模型节点。
 - AvatarCatalogService 新增多用户 GLB 角色 Transform 隔离与重载测试，确保每个角色只持有自己的显示设置。
 - 既有回归继续覆盖 schema v1/v2/v3 迁移、PNG fallback、内置双 LOD、GLB 资源预算、skin/animation/Morph 结构、session 资源 allowlist 和 renderer lifecycle。
-- Windows CI Run 47293741889 通过 473 .NET / 35 Node 测试，Debug/Release/Publish 成功，0 .NET warnings/errors。真实用户 GLB 动画/skin/Morph 播放、预览与生产一致性、重启恢复和目标设备视觉/性能仍未实机验收；PR #10 待合并。
+- M7-5 已合并（PR #10，commit 8cd07d89）；Windows CI Run 47293741889 通过 473 .NET / 35 Node 测试，Debug/Release/Publish 成功，0 .NET warnings/errors。真实用户 GLB 动画/skin/Morph 播放、预览与生产一致性、重启恢复和目标设备视觉/性能仍未实机验收。
 
 
 ## 22. M8-0 Rig Profile 与角色专属动画映射盘点（2026-12-04）
@@ -331,3 +331,12 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - GLB 预览可枚举并手动播放 animation groups；生产 Babylon runtime 当前仅优先播放名称为 Idle 的动画组，否则选择第一个动画组。
 - AvatarProfile 已有 PersonaProfile 与 ModelTransform，尚无 per-avatar animation map；M8 采用 schema v5 新增 AvatarRigProfile，首版只把语义状态映射到模型已有 animation group，不做自动骨骼重定向。
 - M8-0 计划文档已建立；下一步 M8-1 实现 AvatarRigProfile 与 v4 → v5 迁移。
+
+
+## 23. M8-1 AvatarRigProfile schema v5（2026-12-04）
+
+- AvatarProfile 新增 AvatarRigProfile，按角色存储 Idle/Greeting/Happy/Excited/Sleepy 五个 animation group 名称。
+- AvatarCatalogService.CurrentSchemaVersion 提升到 v5；v4 → v5 自动迁移为空映射，保留原有 ModelTransform、Persona 和模型文件。
+- AvatarRigProfileValidator 将缺失/超长/含控制字符的持久化名称安全归一化为空；显式更新拒绝超长和控制字符名称。
+- UpdateRigProfile 只允许用户导入的 GLB 角色，拒绝内置比熊和图片角色；保存失败时回滚内存数据。
+- 新增 catalog migration、双角色隔离、内置角色保护和 validator 测试；M8-1 Windows CI 尚待执行。
