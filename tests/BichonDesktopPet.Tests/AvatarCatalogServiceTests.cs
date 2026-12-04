@@ -232,7 +232,7 @@ public sealed class AvatarCatalogServiceTests
     }
 
     [TestMethod]
-    public void Load_WhenSchemaVersionTwo_MigratesToFourWithoutLosingPersonaOrImageData()
+    public void Load_WhenSchemaVersionTwo_MigratesToFiveWithoutLosingPersonaOrImageData()
     {
         var avatarId = Guid.NewGuid().ToString("N");
         var avatarDirectory = Path.Combine(_userDataDirectory, "avatars");
@@ -346,7 +346,7 @@ public sealed class AvatarCatalogServiceTests
 
 
     [TestMethod]
-    public void Load_WhenSchemaVersionThree_MigratesToFourAndPreservesGlbMetadata()
+    public void Load_WhenSchemaVersionThree_MigratesToFiveAndPreservesGlbMetadata()
     {
         var avatarId = Guid.NewGuid().ToString("N");
         var avatarDirectory = Path.Combine(_userDataDirectory, "avatars", avatarId);
