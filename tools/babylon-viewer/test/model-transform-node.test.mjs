@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { NullEngine, Scene, SceneLoader, TransformNode, Vector3 } from "@babylonjs/core";
-import "@babylonjs/loaders/glTF";
+import "@babylonjs/loaders/glTF/index.js";
 import {
   applyModelTransformToRoot,
   attachModelTransformRoot,
