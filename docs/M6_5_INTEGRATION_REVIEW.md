@@ -83,7 +83,7 @@
 
 现有测试覆盖包括：
 
-- .NET：AvatarCatalogService schema 迁移与图片/模型角色管理、GlbAssetInspector 结构与资源预算、ImportedRuntimeModel URL/path allowlist、MainWindow3DFeatureGate、MainWindow3DRecoveryPolicy、MainWindow3DRotationMath。
+- .NET：AvatarCatalogService schema 迁移与图片/模型角色管理、GlbAvatarImportService staging/软提示/删除路径、GlbAssetInspector 结构与资源预算、ImportedRuntimeModel URL/path allowlist、MainWindow3DFeatureGate、MainWindow3DRecoveryPolicy、MainWindow3DRotationMath。
 - Node：render-loop policy、runtime diagnostics、adaptive LOD policy。
 - Windows CI Run 47070466352：455/455 .NET 测试通过，14/14 Babylon.js Node 测试通过；Debug、Release、Publish 均成功；0 warnings / 0 errors。
 
@@ -111,7 +111,7 @@ CI 证明代码构建、自动化测试和打包资源检查通过，不证明�
 1. WPF MainWindow 与 WebView2CompositionControl 缺少完整的自动化端到端 UI 测试。
 2. WebView2 renderer process failure、WebGL context loss 超时和初始化中断需要故障注入。
 3. 快速切换角色、旧异步回调、关闭窗口与退出时的 JS/WebView2 资源释放需要专项回归。
-4. M6-3A 的大于 20 MiB 软提示确认、损坏 GLB 拒绝/清理、删除角色文件清理没有由 M6-4 常规测试自动覆盖。
+4. M6-3A 的软提示确认、外链 GLB 拒绝和角色删除已有服务层自动化测试；导入窗口的真实交互、staging 清理异常和用户模型材质/动画显示仍缺少完整 UI/实机端到端覆盖。
 5. M6-3B 的强制 renderer failure、WebGL 恢复超时、损坏/删除当前 GLB 后重启回退仍需验证。
 
 ## 6. 下一步：M6-5B
@@ -126,3 +126,14 @@ CI 证明代码构建、自动化测试和打包资源检查通过，不证明�
 - GLB 导入失败时 staging 清理与角色目录一致性。
 
 只有确实需要用户本机执行的故障场景才提出操作要求；不得把未执行的故障注入标记为通过。
+
+
+## 7. M6-5B 首个自动化加固增量（2026-12-04）
+
+在 GlbAvatarImportServiceTests 中补充 staging 清理断言：
+
+- GLB 因外部 buffer URI 被拒绝后，staging 临时文件及空目录必须清理。
+- 大模型触发资源软提示且用户取消时，staging 临时文件必须清理。
+- 用户确认软提示并成功导入后，staging 临时文件同样必须清理。
+
+这组断言验证服务层的拒绝、取消和成功三条退出路径，不替代 AvatarManagerWindow 的真实 WPF 对话框测试。对应 Windows CI 将在本 PR 最新提交上执行。
