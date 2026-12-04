@@ -22,6 +22,7 @@ import {
   parseModelTransformJson,
   resolveModelTransformPivot,
   resolveModelTransformPosition,
+  shouldApplyModelTransformRevision,
 } from "./model-transform.js";
 
 const canvas = document.getElementById("viewport");
@@ -157,10 +158,8 @@ function applyModelTransformToRoot(root, bounds, value) {
 
 function setModelTransform(value, revision = undefined) {
   if (disposed || !currentModelRoot || !currentModelBounds) return false;
-  if (Number.isSafeInteger(revision)) {
-    if (revision < lastModelTransformRevision) return false;
-    lastModelTransformRevision = revision;
-  }
+  if (!shouldApplyModelTransformRevision(lastModelTransformRevision, revision)) return false;
+  if (Number.isSafeInteger(revision)) lastModelTransformRevision = revision;
 
   currentModelTransform = applyModelTransformToRoot(currentModelRoot, currentModelBounds, value);
   scene?.render();
