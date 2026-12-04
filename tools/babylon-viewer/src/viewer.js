@@ -41,7 +41,6 @@ let currentModelRoot = null;
 let currentModelPivot = null;
 let modelTransformCenter = null;
 let modelTransformExtent = 1;
-let currentModelTransform = { ...DEFAULT_MODEL_TRANSFORM };
 let lastTransformRevision = -1;
 let currentLod = "lod0";
 let importedModelMode = false;
@@ -106,18 +105,34 @@ function fitCamera(meshes) {
 
 function attachModelTransformRoot(container) {
   const bounds = inspectModelBounds(container.meshes);
-  const root = new TransformNode("desktop-pet-model-transform", scene);
-  const pivot = new TransformNode("desktop-pet-model-pivot", scene);
-  root.position.copyFrom(bounds.center);
-  pivot.position.copyFromFloats(-bounds.center.x, -bounds.center.y, -bounds.center.z);
-  pivot.parent = root;
-  for (const node of container.rootNodes) node.parent = pivot;
-  return {
-    root,
-    pivot,
-    center: bounds.center.clone(),
-    largestExtent: bounds.largestExtent,
-  };
+  let root = null;
+  let pivot = null;
+  try {
+    root = new TransformNode("desktop-pet-model-transform", scene);
+    pivot = new TransformNode("desktop-pet-model-pivot", scene);
+    root.position.copyFrom(bounds.center);
+    pivot.position.copyFromFloats(-bounds.center.x, -bounds.center.y, -bounds.center.z);
+    pivot.parent = root;
+
+    // Keep every GLTF node's authored local transform intact. The extra pivot
+    // parent preserves animation, skin and Morph tracks while rotating around
+    // the model bounds center.
+    for (const node of container.rootNodes) node.parent = pivot;
+
+    return {
+      root,
+      pivot,
+      center: bounds.center.clone(),
+      largestExtent: bounds.largestExtent,
+    };
+  } catch (error) {
+    for (const node of container.rootNodes) {
+      if (node.parent === pivot) node.parent = null;
+    }
+    pivot?.dispose();
+    root?.dispose();
+    throw error;
+  }
 }
 
 function disposeModelTransformRoot(root, pivot, container) {
@@ -144,7 +159,6 @@ function setModelTransform(value, revision = undefined) {
   currentModelRoot.scaling.setAll(transform.scale);
   currentModelRoot.position.copyFromFloats(position.x, position.y, position.z);
   currentModelRoot.rotation.copyFromFloats(0, transform.rotationYDegrees * Math.PI / 180, 0);
-  currentModelTransform = transform;
   scene?.render();
   return true;
 }
@@ -279,7 +293,6 @@ async function loadModelFromSource(rootUrl, fileName, label) {
     currentModelPivot = nextModelRoot.pivot;
     modelTransformCenter = nextModelRoot.center;
     modelTransformExtent = nextModelRoot.largestExtent;
-    currentModelTransform = { ...DEFAULT_MODEL_TRANSFORM };
     lastTransformRevision = -1;
     currentLod = label;
     activeAnimation = null;
