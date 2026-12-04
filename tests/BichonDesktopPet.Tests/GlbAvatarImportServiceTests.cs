@@ -81,6 +81,8 @@ public sealed class GlbAvatarImportServiceTests
 
         Assert.ThrowsException<InvalidDataException>(() => importer.Import(_source, "外链模型", "custom", string.Empty));
         Assert.AreEqual(1, catalog.GetAvatars().Count);
+        Assert.IsFalse(Directory.Exists(Path.Combine(catalog.AvatarsDirectory, ".staging")),
+            "Rejected imports must remove their temporary staging file and empty staging directory.");
     }
 
     [TestMethod]
@@ -95,10 +97,14 @@ public sealed class GlbAvatarImportServiceTests
         Assert.IsTrue(warning.Inspection.IsValid);
         Assert.IsTrue(warning.Inspection.RequiresConfirmation);
         Assert.AreEqual(1, catalog.GetAvatars().Count);
+        Assert.IsFalse(Directory.Exists(Path.Combine(catalog.AvatarsDirectory, ".staging")),
+            "Declining a resource-warning import must clean its staging file.");
 
         var imported = importer.Import(_source, "大模型", "dog", string.Empty, allowResourceWarnings: true);
         Assert.IsNotNull(catalog.ResolveModelPath(imported.Id));
         Assert.AreEqual(2, catalog.GetAvatars().Count);
+        Assert.IsFalse(Directory.Exists(Path.Combine(catalog.AvatarsDirectory, ".staging")),
+            "Successful import must also clean its staging file.");
     }
 
     [TestMethod]
