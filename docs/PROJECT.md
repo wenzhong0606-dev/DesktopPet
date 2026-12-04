@@ -338,4 +338,4 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - AvatarCatalogService.CurrentSchemaVersion 提升到 v5；v4 → v5 自动迁移为空映射，保留原有 ModelTransform、Persona 和模型文件。
 - AvatarRigProfileValidator 将缺失/超长/含控制字符的持久化名称安全归一化为空；显式更新拒绝超长和控制字符名称。
 - UpdateRigProfile 只允许用户导入的 GLB 角色，拒绝内置比熊和图片角色；保存失败时回滚内存数据。
-- 新增 catalog migration、双角色隔离、内置角色保护和 validator 测试；M8-1 Windows CI 尚待执行。
+- 新增 catalog migration、双角色隔离、内置/图片角色保护和 validator 测试。Windows CI Run 47296657638 通过 483 .NET / 35 Node，Debug/Release/Publish 成功，0 .NET warnings/errors；PR #11 待合并。
