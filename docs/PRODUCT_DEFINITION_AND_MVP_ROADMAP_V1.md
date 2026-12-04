@@ -464,8 +464,8 @@ M6-4 local performance snapshots are implemented. The runtime records FPS, WebGL
 M6-4 target-device performance and long-running acceptance is user-accepted. The user reports that the device has no discrete GPU and confirms the remaining manual test scenarios passed; no additional evidence upload is required. The previously reviewed local performance log covered approximately 64 minutes and 64 periodic snapshots. No GPU vendor, driver, or dedicated/shared memory figures are inferred where they were not separately recorded.
 
 The project is now progressing through M6-5 consolidated integration regression and technical review:
-- M6-5A reviews the production integration paths across the WPF shell, PNG and GLB avatar selection, companion identity/chat, tray lifecycle, WebView2/Babylon renderer lifecycle, and local resource boundaries.
-- M6-5B will focus on fault injection and recovery paths, including WebView2 process failure, WebGL context loss timeout, damaged/deleted GLB, rapid avatar switching, and disposal.
+- M6-5A code-side integration review is complete across the WPF shell, PNG and GLB avatar selection, companion identity/chat, tray lifecycle, WebView2/Babylon renderer lifecycle, and local resource boundaries.
+- M6-5B is in progress: a broad local-avatar-directory mapping in the isolated GLB preview was narrowed to the selected avatar directory and a per-window session-scoped model.glb request; staging cleanup and allowlist tests were strengthened. CI is pending. Remaining work covers WebView2 process failure, WebGL context loss timeout, rapid avatar switching, and disposal.
 - M6-5C will make the renderer decision from observed evidence; a renderer rewrite is not justified without a demonstrated limitation.
 - M6-5D will consolidate documentation and exit criteria.
 
