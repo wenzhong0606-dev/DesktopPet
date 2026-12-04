@@ -8,4 +8,7 @@ public static class MainWindow3DRecoveryPolicy
 
     public static bool HasTimedOut(TimeSpan elapsed) =>
         elapsed >= ContextRestoreTimeout;
+
+    public static bool ShouldFallbackToPng(bool rendererDisposed, bool recoveryPending, TimeSpan elapsed) =>
+        !rendererDisposed && recoveryPending && HasTimedOut(elapsed);
 }
