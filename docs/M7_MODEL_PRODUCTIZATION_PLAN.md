@@ -2,7 +2,7 @@
 
 日期：2026-12-04  
 基线：main 1c7d0b0d8b48f4ef690d3aaabd95b64d1d3a03d4  
-状态：M7-0 盘点完成，M7-1 Schema v4 已合并，M7-2 预览 Transform 控件已合并并通过 Windows CI；M7-3 生产桌宠 Transform 接入正在进行代码实现与 CI 验证。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
+状态：M7-0 盘点完成，M7-1 Schema v4、M7-2 预览 Transform 控件、M7-3 生产桌宠 Transform 接入均已合并并通过 Windows CI；M7-4 模型能力摘要与资源/动画信息展示已完成代码实现并通过 Windows CI，待 PR 合并与实机验收。M6-5 未执行的实机故障注入仍作为延期风险，不标记通过。
 
 ## 1. 当前已有能力
 
@@ -180,6 +180,28 @@ M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Wi
 ### 自动化覆盖与验收边界
 
 - M7-2 已通过 Windows CI：466/466 .NET、27/27 Node；Debug/Release/Publish 成功，0 .NET warnings/errors。
-- M7-3 当前代码已加入 production runtime 和 WPF host，但尚待本分支 Windows CI 验证。
+- M7-3 已合并（PR #8，commit 3420f1a8）；Windows CI 通过 466 .NET / 29 Node 测试，Debug/Release/Publish 成功，0 warnings/errors。
 - 尚未执行目标 Windows 设备的真实用户 GLB 视觉对比、保存后重启、活动角色即时更新、动画/skin/Morph 同时播放检查；不标记实机验收通过。
-- 下一阶段 M7-4：模型能力摘要与资源/动画信息展示。
+- M7-4：模型能力摘要与资源/动画信息展示，当前进行中。
+
+
+## 12. M7-4 模型能力摘要与资源/动画信息（2026-12-04）
+
+### 已实现的代码切片
+
+- 独立 GLB 预览的右侧「模型能力摘要」面板复用现有 GlbAssetInspector 结构检查结果，不重复解析 GLB。
+- 展示 GLB 文件大小、节点/网格/图元数量、顶点/三角面、动画组与通道数、骨骼组与关节数、Morph targets、图像数量。
+- 展示纹理、几何缓冲区与合计资源估算，并明确标注「非实测显存」；这些值来自导入前的静态 GLB 估算，不冒充 GPU 实际占用。
+- Babylon modelLoaded 消息携带运行时能力摘要：加载网格、顶点、三角面、材质、纹理、实际动画组名称、skeleton/joint 与 morph-target 计数。
+- 能力分类包含静态模型、带动画模型、带骨骼模型和带 Morph 模型；静态检查与运行时数据合并，避免运行时检测到的能力被静态零值覆盖。
+- 动画名称最多展示前 8 组，超过时显示总组数，避免大型模型的动画列表撑满预览面板。
+- 新增 ModelCapabilitySummaryFormatter 纯格式化服务和 .NET 测试；Node 测试覆盖共享 MorphTargetManager 去重和异常能力计数归一化。
+- 面板仅在可编辑的用户 GLB 预览中展示；原始 GLB、角色持久化 schema 和生产桌宠渲染行为不变。
+
+### 自动化覆盖与验收边界
+
+- 新增 6 个 .NET formatter 测试和 2 个 Node runtime-diagnostics 测试。
+- Windows CI Run 47291467953 已通过：472/472 .NET、31/31 Node；Babylon bundle、JavaScript/GLB 检查、WebView2 目标框架、Debug/Release/Publish 全部通过，0 .NET 编译警告/错误。
+- CI 的 Node 环境仍输出依赖链的 punycode deprecation 提示，不影响测试结果。
+- 尚未进行真实 GLB 的 UI 可读性、资源估算对照和动画组名称现场验收；不标记实机验收通过。
+- PR #9 已创建，待合并；下一阶段 M7-5 进行兼容性与回归验收。
