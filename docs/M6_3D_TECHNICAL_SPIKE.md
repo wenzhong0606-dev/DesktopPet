@@ -264,3 +264,16 @@ M6-0 盘点完成；M6-1A Runtime 探测通过 CI 396/396；M6-1B 本地 GLB/Web
 M6-4 用户验收、M6-5A 集成审查、M6-5B 首批安全/清理回归、M6-5C 技术选型结论已通过 PR #2 合并至 main（fbf6f33f7aa45cf6e5bafb684a3c85db4df1d380）。Windows CI Run 47251933056 通过：455 .NET / 18 Node 测试，Debug/Release/Publish 成功，.NET 编译 0 warnings / 0 errors。
 
 M6-5B 尚有 WebView2 进程失败、WebGL context-loss 超时、生产 renderer 快速角色切换和退出释放等故障专项未完成，因此 M6-5 整体仍保持进行中。
+
+
+## 26. M6-5 收口与 M7 启动条件（2026-12-04）
+
+M6-5 已按原定“综合回归与技术选型审查”目标关闭：
+- M6-5A 集成代码审查完成。
+- M6-5B 预览资源隔离、staging 清理、session URL 和失败释放加固已通过 Windows CI。
+- M6-5C 保留 WPF + WebView2 + 本地 Babylon.js。
+- M6-5D 文档和验收状态同步完成。
+
+人为终止 WebView2 renderer、强制 WebGL context-loss 超时、损坏/删除当前模型后的重启恢复及完整 WPF 导入 UI 故障注入没有执行，明确延期，不标记通过。它们作为后续稳定性风险保留。
+
+M7-0 已合并（PR #3，commit 81c3d4069d25142778bb454efabc0cfcc50010bf）。下一项为 M7-1：AvatarProfile schema v4 与每角色 ModelTransform 持久化。
