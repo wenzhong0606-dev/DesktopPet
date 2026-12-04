@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -216,7 +215,7 @@ public partial class ThreeDPreviewWindow : Window
             var inspection = GlbAssetInspector.InspectFile(modelPath);
             _glbInspection = inspection;
             if (_canEditTransform)
-                ModelCapabilitiesText.Text = FormatModelCapabilities(null);
+                ModelCapabilitiesText.Text = ModelCapabilitySummaryFormatter.Format(_glbInspection, null);
             if (!inspection.IsValid)
             {
                 RuntimeStatusText.Text = inspection.Message;
@@ -327,7 +326,7 @@ public partial class ThreeDPreviewWindow : Window
                 if (root.TryGetProperty("capabilities", out var capabilities) &&
                     capabilities.ValueKind == JsonValueKind.Object)
                 {
-                    ModelCapabilitiesText.Text = FormatModelCapabilities(capabilities);
+                    ModelCapabilitiesText.Text = ModelCapabilitySummaryFormatter.Format(_glbInspection, capabilities);
                 }
                 _ = ApplyCurrentTransformAsync();
             }
@@ -349,92 +348,6 @@ public partial class ThreeDPreviewWindow : Window
             AppLogger.Log("Unable to process a Babylon preview status message.", exception);
         }
     }
-
-    private string FormatModelCapabilities(JsonElement? runtimeCapabilities)
-    {
-        var animationNames = new List<string>();
-        if (runtimeCapabilities is JsonElement runtime &&
-            runtime.ValueKind == JsonValueKind.Object &&
-            runtime.TryGetProperty("animations", out var animations) &&
-            animations.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var animation in animations.EnumerateArray())
-            {
-                if (animation.ValueKind == JsonValueKind.String &&
-                    !string.IsNullOrWhiteSpace(animation.GetString()))
-                {
-                    animationNames.Add(animation.GetString()!);
-                }
-            }
-        }
-
-        var inspection = _glbInspection;
-        var animationCount = inspection?.AnimationCount ?? animationNames.Count;
-        var skinCount = inspection?.SkinCount ?? ReadRuntimeInt(runtimeCapabilities, "skinCount");
-        var jointCount = inspection?.JointCount ?? ReadRuntimeInt(runtimeCapabilities, "jointCount");
-        var morphTargetCount = inspection?.MorphTargetCount ?? ReadRuntimeInt(runtimeCapabilities, "morphTargetCount");
-        var hasAnimations = animationCount > 0 || animationNames.Count > 0;
-        var hasSkin = skinCount > 0;
-        var hasMorphTargets = morphTargetCount > 0;
-
-        var labels = new List<string>();
-        if (!hasAnimations && !hasSkin && !hasMorphTargets)
-            labels.Add("静态模型");
-        if (hasAnimations) labels.Add("带动画模型");
-        if (hasSkin) labels.Add("带骨骼模型");
-        if (hasMorphTargets) labels.Add("带 Morph 模型");
-
-        var lines = new List<string>
-        {
-            "能力分类：" + string.Join(" · ", labels)
-        };
-
-        if (inspection is not null)
-        {
-            lines.Add($"GLB 结构：节点 {inspection.NodeCount:N0} · 网格 {inspection.MeshCount:N0}");
-            lines.Add($"几何：顶点 {inspection.VertexCount:N0} · 三角面 {inspection.TriangleCount:N0}");
-            lines.Add($"动画：{inspection.AnimationCount:N0} 组 · 骨骼：{inspection.SkinCount:N0} 组 / {inspection.JointCount:N0} 关节");
-            lines.Add($"Morph targets：{inspection.MorphTargetCount:N0} · 图像：{inspection.ImageCount:N0}");
-            lines.Add(
-                "资源估算：纹理 " + ToMiB(inspection.EstimatedTextureMemoryBytes) +
-                " · 几何 " + ToMiB(inspection.EstimatedGeometryMemoryBytes) +
-                " · 合计 " + ToMiB(inspection.EstimatedTotalGraphicsMemoryBytes));
-        }
-
-        var runtimeMeshCount = ReadRuntimeInt(runtimeCapabilities, "meshCount", -1);
-        var runtimeTextureCount = ReadRuntimeInt(runtimeCapabilities, "textureCount", -1);
-        var runtimeVertices = ReadRuntimeInt(runtimeCapabilities, "totalVertices", -1);
-        var runtimeTriangles = ReadRuntimeInt(runtimeCapabilities, "triangleCount", -1);
-        if (runtimeMeshCount >= 0)
-        {
-            lines.Add(
-                $"Babylon 运行时：网格 {runtimeMeshCount:N0} · 顶点 {runtimeVertices:N0} · " +
-                $"三角面 {runtimeTriangles:N0} · 纹理 {runtimeTextureCount:N0}");
-        }
-
-        if (animationNames.Count > 0)
-            lines.Add("动画组名称：" + string.Join("、", animationNames));
-        else if (animationCount > 0)
-            lines.Add("动画组名称：运行时未返回名称。");
-
-        return string.Join(Environment.NewLine, lines);
-    }
-
-    private static int ReadRuntimeInt(JsonElement? runtimeCapabilities, string propertyName, int fallback = 0)
-    {
-        if (runtimeCapabilities is not JsonElement runtime ||
-            runtime.ValueKind != JsonValueKind.Object ||
-            !runtime.TryGetProperty(propertyName, out var value) ||
-            !value.TryGetInt32(out var result))
-        {
-            return fallback;
-        }
-
-        return result;
-    }
-
-    private static string ToMiB(long bytes) =>
-        (bytes / 1024d / 1024d).ToString("0.0", CultureInfo.InvariantCulture) + " MiB";
 
     private void Core_WebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
