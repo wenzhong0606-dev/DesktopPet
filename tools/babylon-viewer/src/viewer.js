@@ -7,16 +7,15 @@ import {
   HemisphericLight,
   Scene,
   SceneLoader,
-  TransformNode,
   Vector3,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
 import { resolveImportedModelRequest } from "./imported-model-routing.js";
+import { attachModelTransformRoot as createModelTransformRoot, disposeModelTransformRoot } from "./model-transform-node.js";
 import { collectRuntimeDiagnostics } from "./runtime-diagnostics.js";
 import {
   DEFAULT_MODEL_TRANSFORM,
   normalizeModelTransform,
-  resolveModelTransformPivot,
   resolveModelTransformPosition,
   shouldApplyModelTransformRevision,
 } from "./model-transform.js";
@@ -108,43 +107,13 @@ function fitCamera(meshes) {
 
 function attachModelTransformRoot(container) {
   const bounds = inspectModelBounds(container.meshes);
-  let root = null;
-  let pivot = null;
-  try {
-    root = new TransformNode("desktop-pet-model-transform", scene);
-    pivot = new TransformNode("desktop-pet-model-pivot", scene);
-    root.position.copyFrom(bounds.center);
-    const pivotPosition = resolveModelTransformPivot(bounds.center);
-    pivot.position.copyFromFloats(pivotPosition.x, pivotPosition.y, pivotPosition.z);
-    pivot.parent = root;
-
-    // Keep every GLTF node's authored local transform intact. The extra pivot
-    // parent preserves animation, skin and Morph tracks while rotating around
-    // the model bounds center.
-    for (const node of container.rootNodes) node.parent = pivot;
-
-    return {
-      root,
-      pivot,
-      center: bounds.center.clone(),
-      largestExtent: bounds.largestExtent,
-    };
-  } catch (error) {
-    for (const node of container.rootNodes) {
-      if (node.parent === pivot) node.parent = null;
-    }
-    pivot?.dispose();
-    root?.dispose();
-    throw error;
-  }
-}
-
-function disposeModelTransformRoot(root, pivot, container) {
-  for (const node of container?.rootNodes ?? []) {
-    if (node.parent === pivot) node.parent = null;
-  }
-  pivot?.dispose();
-  root?.dispose();
+  const { root, pivot } = createModelTransformRoot(container, scene, bounds);
+  return {
+    root,
+    pivot,
+    center: bounds.center.clone(),
+    largestExtent: bounds.largestExtent,
+  };
 }
 
 function setModelTransform(value, revision = undefined) {
