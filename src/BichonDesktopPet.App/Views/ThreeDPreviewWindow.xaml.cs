@@ -161,8 +161,8 @@ public partial class ThreeDPreviewWindow : Window
         try
         {
             _catalog.UpdateModelTransform(_avatarId, ReadTransformControls());
-            RuntimeStatusText.Text = "模型显示设置已保存到本地角色资料；生产桌宠应用将在 M7-3 提供，原始 GLB 文件未修改。";
-            Close();
+            RuntimeStatusText.Text = "模型显示设置已保存到本地角色资料；原始 GLB 文件未修改。";
+            DialogResult = true;
         }
         catch (Exception exception)
         {
@@ -171,7 +171,7 @@ public partial class ThreeDPreviewWindow : Window
         }
     }
 
-    private void CancelTransform_Click(object sender, RoutedEventArgs e) => Close();
+    private void CancelTransform_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
