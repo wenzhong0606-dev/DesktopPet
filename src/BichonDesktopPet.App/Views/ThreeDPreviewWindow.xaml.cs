@@ -20,6 +20,7 @@ public partial class ThreeDPreviewWindow : Window
     private readonly string? _avatarId;
     private readonly bool _canEditTransform;
     private readonly string _modelSession = Guid.NewGuid().ToString("N");
+    private GlbInspectionResult? _glbInspection;
     private CoreWebView2? _core;
     private EventHandler<CoreWebView2NavigationCompletedEventArgs>? _navigationCompletedHandler;
     private EventHandler<CoreWebView2ProcessFailedEventArgs>? _processFailedHandler;
@@ -212,9 +213,14 @@ public partial class ThreeDPreviewWindow : Window
             }
 
             var inspection = GlbAssetInspector.InspectFile(modelPath);
+            _glbInspection = inspection;
+            if (_canEditTransform)
+                ModelCapabilitiesText.Text = ModelCapabilitySummaryFormatter.Format(_glbInspection, null);
             if (!inspection.IsValid)
             {
                 RuntimeStatusText.Text = inspection.Message;
+                if (_canEditTransform)
+                    ModelCapabilitiesText.Text = "GLB 结构检查失败：" + inspection.Message;
                 AppLogger.Log("M6 Runtime GLB validation failed: " + inspection.Message);
                 return;
             }
@@ -316,7 +322,12 @@ public partial class ThreeDPreviewWindow : Window
             {
                 _previewModelReady = true;
                 SetTransformControlsEnabled(true);
-                RuntimeStatusText.Text += Environment.NewLine + "模型已加载。可实时调整缩放、位置和朝向；保存后供生产桌宠使用。";
+                RuntimeStatusText.Text += Environment.NewLine + "模型已加载。可实时调整缩放、位置和朝向。";
+                if (root.TryGetProperty("capabilities", out var capabilities) &&
+                    capabilities.ValueKind == JsonValueKind.Object)
+                {
+                    ModelCapabilitiesText.Text = ModelCapabilitySummaryFormatter.Format(_glbInspection, capabilities);
+                }
                 _ = ApplyCurrentTransformAsync();
             }
             else if (string.Equals(type, "modelLoadFailed", StringComparison.Ordinal))
@@ -328,6 +339,8 @@ public partial class ThreeDPreviewWindow : Window
                     : null;
                 RuntimeStatusText.Text = "模型加载失败，无法调整 Transform。" +
                     (string.IsNullOrWhiteSpace(message) ? string.Empty : Environment.NewLine + message);
+                ModelCapabilitiesText.Text = FormatModelCapabilities(null) +
+                    Environment.NewLine + "运行时加载失败；以上仅为 GLB 结构检查结果。";
             }
         }
         catch (Exception exception)
