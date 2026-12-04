@@ -10,6 +10,7 @@ using SelectionChangedEventArgs = System.Windows.Controls.SelectionChangedEventA
 using WpfButton = System.Windows.Controls.Button;
 using WpfComboBox = System.Windows.Controls.ComboBox;
 using WpfComboBoxItem = System.Windows.Controls.ComboBoxItem;
+using WpfBrushes = System.Windows.Media.Brushes;
 using System.Windows.Threading;
 using BichonDesktopPet.App.Services;
 using BichonDesktopPet.Core.Models;
@@ -134,7 +135,7 @@ public partial class ThreeDPreviewWindow : Window
             {
                 Content = "缺失映射：" + selectedName,
                 Tag = selectedName,
-                Foreground = Brushes.OrangeRed
+                Foreground = WpfBrushes.OrangeRed
             });
         }
 
