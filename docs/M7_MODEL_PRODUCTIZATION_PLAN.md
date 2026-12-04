@@ -132,6 +132,13 @@ M6-4 已由用户明确验收通过。M6-5A 集成审查、M6-5C 技术选型和
 - AvatarProfile 新增 ModelTransform，默认值为单位缩放、零偏移、零旋转。
 - AvatarCatalogService schema v4；schema v3 旧角色迁移时默认 Transform 为 identity，并保留模型路径、授权说明、角色 ID、人设和 settings.json 当前选择。
 - 新增 UpdateModelTransform，仅允许用户导入的 GLB 角色更新 Transform；内置比熊和图片-only 角色不能误写模型变换。
-- 增加 schema v3 → v4、Transform 保存/重载、非法值夹紧和更新输入拒绝测试。
+- 增加 schema v3 → v4、Transform 保存/重载、非法值夹紧、更新输入拒绝、内置角色保护和 clone 隔离测试。PR #4 已合并（cd7ab36a）。Windows CI Run 47255028314：464/464 .NET 测试、18/18 Node 测试通过；Debug/Release/Publish 成功，0 .NET 编译警告/错误。
 
 本切片只完成 Core 数据模型与持久化；预览 UI、Babylon root transform 和生产桌宠应用 Transform 属于后续 M7-2/M7-3，当前不宣称用户已经能在界面调整模型。
+
+
+## 9. M7-1 验证与下一步（2026-12-04）
+
+M7-1 schema v4 与 ModelTransform 数据层已合并到 main（PR #4，commit cd7ab36a3ba99e8013db0d418d8e9cc527269ecf）。Windows CI Run 47255028314 通过：464 .NET / 18 Node 测试，Debug/Release/Publish 成功，0 .NET warnings/errors。
+
+下一切片为 M7-2：在独立 GLB 预览中提供实时缩放、归一化位置偏移和 Y 轴旋转控制，并支持保存/重置/取消；随后 M7-3 将相同 Transform 应用于生产透明桌宠。当前 M7-1 尚未提供用户界面，也未改变生产模型外观。
