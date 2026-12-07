@@ -298,7 +298,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task ApplyAvatarModelTransformAsync(string avatarId, AvatarModelTransform transform)
+    private async Task ApplyAvatarModelTransformAsync(
+        string avatarId,
+        AvatarModelTransform transform,
+        AvatarRigProfile? rigProfile)
     {
         if (!string.Equals(avatarId, _settings.ActiveAvatarId, StringComparison.OrdinalIgnoreCase))
             return;
@@ -306,6 +309,7 @@ public partial class MainWindow : Window
         var renderer = _mainWindow3DRenderer;
         if (!_mainWindow3DReady || renderer is null) return;
         await renderer.SetModelTransformAsync(transform);
+        await renderer.SetBehaviorStateAsync(_behaviorEngine.CurrentState, rigProfile);
     }
 
     private void ResetMainWindow3D()
