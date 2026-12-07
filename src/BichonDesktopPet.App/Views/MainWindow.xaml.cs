@@ -284,6 +284,10 @@ public partial class MainWindow : Window
                 return;
             }
 
+            var petNickname = latestAvatar is null ? null : ChatWelcomeMessageBuilder.GetPrimaryNickname(latestAvatar);
+            StatusText.Text = string.IsNullOrWhiteSpace(petNickname)
+                ? "3D 角色已加载"
+                : $"{petNickname}，你好呀";
             ApplyMainWindow3DPresentation();
             var diagnostics = await renderer.GetDiagnosticsJsonAsync();
             if (ReferenceEquals(_mainWindow3DRenderer, renderer) && !string.IsNullOrWhiteSpace(diagnostics))
@@ -469,11 +473,6 @@ public partial class MainWindow : Window
             Character3DSurfaceHost.Visibility = Visibility.Visible;
             PetImage.Visibility = Visibility.Collapsed;
             FallbackPetCanvas.Visibility = Visibility.Collapsed;
-            var avatar = _avatarCatalogService.GetAvatar(_settings.ActiveAvatarId);
-            var petNickname = avatar is null ? null : ChatWelcomeMessageBuilder.GetPrimaryNickname(avatar);
-            StatusText.Text = string.IsNullOrWhiteSpace(petNickname)
-                ? "3D 角色已加载"
-                : $"{petNickname}，你好呀";
             SetMainWindow3DActive(IsVisible && WindowState != WindowState.Minimized);
             return;
         }
