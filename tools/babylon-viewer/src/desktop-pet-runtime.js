@@ -201,13 +201,6 @@ async function loadModel(lod) {
     previousContainer = currentContainer;
     behaviorAnimationController.onModelLoading();
     previousAnimationStopped = true;
-    const idle = nextContainer.animationGroups.find((group) => group.name.toLowerCase() === "idle");
-    const first = idle ?? nextContainer.animationGroups[0];
-    if (first) {
-      first.start(true);
-      activeAnimation = first;
-    }
-
     const previousModelRoot = currentModelRoot;
     const previousModelPivot = currentModelPivot;
     currentContainer = nextContainer;
