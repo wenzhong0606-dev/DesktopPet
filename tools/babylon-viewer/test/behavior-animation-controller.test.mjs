@@ -138,6 +138,32 @@ test("ignores stale revisions and restarts repeated transient interactions", () 
   ]);
 });
 
+test("updates the live clip when the active avatar's Rig Profile is saved", () => {
+  const events = [];
+  const stand = {
+    name: "Stand",
+    start: (loop) => events.push(["start-stand", loop]),
+    stop: () => events.push(["stop-stand"]),
+  };
+  const relaxed = {
+    name: "Relaxed",
+    start: (loop) => events.push(["start-relaxed", loop]),
+    stop: () => events.push(["stop-relaxed"]),
+  };
+  const controller = createBehaviorAnimationController({
+    getAnimationGroups: () => [stand, relaxed],
+  });
+
+  controller.setBehaviorState("Idle", { idleAnimationGroup: "Stand" }, 1);
+  controller.setBehaviorState("Idle", { idleAnimationGroup: "Relaxed" }, 2);
+
+  assert.deepEqual(events, [
+    ["start-stand", true],
+    ["stop-stand"],
+    ["start-relaxed", true],
+  ]);
+});
+
 test("restores the previous model's current state when replacement loading fails", () => {
   const events = [];
   const idle = {
