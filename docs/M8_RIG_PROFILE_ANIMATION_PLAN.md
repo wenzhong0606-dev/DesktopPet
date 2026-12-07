@@ -99,4 +99,5 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 - Idle / Sleepy 循环播放；Greeting / Happy / Excited 单次播放。重复触发同一瞬态状态会重新启动动作。
 - 模型/LOD 替换期间暂停旧模型动画；新模型加载后重新应用最新行为状态。替换失败时恢复旧模型当前状态；renderer dispose 后忽略迟到更新并停止当前动画组。
 - 新增 Node 行为动画控制器测试，覆盖精确映射、缺失/过期映射回退、静态模型、循环/单次策略、LOD 替换重应用、revision 防旧请求覆盖、替换失败恢复和释放后忽略更新。
-- 本阶段自动化 CI 仍待验证；目标 Windows 设备上的真实 GLB 循环、单次播放、动画切换和长时稳定性仍须现场验收，不从 CI 推断通过。
+- AvatarManagerWindow 预览保存 Rig Profile 后，会将当前活动角色的新映射即时同步到生产 renderer；非活动角色在下次切换/加载时应用。
+- PR #20 Windows CI Run 47725858169 通过 487 .NET / 47 Node；Babylon bundle、GLB 资源检查、WebView2 target framework、Debug/Release/Publish 全部成功，0 .NET warnings/errors。该结果仅证明自动化回归通过；目标 Windows 设备上的真实 GLB 循环、单次播放、动画切换和长时稳定性仍须现场验收。
