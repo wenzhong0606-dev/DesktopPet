@@ -391,5 +391,6 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - 未映射/失效映射安全回退到角色 Idle 映射、名称为 Idle 的组或首个组；无动画模型保持静止。
 - Idle / Sleepy 循环，Greeting / Happy / Excited 单次播放；重复瞬态交互重新开始动作。
 - 模型/LOD 替换后重新应用最新状态；revision 防止快速状态变化时迟到的旧请求覆盖新状态；替换失败恢复旧模型状态，释放后停止动画并拒绝迟到更新。
-- 新增 Node 行为动画控制器测试；PR 和 Windows CI 结果待验证。
+- 新增 Node 行为动画控制器测试，覆盖映射/回退、瞬态与循环播放、LOD 替换、旧 revision、实时 Rig Profile 更新、替换失败恢复及 dispose。
+- PR #20 Windows CI Run 47725858169 通过 487 .NET / 47 Node，Debug/Release/Publish 成功，0 .NET warnings/errors；文档同步后仍需复验最终 PR head。真实用户 GLB 的目标设备动画体验仍独立待验收。
 - M8-3 自动化通过后进入 M8-4 兼容性回归；真实用户 GLB 目标设备动画体验仍独立待验收。
