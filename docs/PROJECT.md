@@ -349,6 +349,7 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 ## 25. M7-5 目标设备验收执行材料（2026-12-04）
 
 - 新增 docs/M7_5_FIELD_ACCEPTANCE_CHECKLIST.md，并在 README 开发文档区建立入口。
+- PR #16 已合并（commit `77f8b595`）；合并后 main Windows CI Run 47299773516 通过 473 .NET / 37 Node，Debug/Release/Publish、Babylon bundle、GLB 检查和 WebView2 target framework 全部通过，0 .NET warnings/errors。该 PR 合入的是现场执行材料，现场测试仍未执行。
 - 覆盖历史 catalog/PNG、双 LOD、用户 GLB 导入、能力摘要、Transform 预览保存与取消、生产一致性、重启恢复、animation/skin/Morph 联合播放、离线和资源释放。
 - 清单要求目标设备证据和本地模型 hash；无需把用户 GLB 或个人诊断日志上传到 GitHub。
 - 现场验收未执行项仍标记为未执行。
