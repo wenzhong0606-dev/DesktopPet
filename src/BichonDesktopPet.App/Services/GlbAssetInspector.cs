@@ -629,15 +629,32 @@ public static class GlbAssetInspector
                 }
             }
 
+            var imageHasTexture = new bool[imageCount];
+            var imageRequiresMipmaps = new bool[imageCount];
             foreach (var texture in textureItems)
             {
                 if (texture.ValueKind != JsonValueKind.Object ||
                     !texture.TryGetProperty("source", out var source) ||
                     GetInt32(source, -1) < 0 || GetInt32(source, -1) >= imageCount)
                     return Invalid("模型纹理引用了不存在的嵌入图像。");
-                if (texture.TryGetProperty("sampler", out var samplerIndex) &&
-                    (GetInt32(samplerIndex, -1) < 0 || GetInt32(samplerIndex, -1) >= samplerItems.Length))
-                    return Invalid("模型纹理引用了不存在的采样器。");
+
+                var imageIndex = GetInt32(source, -1);
+                var textureRequiresMipmaps = true; // glTF 2.0 default minFilter is LINEAR_MIPMAP_LINEAR.
+                if (texture.TryGetProperty("sampler", out var samplerIndex))
+                {
+                    var samplerIndexValue = GetInt32(samplerIndex, -1);
+                    if (samplerIndexValue < 0 || samplerIndexValue >= samplerItems.Length)
+                        return Invalid("模型纹理引用了不存在的采样器.");
+
+                    var sampler = samplerItems[samplerIndexValue];
+                    var minFilter = sampler.TryGetProperty("minFilter", out var minFilterElement)
+                        ? GetInt32(minFilterElement, 9987)
+                        : 9987;
+                    textureRequiresMipmaps = minFilter is not (9728 or 9729);
+                }
+
+                imageHasTexture[imageIndex] = true;
+                imageRequiresMipmaps[imageIndex] |= textureRequiresMipmaps;
             }
 
             foreach (var material in materialItems)
@@ -664,8 +681,9 @@ public static class GlbAssetInspector
             }
 
             long estimatedTextureBytes = 0;
-            foreach (var image in imageItems)
+            for (var imageIndex = 0; imageIndex < imageItems.Length; imageIndex++)
             {
+                var image = imageItems[imageIndex];
                 if (image.ValueKind != JsonValueKind.Object ||
                     image.TryGetProperty("uri", out _) ||
                     !image.TryGetProperty("bufferView", out var imageViewElement) ||
@@ -689,9 +707,11 @@ public static class GlbAssetInspector
                 if (width < 1 || height < 1 || width > MaximumImageDimension || height > MaximumImageDimension)
                     return Invalid("模型纹理单边尺寸不能超过 4096 像素。");
 
-                var pixelBytes = checked((long)width * height * 4);
-                var withMipmaps = checked((pixelBytes * 4 + 2) / 3);
-                estimatedTextureBytes = checked(estimatedTextureBytes + withMipmaps);
+                // Images not referenced by a texture retain the conservative mipmapped estimate.
+                // For referenced images, any texture using this image may require a mip chain.
+                var requiresMipmaps = !imageHasTexture[imageIndex] || imageRequiresMipmaps[imageIndex];
+                var imageMemoryBytes = EstimateRgba8TextureMemoryBytes(width, height, requiresMipmaps);
+                estimatedTextureBytes = checked(estimatedTextureBytes + imageMemoryBytes);
                 if (estimatedTextureBytes > MaximumTextureMemoryBytes)
                     return Invalid("模型估算纹理解码/GPU 内存超过 256 MiB 的导入预算。");
             }
@@ -1139,6 +1159,23 @@ public static class GlbAssetInspector
 
     private static long GetInt64(JsonElement value, long fallback) =>
         value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var result) ? result : fallback;
+
+    private static long EstimateRgba8TextureMemoryBytes(int width, int height, bool includeMipmaps)
+    {
+        long estimatedBytes = 0;
+        var mipWidth = width;
+        var mipHeight = height;
+
+        while (true)
+        {
+            estimatedBytes = checked(estimatedBytes + checked((long)mipWidth * mipHeight * 4));
+            if (!includeMipmaps || (mipWidth == 1 && mipHeight == 1))
+                return estimatedBytes;
+
+            mipWidth = Math.Max(1, mipWidth / 2);
+            mipHeight = Math.Max(1, mipHeight / 2);
+        }
+    }
 
     private static bool TryReadImageDimensions(
         FileStream stream,
