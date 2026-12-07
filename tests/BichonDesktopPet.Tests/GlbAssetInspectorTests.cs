@@ -671,17 +671,20 @@ public sealed class GlbAssetInspectorTests
     [TestMethod]
     public void AcceptsThreeFourKTexturesWithoutMipmapsUsingBaseLevelOnly()
     {
-        var path = NewTemporaryPath();
-        try
+        foreach (var minFilter in new[] { 9728, 9729 })
         {
-            WriteGlbWithImages(path, 3, 4096, 4096, minFilter: 9729);
-            var result = GlbAssetInspector.InspectFile(path);
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteGlbWithImages(path, 3, 4096, 4096, minFilter);
+                var result = GlbAssetInspector.InspectFile(path);
 
-            Assert.IsTrue(result.IsValid, result.Message);
-            Assert.AreEqual(3L * 4096 * 4096 * 4, result.EstimatedTextureMemoryBytes);
-            Assert.IsTrue(result.RequiresConfirmation);
+                Assert.IsTrue(result.IsValid, $"minFilter={minFilter}: {result.Message}");
+                Assert.AreEqual(3L * 4096 * 4096 * 4, result.EstimatedTextureMemoryBytes);
+                Assert.IsTrue(result.RequiresConfirmation);
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
         }
-        finally { if (File.Exists(path)) File.Delete(path); }
     }
 
     [TestMethod]
