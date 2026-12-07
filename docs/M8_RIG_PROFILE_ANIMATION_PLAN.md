@@ -100,7 +100,7 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 - 模型/LOD 替换期间暂停旧模型动画；新模型加载后重新应用最新行为状态。替换失败时恢复旧模型当前状态；renderer dispose 后忽略迟到更新并停止当前动画组。
 - 新增 Node 行为动画控制器测试，覆盖精确映射、缺失/过期映射回退、静态模型、循环/单次策略、LOD 替换重应用、revision 防旧请求覆盖、替换失败恢复和释放后忽略更新。
 - AvatarManagerWindow 预览保存 Rig Profile 后，会将当前活动角色的新映射即时同步到生产 renderer；非活动角色在下次切换/加载时应用。
-- PR #20 Windows CI Run 47725858169 通过 487 .NET / 47 Node；Babylon bundle、GLB 资源检查、WebView2 target framework、Debug/Release/Publish 全部成功，0 .NET warnings/errors。该结果仅证明自动化回归通过；目标 Windows 设备上的真实 GLB 循环、单次播放、动画切换和长时稳定性仍须现场验收。
+- PR #20 已合并（commit `a3f9ec80`）；最终 PR-head Windows CI Run 47726341228 与合并后 main CI Run 47726618760 均通过 487 .NET / 47 Node，Debug/Release/Publish 全部成功，0 .NET warnings/errors。CI 自动生成的生产 runtime bundle 已提交（`d389e94a`）。真实用户 GLB 的循环/单次播放、动画切换和长时稳定性仍须目标 Windows 设备现场验收。
 
 
 ## M8-4 兼容性回归补强（2026-12-07）
@@ -108,4 +108,5 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 - 将 M8 behavior animation controller 接入 NullEngine GLB 集成回归：直接加载仓库内真实 Bichon GLB，并通过角色 RigProfile 的 Idle 映射启动其真实 animation group。
 - 将同一 controller 接入合成 GLB 2.0 fixture；在共享 Transform root/pivot 已应用变换的情况下，通过 RigProfile 启动 joint animation，同时验证 skin、骨骼与 MorphTargetManager 仍存在。
 - 与现有回归共同覆盖 schema v1-v4 → v5 迁移、Rig Profile 角色隔离与原子保存、PNG-only/内置双 LOD feature gate、persona 行为状态、M7 Transform、旧请求/LOD 替换及 renderer dispose。
-- 该阶段仍只证明自动化兼容性；真实用户 GLB 的循环/单次动画视觉表现、长时运行和目标设备资源占用必须在 Windows 设备现场验收。
+- PR #21 已合并（commit `4e0add80`）；PR Windows CI Run 47727139718 与合并后 main CI Run 47727588403 均通过 487 .NET / 47 Node，Debug/Release/Publish 全部成功，0 .NET warnings/errors。
+- 该阶段只证明自动化兼容性；真实用户 GLB 的循环/单次动画视觉表现、长时运行和目标设备资源占用仍须在 Windows 设备现场验收。
