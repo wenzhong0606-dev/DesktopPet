@@ -89,3 +89,14 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 - Windows CI Run 47306572151：487/487 .NET、37/37 Node；Babylon bundle、GLB 检查、WebView2 target framework、Debug/Release/Publish 全部通过，0 warnings/errors。
 - M8-2 自动化代码回归完成；目标 Windows 设备上的真实 GLB 映射试听、保存后重启和生产窗口显示仍需现场验收。
 - 下一步 M8-3：把 PetBehaviorEngine 的当前状态发送给生产 Babylon runtime，按每角色 Rig Profile 播放对应动画，并实现映射缺失回退、transient/loop 策略、LOD 重载和快速状态变化保护。
+
+
+## M8-3 生产行为状态驱动实现（2026-12-07）
+
+- MainWindow 将 PetBehaviorEngine 的当前状态和当前角色 RigProfile 发送给 MainWindow3DRenderer；初始化完成后补发当前最新状态，避免 WebView2 初始化期间错过状态变化。
+- MainWindow3DRenderer 使用单调递增 revision 发送状态与角色动画映射，Babylon runtime 丢弃迟到的旧 revision，避免快速连续交互时旧状态覆盖新状态。
+- 生产 Babylon runtime 按 GLB animation group 名称精确匹配语义状态；未映射或映射失效时依次回退到该角色已映射的 Idle、名称为 Idle 的动画组、首个动画组；无动画模型保持静止。
+- Idle / Sleepy 循环播放；Greeting / Happy / Excited 单次播放。重复触发同一瞬态状态会重新启动动作。
+- 模型/LOD 替换期间暂停旧模型动画；新模型加载后重新应用最新行为状态。替换失败时恢复旧模型当前状态；renderer dispose 后忽略迟到更新并停止当前动画组。
+- 新增 Node 行为动画控制器测试，覆盖精确映射、缺失/过期映射回退、静态模型、循环/单次策略、LOD 替换重应用、revision 防旧请求覆盖、替换失败恢复和释放后忽略更新。
+- 本阶段自动化 CI 仍待验证；目标 Windows 设备上的真实 GLB 循环、单次播放、动画切换和长时稳定性仍须现场验收，不从 CI 推断通过。
