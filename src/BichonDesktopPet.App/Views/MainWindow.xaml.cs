@@ -276,6 +276,13 @@ public partial class MainWindow : Window
                 return;
             }
 
+            await renderer.SetBehaviorStateAsync(_behaviorEngine.CurrentState, latestAvatar?.RigProfile);
+            if (_allowExit || !IsLoaded || !ReferenceEquals(_mainWindow3DRenderer, renderer) ||
+                !string.Equals(avatarId, _settings.ActiveAvatarId, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
             ApplyMainWindow3DPresentation();
             var diagnostics = await renderer.GetDiagnosticsJsonAsync();
             if (ReferenceEquals(_mainWindow3DRenderer, renderer) && !string.IsNullOrWhiteSpace(diagnostics))
@@ -291,7 +298,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task ApplyAvatarModelTransformAsync(string avatarId, AvatarModelTransform transform)
+    private async Task ApplyAvatarModelTransformAsync(
+        string avatarId,
+        AvatarModelTransform transform,
+        AvatarRigProfile? rigProfile)
     {
         if (!string.Equals(avatarId, _settings.ActiveAvatarId, StringComparison.OrdinalIgnoreCase))
             return;
@@ -299,6 +309,7 @@ public partial class MainWindow : Window
         var renderer = _mainWindow3DRenderer;
         if (!_mainWindow3DReady || renderer is null) return;
         await renderer.SetModelTransformAsync(transform);
+        await renderer.SetBehaviorStateAsync(_behaviorEngine.CurrentState, rigProfile);
     }
 
     private void ResetMainWindow3D()
@@ -1076,6 +1087,12 @@ public partial class MainWindow : Window
         }
 
         _behaviorAnimation.Apply(presentation.VisualEffect);
+
+        var renderer = _mainWindow3DRenderer;
+        if (_mainWindow3DReady && renderer is not null)
+        {
+            _ = renderer.SetBehaviorStateAsync(state, avatar?.RigProfile);
+        }
     }
 
     private static double Clamp(double value, double min, double max) =>
