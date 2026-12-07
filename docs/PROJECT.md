@@ -394,3 +394,11 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - 新增 Node 行为动画控制器测试，覆盖映射/回退、瞬态与循环播放、LOD 替换、旧 revision、实时 Rig Profile 更新、替换失败恢复及 dispose。
 - PR #20 Windows CI Run 47725858169 通过 487 .NET / 47 Node，Debug/Release/Publish 成功，0 .NET warnings/errors；文档同步后仍需复验最终 PR head。真实用户 GLB 的目标设备动画体验仍独立待验收。
 - M8-3 自动化通过后进入 M8-4 兼容性回归；真实用户 GLB 目标设备动画体验仍独立待验收。
+
+
+## 30. M8-4 行为动画兼容性回归补强（2026-12-07）
+
+- 新增真实 GLB 与合成 skin/joint animation/Morph GLB 的 NullEngine 集成覆盖，使用生产同源的 behavior animation controller 按 RigProfile 启动动画，而非测试中直接调用 AnimationGroup.start。
+- 验证角色行为动画与 M7 shared Transform root/pivot、原始 GLTF 节点局部变换、skin、joint animation 和 Morph 组合共存。
+- schema 迁移、角色配置隔离、PNG-only、内置双 LOD、persona 与 Transform 的既有回归继续作为兼容基线。
+- PR #21 与 Windows CI 结果待验证；目标 Windows 设备上的真实用户 GLB 播放、长时稳定性和视觉表现仍需现场验收。
