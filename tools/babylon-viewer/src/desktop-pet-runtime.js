@@ -13,6 +13,7 @@ import {
 import "@babylonjs/loaders/glTF";
 import { ADAPTIVE_LOD_POLICY, createAdaptiveLodState, evaluateAdaptiveLod as chooseAdaptiveLod } from "./adaptive-lod-policy.js";
 import { shouldRunRenderLoop } from "./render-loop-policy.js";
+import { createBehaviorAnimationController } from "./behavior-animation-controller.js";
 import { collectRuntimeDiagnostics } from "./runtime-diagnostics.js";
 import { createLatestRequestSequence } from "./latest-request-sequence.js";
 import {
@@ -37,13 +38,15 @@ let scene = null;
 let camera = null;
 let cameraAlpha = Math.PI / 2;
 let currentContainer = null;
+const behaviorAnimationController = createBehaviorAnimationController({
+  getAnimationGroups: () => currentContainer?.animationGroups ?? [],
+});
 let currentModelRoot = null;
 let currentModelPivot = null;
 let currentModelBounds = null;
 let currentModelTransform = { ...DEFAULT_MODEL_TRANSFORM };
 let lastModelTransformRevision = -1;
 let currentLod = null;
-let activeAnimation = null;
 let resizeObserver = null;
 let disposed = false;
 let hostActive = true;
@@ -127,11 +130,13 @@ function setModelTransform(value, revision = undefined) {
   return true;
 }
 
-function stopCurrentAnimation() {
-  if (activeAnimation) {
-    activeAnimation.stop();
-    activeAnimation = null;
-  }
+function setBehaviorState(payload) {
+  if (disposed || !payload || typeof payload !== "object") return false;
+  return behaviorAnimationController.setBehaviorState(
+    payload.state,
+    payload.rigProfile,
+    payload.revision,
+  );
 }
 
 function syncRenderLoop() {
@@ -169,7 +174,6 @@ async function loadModel(lod) {
   let previousContainer = null;
   let nextModelRoot = null;
   let nextModelBounds = null;
-  const previousAnimation = activeAnimation;
   let previousAnimationStopped = false;
   try {
     nextContainer = await SceneLoader.LoadAssetContainerAsync(
@@ -195,7 +199,7 @@ async function loadModel(lod) {
     applyModelTransformToRoot(nextModelRoot.root, nextModelBounds, nextTransform);
 
     previousContainer = currentContainer;
-    stopCurrentAnimation();
+    behaviorAnimationController.onModelLoading();
     previousAnimationStopped = true;
     const idle = nextContainer.animationGroups.find((group) => group.name.toLowerCase() === "idle");
     const first = idle ?? nextContainer.animationGroups[0];
@@ -213,6 +217,7 @@ async function loadModel(lod) {
     currentModelTransform = nextTransform;
     lastModelTransformRevision = -1;
     currentLod = lod;
+    behaviorAnimationController.onModelLoaded();
 
     if (previousContainer) {
       disposeModelTransformRoot(previousModelRoot, previousModelPivot, previousContainer);
@@ -249,13 +254,8 @@ async function loadModel(lod) {
       if (addedToScene) nextContainer.removeAllFromScene();
       nextContainer.dispose();
     }
-    if (previousAnimationStopped && previousAnimation && currentContainer === previousContainer) {
-      try {
-        previousAnimation.start(true);
-        activeAnimation = previousAnimation;
-      } catch {
-        activeAnimation = null;
-      }
+    if (previousAnimationStopped && currentContainer === previousContainer) {
+      behaviorAnimationController.onModelLoadFailed();
     }
     throw error;
   }
@@ -336,7 +336,7 @@ function dispose() {
   }
   if (engine) engine.stopRenderLoop(renderFrame);
   renderActive = false;
-  stopCurrentAnimation();
+  behaviorAnimationController.dispose();
   if (currentContainer) {
     disposeModelTransformRoot(currentModelRoot, currentModelPivot, currentContainer);
     currentModelRoot = null;
@@ -357,6 +357,7 @@ window.desktopPetRuntime = {
   setLod,
   setCameraAlpha,
   setModelTransform,
+  setBehaviorState,
   dispose,
   getDiagnostics() {
     return collectRuntimeDiagnostics({
