@@ -644,7 +644,7 @@ public static class GlbAssetInspector
                 {
                     var samplerIndexValue = GetInt32(samplerIndex, -1);
                     if (samplerIndexValue < 0 || samplerIndexValue >= samplerItems.Length)
-                        return Invalid("模型纹理引用了不存在的采样器.");
+                        return Invalid("模型纹理引用了不存在的采样器。");
 
                     var sampler = samplerItems[samplerIndexValue];
                     var minFilter = sampler.TryGetProperty("minFilter", out var minFilterElement)
