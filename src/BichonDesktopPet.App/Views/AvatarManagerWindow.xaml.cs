@@ -22,14 +22,14 @@ public partial class AvatarManagerWindow : Window
     private readonly Func<string, (bool Success, bool Saved)> _setActiveAvatar;
     private readonly Func<string, (bool Success, bool Saved)> _deleteAvatar;
     private readonly Func<string> _getActiveAvatarId;
-    private readonly Func<string, AvatarModelTransform, Task> _applyAvatarModelTransform;
+    private readonly Func<string, AvatarModelTransform, AvatarRigProfile?, Task> _applyAvatarModelTransform;
 
     public AvatarManagerWindow(
         AvatarCatalogService catalog,
         Func<string, (bool Success, bool Saved)> setActiveAvatar,
         Func<string, (bool Success, bool Saved)> deleteAvatar,
         Func<string> getActiveAvatarId,
-        Func<string, AvatarModelTransform, Task> applyAvatarModelTransform)
+        Func<string, AvatarModelTransform, AvatarRigProfile?, Task> applyAvatarModelTransform)
     {
         InitializeComponent();
 
@@ -210,7 +210,7 @@ public partial class AvatarManagerWindow : Window
             {
                 try
                 {
-                    await _applyAvatarModelTransform(selected.Id, updatedAvatar.ModelTransform);
+                    await _applyAvatarModelTransform(selected.Id, updatedAvatar.ModelTransform, updatedAvatar.RigProfile);
                 }
                 catch (Exception exception)
                 {
