@@ -653,12 +653,47 @@ public sealed class GlbAssetInspectorTests
     }
 
     [TestMethod]
+    public void AcceptsThreeFourKTexturesWithMipmapsAtExactHardBudgetBoundary()
+    {
+        var path = NewTemporaryPath();
+        try
+        {
+            WriteGlbWithImages(path, 3, 4096, 4096, minFilter: 9987);
+            var result = GlbAssetInspector.InspectFile(path);
+
+            Assert.IsTrue(result.IsValid, result.Message);
+            Assert.AreEqual(GlbAssetInspector.MaximumTextureMemoryBytes - 4, result.EstimatedTextureMemoryBytes);
+            Assert.IsTrue(result.RequiresConfirmation);
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [TestMethod]
+    public void AcceptsThreeFourKTexturesWithoutMipmapsUsingBaseLevelOnly()
+    {
+        foreach (var minFilter in new[] { 9728, 9729 })
+        {
+            var path = NewTemporaryPath();
+            try
+            {
+                WriteGlbWithImages(path, 3, 4096, 4096, minFilter);
+                var result = GlbAssetInspector.InspectFile(path);
+
+                Assert.IsTrue(result.IsValid, $"minFilter={minFilter}: {result.Message}");
+                Assert.AreEqual(3L * 4096 * 4096 * 4, result.EstimatedTextureMemoryBytes);
+                Assert.IsTrue(result.RequiresConfirmation);
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }
+    }
+
+    [TestMethod]
     public void RejectsTextureMemoryAboveHardBudget()
     {
         var path = NewTemporaryPath();
         try
         {
-            WriteGlbWithImages(path, 4, 4096, 4096);
+            WriteGlbWithImages(path, 4, 4096, 4096, minFilter: 9987);
             var result = GlbAssetInspector.InspectFile(path);
 
             Assert.IsFalse(result.IsValid);
@@ -736,18 +771,26 @@ public sealed class GlbAssetInspectorTests
         WriteGlbWithPayload(path, json, binary);
     }
 
-    private static void WriteGlbWithImages(string path, int imageCount, int width, int height)
+    private static void WriteGlbWithImages(
+        string path,
+        int imageCount,
+        int width,
+        int height,
+        int? minFilter = null)
     {
         const int geometryBytes = 36;
         const int imageHeaderBytes = 24;
         var views = new List<string> { "{\"byteLength\":36}" };
         var images = new List<string>();
+        var textures = new List<string>();
         var binary = new byte[geometryBytes + imageCount * imageHeaderBytes];
         for (var index = 0; index < imageCount; index++)
         {
             var offset = geometryBytes + index * imageHeaderBytes;
             views.Add("{\"byteOffset\":" + offset + ",\"byteLength\":24}");
             images.Add("{\"bufferView\":" + (index + 1) + ",\"mimeType\":\"image/png\"}");
+            textures.Add("{\"source\":" + index +
+                (minFilter.HasValue ? ",\"sampler\":0" : string.Empty) + "}");
             var png = new byte[imageHeaderBytes];
             new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(png, 0);
             BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(8, 4), 13);
@@ -757,11 +800,29 @@ public sealed class GlbAssetInspectorTests
             png.CopyTo(binary, offset);
         }
 
+        var pbrTextureInfos = new List<string>();
+        if (imageCount > 0) pbrTextureInfos.Add("\"baseColorTexture\":{\"index\":0}");
+        if (imageCount > 1) pbrTextureInfos.Add("\"metallicRoughnessTexture\":{\"index\":1}");
+        var materialProperties = new List<string>();
+        if (pbrTextureInfos.Count > 0)
+            materialProperties.Add("\"pbrMetallicRoughness\":{" + string.Join(",", pbrTextureInfos) + "}");
+        if (imageCount > 2) materialProperties.Add("\"normalTexture\":{\"index\":2}");
+        if (imageCount > 3) materialProperties.Add("\"occlusionTexture\":{\"index\":3}");
+        if (imageCount > 4) materialProperties.Add("\"emissiveTexture\":{\"index\":4}");
+        var materials = imageCount > 0
+            ? "[{" + string.Join(",", materialProperties) + "}]"
+            : "[]";
+        var samplerArray = minFilter.HasValue
+            ? ",\"samplers\":[{\"minFilter\":" + minFilter.Value + "}]"
+            : string.Empty;
+        var primitiveMaterial = imageCount > 0 ? ",\"material\":0" : string.Empty;
+
         var json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":" + binary.Length + "}]," +
             "\"bufferViews\":[" + string.Join(",", views) + "]," +
             "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}]," +
-            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]," +
-            "\"nodes\":[{\"mesh\":0}],\"materials\":[],\"animations\":[],\"skins\":[],\"textures\":[]," +
+            "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}" + primitiveMaterial + "}]}]," +
+            "\"nodes\":[{\"mesh\":0}],\"materials\":" + materials + ",\"animations\":[],\"skins\":[]," +
+            "\"textures\":[" + string.Join(",", textures) + "]" + samplerArray + "," +
             "\"images\":[" + string.Join(",", images) + "]}";
         WriteGlbWithPayload(path, json, binary);
     }
