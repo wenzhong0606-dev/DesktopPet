@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-07 — M8 production animation and field acceptance closeout
+
+- Merge per-avatar Rig Profile schema, preview mapping/audition, and production behavior-state animation.
+- Loop Idle/Sleepy and play Greeting/Happy/Excited once; safely fall back for missing clips and preserve the latest behavior across model/LOD replacement.
+- Add NullEngine integration coverage using the bundled Bichon GLB and a skinned/joint-animated/Morph GLB fixture.
+- Record successful post-merge Windows CI: 487 .NET / 47 Node tests, Debug/Release/Publish, 0 .NET warnings/errors.
+- Add a dedicated M8 Windows field checklist. Real user-GLB visual playback, mapping, offline behavior and long-duration acceptance remain separate and unexecuted until performed on the target device.
+
 ## 2026-12-01 — M6-1B acceptance and M6-1C local diagnostics
 
 - Record user-confirmed local Windows acceptance of the M6-1B standalone GLB/WebGL2 preview.
