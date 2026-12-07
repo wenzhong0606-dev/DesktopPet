@@ -220,7 +220,7 @@ M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Wi
 
 ### 验收边界
 
-- M7-5 PR #10 已合并（merge commit 8cd07d89）；补充真实 GLB 动画加载 smoke test 的 PR #12 也已合并（merge commit b04250e3）。PR #10 Windows CI Run 47293741889 与 main push Run 47294706817 通过 473 .NET / 35 Node；PR #12 Windows CI Run 47297165938 通过 473 .NET / 36 Node；Debug/Release/Publish 全部通过，0 .NET 编译警告/错误。
+- M7-5 PR #10（共享 Transform/兼容回归）、PR #12（仓库真实 GLB 动画加载）、PR #13（skin/joint animation/Morph 组合回归）和 PR #16（目标设备现场验收清单）均已合并；对应提交分别为 `8cd07d89`、`b04250e3`、`96a6b92c`、`77f8b595`。PR #10 合并前/后 CI Run 47293741889、47294706817 通过 473 .NET / 35 Node；PR #12 Run 47297165938 通过 473 .NET / 36 Node；PR #13 Run 47298154986 和 PR #16 合并后 main Run 47299773516 均通过 473 .NET / 37 Node。Debug/Release/Publish、Babylon bundle、GLB 检查和 WebView2 target framework 均通过，0 .NET 编译警告/错误。
 - 自动化测试不等于真实 GLB 播放验收；真实用户模型的动画、skin、Morph 同时播放、预览保存后生产画面一致、重启恢复、离线切换、透明窗口观感和目标设备资源表现仍需实机确认。
 - 不要求用户上传日志或模型文件；未执行的现场项目继续标记为待验收，不虚报通过。
 
@@ -253,5 +253,6 @@ M7-2 的独立预览 Transform 控件已合并（PR #7，commit 6f7ae467），Wi
 ### M7-5 现场验收执行材料（2026-12-04）
 
 - 新增 docs/M7_5_FIELD_ACCEPTANCE_CHECKLIST.md，覆盖历史 PNG 角色/catalog、内置双 LOD、PNG 回退、GLB 导入与能力摘要、Transform 保存/取消/重启恢复、animation/skin/Morph 联合播放、资源释放、离线运行和透明窗口。
+- PR #16 已合并（commit `77f8b595`）；合并后 main Windows CI Run 47299773516 通过 473 .NET / 37 Node，Debug/Release/Publish、Babylon bundle、GLB 检查和 WebView2 target framework 全部通过，0 .NET warnings/errors。PR #16 只合入现场验收清单，不代表现场项目已经执行。
 - 清单要求记录目标设备 OS/WebView2/GPU/commit 和模型 hash；无需上传用户 GLB 或个人诊断数据。
 - 现场项保持“未执行”，直到目标 Windows 设备真实操作完成。
