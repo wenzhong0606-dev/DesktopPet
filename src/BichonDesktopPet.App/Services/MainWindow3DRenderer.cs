@@ -23,6 +23,7 @@ public sealed class MainWindow3DRenderer : IDisposable
     private readonly AvatarModelTransform _initialModelTransform;
     private readonly string _modelSession = Guid.NewGuid().ToString("N");
     private int _modelTransformRevision;
+    private int _behaviorRevision;
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private TaskCompletionSource<bool>? _firstFrame;
     private TaskCompletionSource<bool>? _lodSwitchCompletion;
@@ -281,6 +282,37 @@ public sealed class MainWindow3DRenderer : IDisposable
         catch (Exception exception)
         {
             _log("M7-3 could not apply the saved avatar Transform to the production renderer.", exception);
+        }
+    }
+
+    public async Task SetBehaviorStateAsync(PetBehaviorState state, AvatarRigProfile? rigProfile)
+    {
+        if (_disposed || _core is null) return;
+
+        var normalized = AvatarRigProfileValidator.NormalizeOrDefault(rigProfile);
+        var revision = Interlocked.Increment(ref _behaviorRevision);
+        var payload = JsonSerializer.Serialize(new
+        {
+            state = state.ToString(),
+            revision,
+            rigProfile = new
+            {
+                idleAnimationGroup = normalized.IdleAnimationGroup,
+                greetingAnimationGroup = normalized.GreetingAnimationGroup,
+                happyAnimationGroup = normalized.HappyAnimationGroup,
+                excitedAnimationGroup = normalized.ExcitedAnimationGroup,
+                sleepyAnimationGroup = normalized.SleepyAnimationGroup
+            }
+        });
+
+        try
+        {
+            await _view.ExecuteScriptAsync(
+                "window.desktopPetRuntime?.setBehaviorState?.(" + payload + ");");
+        }
+        catch (Exception exception)
+        {
+            _log("M8-3 could not apply the active avatar behavior animation.", exception);
         }
     }
 
