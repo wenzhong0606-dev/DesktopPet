@@ -16,7 +16,7 @@ public sealed class GlbResourceWarningException : Exception
     public GlbInspectionResult Inspection { get; }
 }
 
-/// <summary>Copies a source GLB into a private staging file before inspecting and importing it.</summary>
+/// <summary>Validates a local GLB in a private staging file before creating or replacing an avatar model.</summary>
 public sealed class GlbAvatarImportService
 {
     private readonly AvatarCatalogService _catalog;
@@ -33,7 +33,38 @@ public sealed class GlbAvatarImportService
         string displayName,
         string species,
         string modelLicense,
-        bool allowResourceWarnings = false)
+        bool allowResourceWarnings = false,
+        bool modelRightsConfirmed = false)
+    {
+        return ImportValidated(
+            sourcePath,
+            allowResourceWarnings,
+            modelRightsConfirmed,
+            stagingPath => _catalog.ImportModel(stagingPath, displayName, species, modelLicense));
+    }
+
+    public AvatarProfile Replace(
+        string sourcePath,
+        string avatarId,
+        string modelLicense,
+        bool allowResourceWarnings = false,
+        bool modelRightsConfirmed = false)
+    {
+        if (string.IsNullOrWhiteSpace(avatarId))
+            throw new ArgumentException("请选择要更新的本地角色。", nameof(avatarId));
+
+        return ImportValidated(
+            sourcePath,
+            allowResourceWarnings,
+            modelRightsConfirmed,
+            stagingPath => _catalog.ReplaceModel(stagingPath, avatarId, modelLicense));
+    }
+
+    private AvatarProfile ImportValidated(
+        string sourcePath,
+        bool allowResourceWarnings,
+        bool modelRightsConfirmed,
+        Func<string, AvatarProfile> persistModel)
     {
         if (string.IsNullOrWhiteSpace(sourcePath))
             throw new ArgumentException("请选择一个 GLB 文件。", nameof(sourcePath));
@@ -47,6 +78,8 @@ public sealed class GlbAvatarImportService
         var sourceInfo = new FileInfo(sourcePath);
         if (sourceInfo.Length < 28 || sourceInfo.Length > AvatarCatalogService.MaximumModelBytes)
             throw new InvalidDataException("GLB 文件必须在 28 字节到 100 MiB 之间。");
+        if (!modelRightsConfirmed)
+            throw new InvalidOperationException("导入前必须确认你拥有该模型的使用权或已获得作者授权。");
 
         var stagingDirectory = Path.Combine(_catalog.AvatarsDirectory, ".staging");
         Directory.CreateDirectory(stagingDirectory);
@@ -63,9 +96,9 @@ public sealed class GlbAvatarImportService
             if (inspection.RequiresConfirmation && !allowResourceWarnings)
                 throw new GlbResourceWarningException(inspection);
 
-            var imported = _catalog.ImportModel(stagingPath, displayName, species, modelLicense);
+            var imported = persistModel(stagingPath);
             _log?.Invoke(
-                "M6-3 GLB imported locally: id=" + imported.Id +
+                "M6-3 GLB saved locally: id=" + imported.Id +
                 ", " + inspection.MetricsSummary + ".",
                 null);
             return imported;

@@ -91,7 +91,7 @@
     </ListBox>
     <StackPanel Grid.Row="2" Margin="0,14,0,0">
       <Separator Background="#FFE1DFD7" />
-      <TextBlock Text="导入新角色" Margin="0,12,0,8" FontSize="13" FontWeight="SemiBold" Foreground="#FF424940" />
+      <TextBlock Text="导入或更新 3D 角色" Margin="0,12,0,8" FontSize="13" FontWeight="SemiBold" Foreground="#FF424940" />
       <TextBlock Text="管理名称（仅用于区分，不是宠物在聊天中使用的名字）" FontSize="10.5" Foreground="#FF858A82" Margin="0,0,0,4" />
       <TextBox x:Name="AvatarNameTextBox" Height="34" ToolTip="仅用于角色管理列表中区分不同宠物" />
       <TextBlock Text="角色类型" FontSize="10.5" Foreground="#FF858A82" Margin="0,9,0,4" />
@@ -100,7 +100,7 @@
         <ComboBoxItem Content="兔子" Tag="rabbit" /><ComboBoxItem Content="爬行动物" Tag="reptile" />
         <ComboBoxItem Content="人形角色" Tag="humanoid" /><ComboBoxItem Content="自定义" Tag="custom" />
       </ComboBox>
-      <TextBlock Text="仅支持自包含 GLB 2.0；20 MiB 以上提示，100 MiB 为硬上限。纹理和几何资源另行校验。"
+      <TextBlock Text="选中本地角色后可替换其 GLB（保留角色资料与设置）；也可始终创建新角色。仅支持自包含 GLB 2.0，资源仍受原安全上限约束。"
                  FontSize="10" Foreground="#FF858A82" Margin="0,8,0,0" TextWrapping="Wrap" />
       <TextBlock Text="模型来源 / 授权说明（选填）" FontSize="10.5" Foreground="#FF858A82" Margin="0,9,0,4" />
       <TextBox x:Name="ModelLicenseTextBox" Height="34" MaxLength="120"
@@ -111,7 +111,8 @@
     </StackPanel>
     <WrapPanel Grid.Row="3" Margin="0,14,0,0">
       <Button Content="导入图片..." Style="{StaticResource ManagerButtonStyle}" Click="Import_Click" />
-      <Button Content="导入 GLB 模型..." Style="{StaticResource ManagerButtonStyle}" Click="ImportModel_Click" />
+      <Button x:Name="ReplaceModelButton" Content="替换所选角色 GLB..." Style="{StaticResource ManagerButtonStyle}" Click="ImportModel_Click" IsEnabled="False" />
+      <Button x:Name="ImportModelAsNewButton" Content="导入为新角色..." Style="{StaticResource ManagerButtonStyle}" Click="ImportModelAsNew_Click" />
       <Button x:Name="Preview3DButton" Content="预览 3D 模型..." Style="{StaticResource ManagerButtonStyle}"
               Click="Preview3D_Click" IsEnabled="False" />
       <Button x:Name="EditPersonaButton" Content="编辑昵称与个性" Style="{StaticResource ManagerButtonStyle}" Click="EditPersona_Click" />

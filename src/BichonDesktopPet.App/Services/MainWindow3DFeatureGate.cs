@@ -35,6 +35,12 @@ public static class MainWindow3DFeatureGate
     public static bool ShouldUse3DModel(bool hasModel, bool? userPreference) =>
         hasModel && userPreference != false;
 
+    public static bool ShouldShowLoadingIndicator(
+        bool shouldShow3D,
+        bool isReady,
+        bool hasFailed) =>
+        shouldShow3D && !isReady && !hasFailed;
+
     public static string ResolveInitialLod(string? environmentValue) =>
         string.Equals(environmentValue, "lod1", StringComparison.OrdinalIgnoreCase) ? "lod1" : "lod0";
 }

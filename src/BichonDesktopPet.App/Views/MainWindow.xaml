@@ -140,6 +140,29 @@
             IsHitTestVisible="False">
       </Grid>
 
+      <Border x:Name="ThreeDLoadingOverlay"
+              Canvas.Left="45"
+              Canvas.Top="137"
+              Width="190"
+              Height="82"
+              CornerRadius="12"
+              Background="#F7FFFDF9"
+              BorderBrush="#66D8C1B7"
+              BorderThickness="1"
+              Padding="12"
+              Visibility="Collapsed"
+              IsHitTestVisible="False">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+          <ProgressBar Width="92" Height="6" IsIndeterminate="True" />
+          <TextBlock Text="3D 角色正在加载…" Margin="0,9,0,0"
+                     HorizontalAlignment="Center" Foreground="#FF59665B"
+                     FontSize="11" FontWeight="SemiBold" />
+          <TextBlock Text="首次加载可能需要一点时间" Margin="0,3,0,0"
+                     HorizontalAlignment="Center" Foreground="#FF858A82"
+                     FontSize="9.5" />
+        </StackPanel>
+      </Border>
+
       <Border Canvas.Left="67"
               Canvas.Top="338"
               Width="146"

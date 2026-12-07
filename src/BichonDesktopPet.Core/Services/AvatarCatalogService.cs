@@ -326,6 +326,135 @@ public sealed class AvatarCatalogService
         }
     }
 
+    public AvatarProfile ReplaceModel(string sourcePath, string id, string modelLicense)
+    {
+        EnsureLoaded();
+        var index = _avatars.FindIndex(item =>
+            string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+            throw new KeyNotFoundException("找不到要更新模型的角色。");
+
+        var original = Clone(_avatars[index]);
+        if (original.IsBuiltIn)
+            throw new InvalidOperationException("内置角色模型受保护，不能替换。");
+        if (string.IsNullOrWhiteSpace(original.Id) ||
+            original.Id.Contains('/') || original.Id.Contains('\\'))
+            throw new InvalidDataException("角色 ID 无效，无法安全替换模型。");
+
+        if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+            throw new FileNotFoundException("找不到所选 GLB 模型文件。", sourcePath);
+        if (sourcePath.StartsWith(@"\\", StringComparison.Ordinal) ||
+            sourcePath.StartsWith("//", StringComparison.Ordinal))
+            throw new InvalidDataException("3D 模型只能从本机磁盘导入，不接受网络共享路径。");
+        if (!string.Equals(Path.GetExtension(sourcePath), ".glb", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("目前只支持单文件 GLB 2.0 模型。");
+
+        var sourceInfo = new FileInfo(sourcePath);
+        if (sourceInfo.Length < 28 || sourceInfo.Length > MaximumModelBytes)
+            throw new InvalidDataException("GLB 文件必须在 28 字节到 100 MiB 之间。");
+
+        Span<byte> header = stackalloc byte[12];
+        using (var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            stream.ReadExactly(header);
+        if (System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header[..4]) != 0x46546C67 ||
+            System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header[4..8]) != 2 ||
+            System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header[8..12]) != sourceInfo.Length)
+            throw new InvalidDataException("文件头不是有效的 GLB 2.0 模型。");
+
+        var normalizedLicense = string.IsNullOrWhiteSpace(modelLicense)
+            ? original.ModelLicense
+            : modelLicense.Trim();
+        if (normalizedLicense.Length > 120)
+            throw new ArgumentException("模型来源/授权说明不能超过 120 个字符。", nameof(modelLicense));
+
+        var avatarId = original.Id;
+        var avatarFolder = Path.GetFullPath(Path.Combine(_avatarsDirectory, avatarId));
+        if (!IsWithinDirectory(_avatarsDirectory, avatarFolder))
+            throw new InvalidDataException("角色存储目录无效，无法安全替换模型。");
+
+        var destinationPath = Path.Combine(avatarFolder, "model.glb");
+        var temporaryPath = destinationPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var backupPath = destinationPath + "." + Guid.NewGuid().ToString("N") + ".bak";
+        var previousModelPath = ResolveModelPath(avatarId);
+        var catalogSaved = false;
+        var replacementInstalled = false;
+
+        try
+        {
+            Directory.CreateDirectory(avatarFolder);
+            File.Copy(sourcePath, temporaryPath, overwrite: false);
+            if (File.Exists(destinationPath))
+                File.Move(destinationPath, backupPath);
+            File.Move(temporaryPath, destinationPath);
+            replacementInstalled = true;
+
+            var updated = Clone(original);
+            updated.ModelPath = avatarId + "/model.glb";
+            updated.ModelLicense = normalizedLicense;
+            _avatars[index] = updated;
+            if (!SaveCatalog())
+                throw new IOException("无法保存角色清单；原模型和角色资料已回滚。");
+            catalogSaved = true;
+
+            if (!string.IsNullOrWhiteSpace(previousModelPath) &&
+                !string.Equals(Path.GetFullPath(previousModelPath), Path.GetFullPath(destinationPath),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (File.Exists(previousModelPath))
+                        File.Delete(previousModelPath);
+                }
+                catch (Exception cleanupException)
+                {
+                    Report("Unable to remove the previous GLB after replacing an avatar model.", cleanupException);
+                }
+            }
+
+            try
+            {
+                if (File.Exists(backupPath))
+                    File.Delete(backupPath);
+            }
+            catch (Exception cleanupException)
+            {
+                Report("Unable to remove the temporary GLB backup after replacement.", cleanupException);
+            }
+
+            return Clone(updated);
+        }
+        catch
+        {
+            if (!catalogSaved)
+            {
+                _avatars[index] = original;
+                try
+                {
+                    if (replacementInstalled && File.Exists(destinationPath))
+                        File.Delete(destinationPath);
+                    if (File.Exists(backupPath))
+                        File.Move(backupPath, destinationPath, overwrite: true);
+                }
+                catch (Exception rollbackException)
+                {
+                    Report("Unable to roll back a failed GLB model replacement.", rollbackException);
+                }
+            }
+
+            try
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+            catch (Exception cleanupException)
+            {
+                Report("Unable to remove a temporary GLB replacement file.", cleanupException);
+            }
+
+            throw;
+        }
+    }
+
     public AvatarProfile UpdateProfile(
         string id,
         string displayName,

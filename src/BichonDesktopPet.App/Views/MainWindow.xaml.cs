@@ -216,6 +216,7 @@ public partial class MainWindow : Window
             return;
 
         _mainWindow3DInitializationStarted = true;
+        ApplyMainWindow3DPresentation();
         MainWindow3DRenderer? renderer = null;
         var avatarId = _settings.ActiveAvatarId;
         try
@@ -312,6 +313,17 @@ public partial class MainWindow : Window
         await renderer.SetBehaviorStateAsync(_behaviorEngine.CurrentState, rigProfile);
     }
 
+    private async Task RefreshActiveAvatarModelAsync(string avatarId)
+    {
+        if (!string.Equals(avatarId, _settings.ActiveAvatarId, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        ResetMainWindow3D();
+        LoadPetImage();
+        ApplyMainWindow3DPresentation();
+        await TryInitializeMainWindow3DAsync();
+    }
+
     private void ResetMainWindow3D()
     {
         _mainWindow3DDiagnosticsTimer.Stop();
@@ -322,6 +334,7 @@ public partial class MainWindow : Window
         _mainWindow3DCameraAlpha = MainWindow3DRotationMath.DefaultCameraAlpha;
         Character3DSurfaceHost.Opacity = 0;
         Character3DSurfaceHost.Visibility = Visibility.Collapsed;
+        ThreeDLoadingOverlay.Visibility = Visibility.Collapsed;
         var renderer = _mainWindow3DRenderer;
         _mainWindow3DRenderer = null;
         if (renderer is not null)
@@ -448,19 +461,41 @@ public partial class MainWindow : Window
     {
         UpdateMainWindowDisplayMenu();
 
-        if (_mainWindow3DReady && ShouldShowMainWindow3D())
+        var shouldShow3D = ShouldShowMainWindow3D();
+        if (_mainWindow3DReady && shouldShow3D)
         {
+            ThreeDLoadingOverlay.Visibility = Visibility.Collapsed;
             Character3DSurfaceHost.Opacity = 1;
             Character3DSurfaceHost.Visibility = Visibility.Visible;
             PetImage.Visibility = Visibility.Collapsed;
             FallbackPetCanvas.Visibility = Visibility.Collapsed;
+            var avatar = _avatarCatalogService.GetAvatar(_settings.ActiveAvatarId);
+            var petNickname = avatar is null ? null : ChatWelcomeMessageBuilder.GetPrimaryNickname(avatar);
+            StatusText.Text = string.IsNullOrWhiteSpace(petNickname)
+                ? "3D 角色已加载"
+                : $"{petNickname}，你好呀";
             SetMainWindow3DActive(IsVisible && WindowState != WindowState.Minimized);
             return;
         }
 
+        if (MainWindow3DFeatureGate.ShouldShowLoadingIndicator(
+            shouldShow3D, _mainWindow3DReady, _mainWindow3DFailed))
+        {
+            Character3DSurfaceHost.Opacity = 0;
+            Character3DSurfaceHost.Visibility = _mainWindow3DRenderer is null
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+            ThreeDLoadingOverlay.Visibility = Visibility.Visible;
+            PetImage.Visibility = Visibility.Collapsed;
+            FallbackPetCanvas.Visibility = Visibility.Collapsed;
+            StatusText.Text = "3D 角色正在加载…";
+            SetMainWindow3DActive(false);
+            return;
+        }
+
+        ThreeDLoadingOverlay.Visibility = Visibility.Collapsed;
         if (_mainWindow3DRenderer is not null && !_mainWindow3DFailed)
         {
-            // Keep the composition control laid out while it initializes, but do not cover the PNG.
             Character3DSurfaceHost.Opacity = 0;
             Character3DSurfaceHost.Visibility = Visibility.Visible;
         }
@@ -1359,7 +1394,8 @@ public partial class MainWindow : Window
             SetActiveAvatar,
             DeleteAvatar,
             () => _settings.ActiveAvatarId,
-            ApplyAvatarModelTransformAsync)
+            ApplyAvatarModelTransformAsync,
+            RefreshActiveAvatarModelAsync)
         {
             Owner = this
         };

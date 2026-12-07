@@ -51,6 +51,19 @@ public sealed class MainWindow3DFeatureGateTests
     }
 
     [TestMethod]
+    public void LoadingIndicatorIsShownOnlyWhileRequestedThreeDModelIsNotReadyOrFailed()
+    {
+        Assert.IsTrue(MainWindow3DFeatureGate.ShouldShowLoadingIndicator(
+            shouldShow3D: true, isReady: false, hasFailed: false));
+        Assert.IsFalse(MainWindow3DFeatureGate.ShouldShowLoadingIndicator(
+            shouldShow3D: false, isReady: false, hasFailed: false));
+        Assert.IsFalse(MainWindow3DFeatureGate.ShouldShowLoadingIndicator(
+            shouldShow3D: true, isReady: true, hasFailed: false));
+        Assert.IsFalse(MainWindow3DFeatureGate.ShouldShowLoadingIndicator(
+            shouldShow3D: true, isReady: false, hasFailed: true));
+    }
+
+    [TestMethod]
     public void InitialLodDefaultsToLod0UnlessLod1IsExplicitlySelected()
     {
         Assert.AreEqual("lod0", MainWindow3DFeatureGate.ResolveInitialLod(null));

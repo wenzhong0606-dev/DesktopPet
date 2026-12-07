@@ -23,13 +23,15 @@ public partial class AvatarManagerWindow : Window
     private readonly Func<string, (bool Success, bool Saved)> _deleteAvatar;
     private readonly Func<string> _getActiveAvatarId;
     private readonly Func<string, AvatarModelTransform, AvatarRigProfile?, Task> _applyAvatarModelTransform;
+    private readonly Func<string, Task> _refreshActiveAvatarModel;
 
     public AvatarManagerWindow(
         AvatarCatalogService catalog,
         Func<string, (bool Success, bool Saved)> setActiveAvatar,
         Func<string, (bool Success, bool Saved)> deleteAvatar,
         Func<string> getActiveAvatarId,
-        Func<string, AvatarModelTransform, AvatarRigProfile?, Task> applyAvatarModelTransform)
+        Func<string, AvatarModelTransform, AvatarRigProfile?, Task> applyAvatarModelTransform,
+        Func<string, Task> refreshActiveAvatarModel)
     {
         InitializeComponent();
 
@@ -38,6 +40,7 @@ public partial class AvatarManagerWindow : Window
         _deleteAvatar = deleteAvatar;
         _getActiveAvatarId = getActiveAvatarId;
         _applyAvatarModelTransform = applyAvatarModelTransform;
+        _refreshActiveAvatarModel = refreshActiveAvatarModel;
 
         RefreshAvatars();
     }
@@ -69,6 +72,7 @@ public partial class AvatarManagerWindow : Window
     private void AvatarListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateButtons();
+        ModelLicenseTextBox.Text = (AvatarListBox.SelectedItem as AvatarProfile)?.ModelLicense ?? string.Empty;
     }
 
     private void UpdateButtons()
@@ -81,6 +85,7 @@ public partial class AvatarManagerWindow : Window
         DeleteButton.IsEnabled = selected is { IsBuiltIn: false };
         Preview3DButton.IsEnabled = selected is { Has3DModel: true } &&
             _catalog.ResolveModelPath(selected.Id) is not null;
+        ReplaceModelButton.IsEnabled = selected is { IsBuiltIn: false };
     }
 
     private void Import_Click(object sender, RoutedEventArgs e)
@@ -127,22 +132,56 @@ public partial class AvatarManagerWindow : Window
         }
     }
 
-    private void ImportModel_Click(object sender, RoutedEventArgs e)
+    private async void ImportModel_Click(object sender, RoutedEventArgs e) =>
+        await ImportModelAsync(replaceSelected: true);
+
+    private async void ImportModelAsNew_Click(object sender, RoutedEventArgs e) =>
+        await ImportModelAsync(replaceSelected: false);
+
+    private async Task ImportModelAsync(bool replaceSelected)
     {
+        const string rightsMessage = "导入前请确认你拥有该模型的使用权，或已获得作者授权。勾选确认后才能继续。";
         if (ModelRightsConfirmedCheckBox.IsChecked != true)
         {
-            StatusText.Text = "导入前请确认你拥有模型使用权或已获得作者授权。";
+            StatusText.Text = rightsMessage;
+            WpfMessageBox.Show(this, rightsMessage, "需要确认模型使用权",
+                WpfMessageBoxButton.OK, WpfMessageBoxImage.Warning);
+            return;
+        }
+
+        var selected = AvatarListBox.SelectedItem as AvatarProfile;
+        if (replaceSelected && (selected is null || selected.IsBuiltIn))
+        {
+            const string selectionMessage = "请先选择一个本地角色。内置比熊受保护，不能替换其模型。";
+            StatusText.Text = selectionMessage;
+            WpfMessageBox.Show(this, selectionMessage, "无法替换角色模型",
+                WpfMessageBoxButton.OK, WpfMessageBoxImage.Information);
             return;
         }
 
         var dialog = new WpfOpenFileDialog
         {
-            Title = "选择要导入的单文件 GLB 2.0 模型",
+            Title = replaceSelected ? "选择要替换到所选角色的 GLB 模型" : "选择要导入的新角色 GLB 模型",
             Filter = "GLB 2.0 模型 (*.glb)|*.glb",
             CheckFileExists = true,
             Multiselect = false
         };
         if (dialog.ShowDialog(this) != true) return;
+
+        if (replaceSelected)
+        {
+            var replacePrompt =
+                $"即将替换本地角色「{selected!.Name}」的 GLB 模型。\n\n" +
+                "角色 ID、名称、类型、图片、昵称、人设、Transform 和动作映射都会保留；" +
+                "只替换模型文件。填写新的授权说明时才会更新原授权说明。\n\n是否继续？";
+            if (WpfMessageBox.Show(this, replacePrompt, "替换现有角色模型",
+                WpfMessageBoxButton.YesNo, WpfMessageBoxImage.Warning) != WpfMessageBoxResult.Yes)
+            {
+                StatusText.Text = "已取消替换；原角色和模型均未更改。";
+                ModelRightsConfirmedCheckBox.IsChecked = false;
+                return;
+            }
+        }
 
         var name = AvatarNameTextBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(name))
@@ -152,38 +191,64 @@ public partial class AvatarManagerWindow : Window
         try
         {
             var importer = new GlbAvatarImportService(_catalog, AppLogger.Log);
+            AvatarProfile CommitImport(bool allowResourceWarnings) =>
+                replaceSelected
+                    ? importer.Replace(dialog.FileName, selected!.Id, ModelLicenseTextBox.Text,
+                        allowResourceWarnings: allowResourceWarnings, modelRightsConfirmed: true)
+                    : importer.Import(dialog.FileName, name, species, ModelLicenseTextBox.Text,
+                        allowResourceWarnings: allowResourceWarnings, modelRightsConfirmed: true);
+
             AvatarProfile imported;
             try
             {
-                imported = importer.Import(dialog.FileName, name, species, ModelLicenseTextBox.Text);
+                imported = CommitImport(allowResourceWarnings: false);
             }
             catch (GlbResourceWarningException warning)
             {
+                var action = replaceSelected ? "替换所选角色的模型" : "创建新角色";
                 var prompt = warning.Inspection.WarningMessage + "\n\n" +
                     warning.Inspection.MetricsSummary +
-                    "\n\n模型已通过安全检查，但可能增加桌宠的内存和显卡负担。仍要继续导入吗？";
-                if (WpfMessageBox.Show(
-                    this, prompt, "模型资源较大",
+                    $"\n\n模型已通过安全检查，但可能增加桌宠的内存和显卡负担。仍要继续{action}吗？";
+                if (WpfMessageBox.Show(this, prompt, "模型资源较大",
                     WpfMessageBoxButton.YesNo, WpfMessageBoxImage.Warning) != WpfMessageBoxResult.Yes)
                 {
-                    StatusText.Text = "已取消导入；未创建角色记录。";
+                    StatusText.Text = replaceSelected
+                        ? "已取消替换；原模型和角色资料未更改。"
+                        : "已取消导入；未创建角色记录。";
+                    ModelRightsConfirmedCheckBox.IsChecked = false;
                     return;
                 }
-
-                imported = importer.Import(
-                    dialog.FileName, name, species, ModelLicenseTextBox.Text,
-                    allowResourceWarnings: true);
+                imported = CommitImport(allowResourceWarnings: true);
             }
 
             AvatarNameTextBox.Text = imported.Name;
+            ModelLicenseTextBox.Text = imported.ModelLicense;
             RefreshAvatars(imported.Id);
-            StatusText.Text = "GLB 已保存。可独立预览，或设为当前角色。没有专属图片时使用比熊备用图片。";
+            StatusText.Text = replaceSelected
+                ? $"已更新「{imported.Name}」的 GLB 模型；原角色资料和配置已保留。"
+                : $"GLB 已导入为新角色「{imported.Name}」。可独立预览，或设为当前角色。";
             ModelRightsConfirmedCheckBox.IsChecked = false;
+
+            if (replaceSelected && string.Equals(imported.Id, _getActiveAvatarId(), StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    await _refreshActiveAvatarModel(imported.Id);
+                    StatusText.Text += " 当前桌宠已重新加载模型。";
+                }
+                catch (Exception refreshException)
+                {
+                    AppLogger.Log("Unable to reload the active desktop avatar after replacing its GLB model.", refreshException);
+                    StatusText.Text += " 当前桌宠将在下次切换角色或重启后加载新模型。";
+                }
+            }
         }
         catch (Exception exception)
         {
-            AppLogger.Log("Unable to import a local GLB avatar model.", exception);
+            AppLogger.Log("Unable to import or replace a local GLB avatar model.", exception);
             StatusText.Text = exception.Message;
+            WpfMessageBox.Show(this, exception.Message, "GLB 导入失败",
+                WpfMessageBoxButton.OK, WpfMessageBoxImage.Error);
         }
     }
 
