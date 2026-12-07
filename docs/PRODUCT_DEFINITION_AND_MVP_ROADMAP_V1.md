@@ -487,3 +487,12 @@ M7-0 模型产品化盘点已通过 PR #3 合并到 main（81c3d4069d25142778bb4
 M7-1 已通过 PR #4 合并到 main（cd7ab36a3ba99e8013db0d418d8e9cc527269ecf）。AvatarProfile schema v3 → v4，新增 per-avatar ModelTransform，支持严格输入校验和旧数据安全归一化。Windows CI Run 47255028314：464 .NET / 18 Node 测试通过，Debug/Release/Publish 成功，0 .NET warnings/errors。
 
 下一项 M7-2 为独立预览中的实时模型变换控制；M7-3 再将同一变换应用到生产透明桌宠。
+
+ 
+## 19. Current status override（2026-12-07）
+
+本节优先于早期路线图中的 M7–M9“规划中”状态表：
+
+- **M7**：用户 GLB 本地导入、角色 Transform、预览/生产一致性、能力摘要和自动化兼容回归已合并；真实用户模型的现场视觉与联合播放验收仍须目标 Windows 设备执行，见 `docs/M7_5_FIELD_ACCEPTANCE_CHECKLIST.md`。
+- **M8**：Rig Profile schema、预览映射与试听、生产行为状态驱动、真实/合成 GLB 集成回归已合并。PR #20、#21 及 PR #22 文档收口的合并后 Windows CI 均通过 487 .NET / 47 Node，Debug/Release/Publish 成功，0 .NET warnings/errors。真实用户 GLB 的行为动画、角色映射、离线和长时运行验收仍待现场执行，见 `docs/M8_FIELD_ACCEPTANCE_CHECKLIST.md`。
+- **M9**：开放角色生态仍是远期、暂不排期的候选范围；在本地导入和角色运行体验成熟并完成现场验收前，不启动云端社区、账号或商店实现。
