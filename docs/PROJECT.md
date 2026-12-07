@@ -403,3 +403,12 @@ No M6-3A / M6-3B real-device acceptance is inferred from CI. The next technical 
 - schema 迁移、角色配置隔离、PNG-only、内置双 LOD、persona 与 Transform 的既有回归继续作为兼容基线。
 - PR #21 已合并（commit `4e0add80`）；PR CI Run 47727139718 与合并后 main CI Run 47727588403 均通过 487 .NET / 47 Node，Debug/Release/Publish 成功，0 .NET warnings/errors。
 - 目标 Windows 设备上的真实用户 GLB 播放、长时稳定性和视觉表现仍需现场验收。
+
+ 
+## 31. M8 自动化收口与现场验收边界（2026-12-07）
+
+- M8-3 PR #20（commit `a3f9ec80`）和 M8-4 PR #21（commit `4e0add80`）已合并；PR #22 文档收口提交 `7720ea50` 已合并。
+- PR #20 final-head CI Run 47726341228、main CI Run 47726618760、PR #21 CI Run 47727139718、main CI Run 47727588403、PR #22 CI Run 47728019506、main CI Run 47729897846 全部通过 487 .NET / 47 Node，Debug/Release/Publish 成功，0 .NET warnings/errors。
+- M8 自动化覆盖已包含五种行为状态映射、fallback、循环/单次播放策略、快速状态 revision、LOD/模型替换、实时 Rig Profile 更新、真实 Bichon GLB，以及含 skin/joint animation/Morph 的合成 GLB。
+- 新增 `docs/M8_FIELD_ACCEPTANCE_CHECKLIST.md`，作为目标 Windows 设备现场验收依据；真实用户 GLB 的实际视觉、动画节奏、角色映射隔离、离线和长时稳定性仍待执行，不由 CI 推断通过。
+- M9 开放角色生态仍为远期、未排期项目；在本地模型导入和角色运行体验完成现场验收前，不提前引入云端社区、账号或商店。

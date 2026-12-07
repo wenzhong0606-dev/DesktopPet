@@ -110,3 +110,13 @@ M8 让每个导入的 GLB 角色可以把模型自身携带的动画组映射到
 - 与现有回归共同覆盖 schema v1-v4 → v5 迁移、Rig Profile 角色隔离与原子保存、PNG-only/内置双 LOD feature gate、persona 行为状态、M7 Transform、旧请求/LOD 替换及 renderer dispose。
 - PR #21 已合并（commit `4e0add80`）；PR Windows CI Run 47727139718 与合并后 main CI Run 47727588403 均通过 487 .NET / 47 Node，Debug/Release/Publish 全部成功，0 .NET warnings/errors。
 - 该阶段只证明自动化兼容性；真实用户 GLB 的循环/单次动画视觉表现、长时运行和目标设备资源占用仍须在 Windows 设备现场验收。
+
+ 
+## M8 自动化收口与目标设备验收（2026-12-07）
+
+- M8-3 已合并 PR #20（commit `a3f9ec80`）；最终 PR-head CI Run 47726341228 与合并后 main CI Run 47726618760 均通过 487 .NET / 47 Node，Debug/Release/Publish 成功，0 .NET warnings/errors。
+- M8-4 已合并 PR #21（commit `4e0add80`）；PR CI Run 47727139718 与合并后 main CI Run 47727588403 均通过 487 .NET / 47 Node，Debug/Release/Publish 成功，0 .NET warnings/errors。
+- PR #22 文档同步已合并（commit `7720ea50`）；合并后 main CI Run 47729897846 通过 487 .NET / 47 Node，Debug/Release/Publish 成功，0 .NET warnings/errors。
+- 自动化验证覆盖生产行为控制器、仓库真实 Bichon GLB、合成 skin/joint animation/Morph GLB、M7 Transform、角色隔离、状态回退、LOD 替换、快速状态 revision 与 renderer dispose。
+- 新增 `docs/M8_FIELD_ACCEPTANCE_CHECKLIST.md`，覆盖五种行为状态、映射保存/角色隔离、单次/循环播放、快速交互、fallback、LOD、Skin/Morph、离线和长时运行。
+- 自动化完成不代表 M8 现场验收完成。真实用户 GLB 的视觉表现、动画片段适配、切换观感和长时稳定性仍须在目标 Windows 设备执行；未执行项不得标记通过。
