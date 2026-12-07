@@ -8,6 +8,7 @@ import {
   attachModelTransformRoot,
   disposeModelTransformRoot,
 } from "../src/model-transform-node.js";
+import { createBehaviorAnimationController } from "../src/behavior-animation-controller.js";
 
 function createScene() {
   const engine = new NullEngine();
@@ -122,6 +123,7 @@ test("bundled Bichon GLB animation tracks remain attached under the shared trans
   const runtime = createScene();
   let container = null;
   let hierarchy = null;
+  let behaviorController = null;
   try {
     const glb = await readFile(new URL("../../../assets/3d/bichon-companion.glb", import.meta.url));
     const dataUrl = `data:application/octet-stream;base64,${glb.toString("base64")}`;
@@ -172,13 +174,21 @@ test("bundled Bichon GLB animation tracks remain attached under the shared trans
       offsetZ: -0.1,
       rotationYDegrees: 20,
     });
-    animationGroup.start(true);
+    behaviorController = createBehaviorAnimationController({
+      getAnimationGroups: () => container?.animationGroups ?? [],
+    });
+    behaviorController.setBehaviorState(
+      "Idle",
+      { idleAnimationGroup: animationGroup.name },
+      1,
+    );
     runtime.scene.render();
 
     assert.equal(animationGroup.isStarted, true);
     assert.deepEqual(animatedRoot.position.asArray(), authoredPosition);
     assert.equal(rootNode.parent, hierarchy.pivot);
   } finally {
+    behaviorController?.dispose();
     if (container && hierarchy) {
       disposeModelTransformRoot(hierarchy.root, hierarchy.pivot, container);
     }
@@ -285,6 +295,7 @@ test("GLB skin, joint animation and Morph targets survive the shared transform h
   const runtime = createScene();
   let container = null;
   let hierarchy = null;
+  let behaviorController = null;
   try {
     const glb = createSkinMorphAnimationGlb();
     const dataUrl = `data:application/octet-stream;base64,${glb.toString("base64")}`;
@@ -330,13 +341,21 @@ test("GLB skin, joint animation and Morph targets survive the shared transform h
       offsetZ: 0,
       rotationYDegrees: 15,
     });
-    container.animationGroups[0].start(true);
+    behaviorController = createBehaviorAnimationController({
+      getAnimationGroups: () => container?.animationGroups ?? [],
+    });
+    behaviorController.setBehaviorState(
+      "Idle",
+      { idleAnimationGroup: "JointSwing" },
+      1,
+    );
     runtime.scene.render();
 
     assert.equal(container.animationGroups[0].isStarted, true);
     assert.equal(skinnedMesh.skeleton, container.skeletons[0]);
     assert.equal(skinnedMesh.morphTargetManager.numTargets, 1);
   } finally {
+    behaviorController?.dispose();
     if (container && hierarchy) {
       disposeModelTransformRoot(hierarchy.root, hierarchy.pivot, container);
     }
