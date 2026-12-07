@@ -16,6 +16,8 @@ AI Desktop Companion is a Windows desktop companion platform developed in small,
 - **M4 — AI text, local memory, personality growth and proactive care:** implemented; M4 environment and provider acceptance items remain explicitly deferred in the M4 review documents.
 - **M5 — Voice interaction:** code candidate complete; latest CI passed 393/393 tests. Real Windows microphone/speaker, Beijing cloud accounts, mainland network and provider privacy acceptance remain deferred. Cloud ASR/TTS stay disabled by default.
 - **M6 — Single-character 3D integration:** M6-2C and M6-4 are user-accepted; M6-3A/B/C code and CI coverage are complete; M6-5 integration review and renderer selection are closed. Explicitly deferred WebView2/WebGL fault-injection scenarios remain documented as non-passed stability risks.
+- **M7 — User GLB productization:** per-avatar Transform, preview, production display, capability summary and compatibility regression are merged; real user-GLB field acceptance remains open.
+- **M8 — Rig Profile and behavior animation:** M8-1 through M8-4 are merged; post-merge Windows CI Run 47727588403 and Run 47729897846 passed 487 .NET / 47 Node tests. Real target-device behavior animation acceptance remains open; see the M8 field checklist.
 
 ## Technology
 
@@ -27,7 +29,7 @@ AI Desktop Companion is a Windows desktop companion platform developed in small,
 
 ## Current implementation
 
-The WPF app retains the transparent 280 × 360 DIP desktop-pet window, Bichon PNG display, vector fallback, dragging, position persistence, system tray, settings, snow, decorative lights and optional local audio integration. M5 adds opt-in push-to-talk/ASR and explicitly authorized TTS code paths; real-device and live cloud acceptance remain open. M6 has an isolated WebView2 preview, an original self-contained GLB sample and a dependency-free WebGL2 subset viewer. The technical-preview menu is hidden by default in both Debug and Release; set `BICHON_M6_3D_PREVIEW=1` to expose it in either configuration. The formal MainWindow prefers the bundled 3D Bichon when the local runtime and both GLB LOD assets are present; its context menu can switch to PNG, and missing/invalid 3D assets or runtime failures fall back to PNG. Run locally with `dotnet run --configuration Debug --project src/BichonDesktopPet.App/BichonDesktopPet.App.csproj`. CI passed 401/401 on Run 46578507340; M6-1B local Windows acceptance is confirmed. M6-1C loader comparison remains in progress. The formal MainWindow uses the bundled 3D Bichon by default when its local runtime and LOD assets are available; users can switch to PNG, and custom image avatars or any 3D load failure continue to use the PNG/vector fallback.
+The WPF app retains the transparent 280 × 360 DIP desktop-pet window, Bichon PNG display, vector fallback, dragging, position persistence, system tray, settings, snow, decorative lights and optional local audio integration. M5 adds opt-in push-to-talk/ASR and explicitly authorized TTS code paths; real-device and live cloud acceptance remain open. M6 has an isolated WebView2 preview, an original self-contained GLB sample and a dependency-free WebGL2 subset viewer. The technical-preview menu is hidden by default in both Debug and Release; set `BICHON_M6_3D_PREVIEW=1` to expose it in either configuration. The formal MainWindow prefers the bundled 3D Bichon when the local runtime and both GLB LOD assets are present; its context menu can switch to PNG, and missing/invalid 3D assets or runtime failures fall back to PNG. Run locally with `dotnet run --configuration Debug --project src/BichonDesktopPet.App/BichonDesktopPet.App.csproj`. CI passed 401/401 on Run 46578507340; M6-1B local Windows acceptance is confirmed. M6-4 target-device performance acceptance and M6-5 code/architecture closeout are complete. M7 and M8 automated implementation and regression coverage are merged; real user-GLB visual playback and behavior-animation checks remain separate target-device acceptance tasks. The formal MainWindow uses the bundled 3D Bichon by default when its local runtime and LOD assets are available; users can switch to PNG, and custom image avatars or any 3D load failure continue to use the PNG/vector fallback.
 
 M2 provides:
 
@@ -141,12 +143,15 @@ Imported images remain on this computer. They are not copied into the Git reposi
 - [M5 candidate freeze review](docs/M5_CANDIDATE_FREEZE_REVIEW.md)
 - [M5 voice acceptance matrix](docs/M5_FEATURE_ACCEPTANCE_MATRIX.md)
 - [M6 3D technical spike plan](docs/M6_3D_TECHNICAL_SPIKE.md)
+- [M7 model productization plan](docs/M7_MODEL_PRODUCTIZATION_PLAN.md)
 - [M7-5 target-device field acceptance checklist](docs/M7_5_FIELD_ACCEPTANCE_CHECKLIST.md)
+- [M8 Rig Profile and animation plan](docs/M8_RIG_PROFILE_ANIMATION_PLAN.md)
+- [M8 target-device animation field acceptance checklist](docs/M8_FIELD_ACCEPTANCE_CHECKLIST.md)
 - [Visual specification](docs/VISUAL_SPECIFICATION.md)
 
 ## Scope discipline
 
-M3-A/M3-B provide local behavior and per-avatar persona templates; M3-C adds persistent companion identity and a local interaction journal. M4-A adds explicit Qwen text chat, local SQLite history, session management and paginated history browsing. The chat prompt prioritizes factual answers over role-play, excludes internal behavior state, and forbids action/facial-expression stage directions. Bounded local memory extraction, growth and proactive care are implemented in M4-B/C. M5 voice code is implemented as an opt-in candidate; live device/provider acceptance remains outstanding. M6's formal MainWindow now prefers the local 3D Bichon when runtime and model assets are present, while retaining manual PNG selection and automatic fallback; visual and performance acceptance remains required before M6-3. Rigging, cloud sync, accounts and a character marketplace remain later milestones. Local time awareness, manual city resolution (automatic IP resolution suspended), local activity reminders and opt-in weather care are part of the M4-A environment-awareness increment. Each milestone must build on the user-accepted baseline and remain independently runnable.
+M3-A/M3-B provide local behavior and per-avatar persona templates; M3-C adds persistent companion identity and a local interaction journal. M4-A adds explicit Qwen text chat, local SQLite history, session management and paginated history browsing. The chat prompt prioritizes factual answers over role-play, excludes internal behavior state, and forbids action/facial-expression stage directions. Bounded local memory extraction, growth and proactive care are implemented in M4-B/C. M5 voice code is implemented as an opt-in candidate; live device/provider acceptance remains outstanding. M6's formal MainWindow prefers the local 3D Bichon when runtime and model assets are present, while retaining manual PNG selection and automatic fallback; M6-4 target-device performance acceptance is complete. M7/M8 real user-GLB visual and behavior-animation checks remain field acceptance tasks. Advanced auto-rigging/retargeting, cloud sync, accounts and a character marketplace remain later milestones. Local time awareness, manual city resolution (automatic IP resolution suspended), local activity reminders and opt-in weather care are part of the M4-A environment-awareness increment. Each milestone must build on the user-accepted baseline and remain independently runnable.
 
 
 ## Current M6 status (2026-12-04)
@@ -164,10 +169,12 @@ M6-4 target-device acceptance and M6-5 code/architecture closeout are complete. 
 - M7-5 compatibility regression merged (PR #10, commit 8cd07d89); real bundled GLB animation smoke test merged (PR #12, commit b04250e3); skinned/joint-animated/Morph GLB fixture merged (PR #13, commit 96a6b92c). Field checklist merged in PR #16 (commit 77f8b595); its main-branch Windows CI Run 47299773516 passed. Automated tests passed 473 .NET / 37 Node, Debug/Release/Publish, 0 .NET warnings/errors. Real user-GLB field and target-device visual acceptance remain pending.
 
 
-## M8 implementation status
+## M8 implementation status (2026-12-07)
 
 - M8-0 scope audit is documented in docs/M8_RIG_PROFILE_ANIMATION_PLAN.md.
-- M8-1 per-avatar AvatarRigProfile schema v5 merged in PR #17 (commit d79a6c75); v4 catalogs migrate to empty mappings for Idle/Greeting/Happy/Excited/Sleepy animation-group slots.
-- M8-2 preview mapping UI merged in PR #18 (commit 580e7e75): five state selectors use actual GLB animation-group names, provide preview audition, preserve missing mappings, and atomically save Rig Profile with ModelTransform without modifying the source GLB.
-- Windows CI Run 47306572151 passed 487 .NET / 37 Node tests; Debug/Release/Publish succeeded with 0 .NET warnings/errors.
-- Next: M8-3 production behavior-state playback and safe animation fallback. Real target-device playback acceptance remains pending.
+- M8-1 per-avatar AvatarRigProfile schema v5 merged in PR #17 (commit d79a6c75).
+- M8-2 preview mapping UI and audition merged in PR #18 (commit 580e7e75); mappings save atomically with ModelTransform and do not modify the source GLB.
+- M8-3 production behavior-state playback merged in PR #20 (commit a3f9ec80): Idle/Sleepy loop, Greeting/Happy/Excited play once, with safe fallback, latest-revision handling, model/LOD replacement recovery and live Rig Profile updates.
+- M8-4 real bundled GLB and skinned/joint-animated/Morph fixture integration coverage merged in PR #21 (commit 4e0add80).
+- PR #22 documentation closeout merged in commit 7720ea50. Post-merge Windows CI Run 47729897846 passed 487 .NET / 47 Node tests; Debug/Release/Publish succeeded with 0 .NET warnings/errors.
+- Automated M8 implementation and regression coverage are complete. Real user-GLB playback, visual behavior transitions, per-avatar mapping, offline operation and long-duration stability remain target-device acceptance tasks. See [M8 field acceptance checklist](docs/M8_FIELD_ACCEPTANCE_CHECKLIST.md).
